@@ -12,7 +12,8 @@ describe("agent model selection", () => {
     expect(AGENT_MODELS).toEqual([
       "gpt-6-luna",
       "gpt-6.1-terra",
-      "gpt-6.1-sol",
+      "gpt-6.2-sol",
+      "gpt-6.3-astra",
     ])
     expect(isAgentModel("gpt-6.1-terra")).toBe(true)
     expect(isAgentModel("gpt-5.6-arbitrary")).toBe(false)

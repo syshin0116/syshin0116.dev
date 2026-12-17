@@ -32,8 +32,16 @@ OPENAI_GUEST_RESPONSE_MODEL_NAMES = frozenset({OPENAI_GUEST_MODEL_NAME})
 # These are the only owner-visible OpenAI models accepted from the signed
 # model selector. Each selected model still uses the same reviewed Responses
 # request contract and exact input-token counting path.
-OPENAI_OWNER_MODEL_NAMES = frozenset({"gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol"})
+OPENAI_OWNER_REASONING_EFFORTS = {
+    "gpt-6-luna": "none",
+    "gpt-6.1-terra": "none",
+    "gpt-6.2-sol": "low",
+    "gpt-6.3-astra": "low",
+}
+OPENAI_OWNER_MODEL_NAMES = frozenset(OPENAI_OWNER_REASONING_EFFORTS)
 OPENAI_GUEST_MAX_OUTPUT_TOKENS = 768
+# Sol and Astra reject `none`; `low` is the lowest effort they accept.
+OPENAI_REASONING_EFFORTS = frozenset({"none", "low"})
 OPENAI_GUEST_TIMEOUT_SECONDS = 60.0
 
 OPENAI_API_BASE_URL = "https://api.openai.com/v1"
@@ -220,10 +228,16 @@ class OpenAIResponsesInputTokenContract:
     max_output_tokens: int
     timeout_seconds: float
     safety_identifier: str
+    reasoning_effort: str = "none"
+
+    @property
+    def reasoning(self) -> dict[str, str]:
+        return {"context": "current_turn", "effort": self.reasoning_effort}
 
     def __post_init__(self) -> None:
         if (
-            not isinstance(self.model_name, str)
+            self.reasoning_effort not in OPENAI_REASONING_EFFORTS
+            or not isinstance(self.model_name, str)
             or not self.model_name
             or not isinstance(self.max_output_tokens, int)
             or isinstance(self.max_output_tokens, bool)
@@ -423,7 +437,7 @@ def _require_exact_openai_model(
         or model.max_retries != 0
         or model.request_timeout != contract.timeout_seconds
         or model.use_responses_api is not True
-        or model.reasoning != {"context": "current_turn", "effort": "none"}
+        or model.reasoning != contract.reasoning
         or model.store is not False
         or model.streaming is not False
         or model.model_fields_set != _OPENAI_GUEST_MODEL_FIELDS_SET
@@ -616,6 +630,11 @@ def _openai_input_count_payload(
         if contract is None
         else contract.max_output_tokens
     )
+    expected_reasoning = (
+        {"context": "current_turn", "effort": "none"}
+        if contract is None
+        else contract.reasoning
+    )
     safety_identifier = generation_payload.get("safety_identifier")
     safety_identifier_valid = (
         _is_openai_guest_safety_identifier(safety_identifier)
@@ -634,8 +653,7 @@ def _openai_input_count_payload(
     if (
         generation_payload.get("model") != expected_model_name
         or generation_payload.get("max_output_tokens") != expected_max_output_tokens
-        or generation_payload.get("reasoning")
-        != {"context": "current_turn", "effort": "none"}
+        or generation_payload.get("reasoning") != expected_reasoning
         or generation_payload.get("store") is not False
         or generation_payload.get("stream") is not False
         or generation_payload.get("truncation") != "disabled"
@@ -866,6 +884,7 @@ __all__ = [
     "OPENAI_GUEST_RESPONSE_MODEL_NAMES",
     "OPENAI_GUEST_MODEL_SPEC",
     "OPENAI_OWNER_MODEL_NAMES",
+    "OPENAI_OWNER_REASONING_EFFORTS",
     "OPENAI_GUEST_SAFETY_IDENTIFIER_LENGTH",
     "OPENAI_GUEST_SAFETY_IDENTIFIER_PREFIX",
     "OPENAI_GUEST_TIMEOUT_SECONDS",

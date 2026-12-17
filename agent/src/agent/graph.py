@@ -72,6 +72,7 @@ from agent.capabilities.token_counting import (
     OPENAI_GUEST_SAFETY_IDENTIFIER_LENGTH,
     OPENAI_GUEST_TIMEOUT_SECONDS,
     OPENAI_OWNER_MODEL_NAMES,
+    OPENAI_OWNER_REASONING_EFFORTS,
     InputTokenCounter,
     OpenAIResponsesInputTokenContract,
     count_anthropic_input_tokens,
@@ -123,11 +124,13 @@ def _owner_openai_model_contract(
 ) -> OpenAIResponsesInputTokenContract:
     if model_spec not in SUPPORTED_OWNER_MODEL_SPECS:
         raise RuntimeError("MODEL is not an allowed owner model specification")
+    model_name = model_spec.partition(":")[2]
     return OpenAIResponsesInputTokenContract(
-        model_name=model_spec.partition(":")[2],
+        model_name=model_name,
         max_output_tokens=MODEL_MAX_OUTPUT_TOKENS,
         timeout_seconds=MODEL_TIMEOUT_SECONDS,
         safety_identifier=OWNER_OPENAI_SAFETY_IDENTIFIER,
+        reasoning_effort=OPENAI_OWNER_REASONING_EFFORTS[model_name],
     )
 
 
@@ -546,10 +549,10 @@ def _bounded_model(model_spec: str) -> BaseChatModel:
     """Create the exact selected owner Responses client with hard request bounds."""
     if model_spec not in SUPPORTED_OWNER_MODEL_SPECS:
         raise RuntimeError("MODEL is not an allowed owner model specification")
-    model_name = model_spec.partition(":")[2]
+    contract = _owner_openai_model_contract(model_spec)
     require_official_openai_routing()
     model = ChatOpenAI(
-        model=model_name,
+        model=contract.model_name,
         api_key=require_openai_api_key(),
         base_url=OPENAI_API_BASE_URL,
         stream_usage=True,
@@ -558,7 +561,7 @@ def _bounded_model(model_spec: str) -> BaseChatModel:
         timeout=MODEL_TIMEOUT_SECONDS,
         use_responses_api=True,
         output_version="responses/v1",
-        reasoning={"context": "current_turn", "effort": "none"},
+        reasoning=contract.reasoning,
         store=False,
         truncation="disabled",
         cache=False,
@@ -566,10 +569,7 @@ def _bounded_model(model_spec: str) -> BaseChatModel:
     )
     if not isinstance(model, BaseChatModel):
         raise RuntimeError("MODEL resolved to a runtime-configurable wrapper")
-    return require_exact_openai_responses_model(
-        model,
-        contract=_owner_openai_model_contract(model_spec),
-    )
+    return require_exact_openai_responses_model(model, contract=contract)
 
 
 @lru_cache(maxsize=256)
