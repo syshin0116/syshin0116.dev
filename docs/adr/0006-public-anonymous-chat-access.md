@@ -318,7 +318,7 @@ Those remain post-launch operational evidence, not application implementation ga
       remains open).
 - [x] `expires_at` + bounded GC that calls `checkpointer.adelete_thread` first,
       including session-fenced stale Redis-off guest-run reconciliation (P3.6).
-- [x] Deterministic 16 KiB UTF-8 `read_post` truncation with an explicit marker
+- [x] Deterministic 8 KiB UTF-8 `read_post` pages with an explicit marker and continuation offset (16 KiB until 2026-12-17)
       (P3.7 partial).
 - [x] Prompt hardening, AI-generated disclaimer, and privacy note (P3.7).
 - [x] Amend the 2026-07-11 `DECISIONS.md` entry and rewrite the `README.md` paragraph
