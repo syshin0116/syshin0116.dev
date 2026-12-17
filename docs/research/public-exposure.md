@@ -191,9 +191,9 @@ Everything else slows the burn rather than stopping it:
 - Whether the Anthropic Workspace-scoped key path requires an Organization rather than
   an individual account - the control is only one-click-revocable if it does.
 - Actual cache-hit behaviour for prompt caching on the current prompt. The prefix
-  looks byte-stable (`build_system_prompt()` is dead code and `{system_time}` is never
-  interpolated, so the model currently receives a literal unsubstituted placeholder),
-  but minimum cacheable prefix length differs by model and this was not measured.
+  is byte-stable within a day: `build_system_prompt()` is dead code, and since
+  2026-12-17 the prompt renders only the Seoul date where a never-filled `{system_time}`
+  placeholder used to reach the model. Minimum cacheable prefix length differs by model and this was not measured.
 - Whether Turnstile meaningfully deters a determined scraper, as opposed to raising
   cost. Its real job here is forcing token minting through a browser-shaped flow.
 - Korean PIPA exposure from LangSmith tracing on public traffic. Traces carry full

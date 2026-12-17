@@ -86,7 +86,7 @@ from agent.capabilities.token_counting import (
     require_openai_api_key,
 )
 from agent.inspection import InspectionEventTransformer
-from agent.prompts import GUEST_SYSTEM_PROMPT, SYSTEM_PROMPT
+from agent.prompts import GUEST_SYSTEM_PROMPT, SYSTEM_PROMPT, render_system_prompt
 from agent.retrieval.serving import warm_serving_runtime
 from agent.run_liveness import (
     GUEST_RUN_MAX_ELAPSED_SECONDS,
@@ -800,7 +800,9 @@ def create_graph(
         raise ValueError(
             "quickjs_middleware must match server-side QuickJS authorization"
         )
-    system_prompt = GUEST_SYSTEM_PROMPT if is_guest else SYSTEM_PROMPT
+    system_prompt = render_system_prompt(
+        GUEST_SYSTEM_PROMPT if is_guest else SYSTEM_PROMPT
+    )
     if allow_subagents:
         system_prompt = f"{system_prompt}\n\n{SUBAGENT_ROOT_PROMPT}"
     todo_middleware = (
