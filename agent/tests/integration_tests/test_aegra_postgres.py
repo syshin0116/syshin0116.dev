@@ -32,8 +32,10 @@ from aegra_api.services import run_executor as aegra_run_executor
 from aegra_api.services.event_streaming.session import ThreadEventSession
 from aegra_api.services.langgraph_service import (
     LangGraphService,
-    create_run_config,
     get_langgraph_service,
+)
+from aegra_api.services.langgraph_service import (
+    create_run_config as _aegra_create_run_config,
 )
 from aegra_api.services.run_status import finalize_run, set_thread_status
 from aegra_api.settings import settings
@@ -98,6 +100,14 @@ from agent.signed_in_budget import (
     PostgresSignedInSpendLedger,
     SignedInDailyBudgetExhaustedError,
 )
+
+
+def create_run_config(*args, **kwargs):
+    """Aegra 0.14 requires the assistant and graph identity of the run."""
+    kwargs.setdefault("assistant_id", "agent")
+    kwargs.setdefault("graph_id", "agent")
+    return _aegra_create_run_config(*args, **kwargs)
+
 
 POSTGRES_URL = os.environ.get("AEGRA_POSTGRES_TEST_URL")
 RUN_JS_SDK_E2E = os.environ.get("AEGRA_JS_SDK_E2E") == "1"
@@ -1236,7 +1246,8 @@ async def test_postgres_migration_factory_static_and_pool_restart_persistence(
             "agent_guest_execution_quarantine",
             "agent_signed_in_daily_spend",
         } <= tables
-        assert versions == ["a3f7c1d9e2b4"]
+        # Aegra 0.14 head: 20261212000000_add_thread_values_columns.
+        assert versions == ["c5e9a2f1d7b3"]
 
         large_assistant_id = f"large-config-{unique}"
         large_config = {
@@ -1379,7 +1390,8 @@ async def test_postgres_migration_factory_static_and_pool_restart_persistence(
         assert bob_first["__interrupt__"][0].value["kind"] == "approval"
         assert alice_config["configurable"]["langgraph_auth_user"].identity == "alice"
         assert bob_config["configurable"]["langgraph_auth_user"].identity == "bob"
-        assert alice_memory_config["configurable"]["user_id"] == "bob"
+        # Aegra 0.14 replaces a client-supplied user_id with the authenticated user.
+        assert alice_memory_config["configurable"]["user_id"] == "alice"
         assert (
             alice_memory_config["configurable"]["langgraph_auth_user"].identity
             == "alice"
@@ -3391,7 +3403,8 @@ async def test_killed_fence_backend_blocks_each_late_aegra_execute_run_finalizer
         user=User(identity=identity, permissions=["anon"]),
     )
 
-    async def controlled_stream(active_job):
+    async def controlled_stream(active_job, result=None):
+        # Aegra 0.14 passes the shared result accumulator as a second argument.
         assert active_job is job
         fence = await acquire_guest_execution_fence(
             run_id=run_id,
@@ -3412,7 +3425,7 @@ async def test_killed_fence_backend_blocks_each_late_aegra_execute_run_finalizer
                 raise
         if late_outcome == "error":
             raise RuntimeError("late graph failure")
-        result = aegra_run_executor._GraphResult()
+        result = result if result is not None else aegra_run_executor._GraphResult()
         result.data = {"late": True}
         return result
 
@@ -3566,6 +3579,7 @@ async def test_killed_fence_backend_blocks_each_late_aegra_execute_run_finalizer
             replacement_run_id,
             thread_id,
             user_id=identity,
+            webhook_job=None,
             status="success",
             thread_status="idle",
             output={"replacement": True},
@@ -3652,6 +3666,7 @@ async def test_cancelled_monitor_quarantines_until_live_owner_is_drained():
             run_id,
             thread_id,
             user_id=identity,
+            webhook_job=None,
             status="interrupted",
             thread_status="idle",
             output={},
@@ -3834,6 +3849,7 @@ async def test_dedicated_fences_leave_size_two_orm_pool_for_finalizers():
             run_id,
             thread_id,
             user_id=identity,
+            webhook_job=None,
             status="success",
             thread_status="idle",
             output={"completed": True},
