@@ -447,8 +447,10 @@ async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     # canonical bytes on pinned CPython 3.12 than on local CPython 3.13. This
     # independently reviewed literal interval accepts both and rejects material
     # payload/schema drift without becoming a production-derived constant.
+    # langchain-openai 1.8 sends an explicit `"strict": false` on each of the six
+    # tool schemas, which adds exactly 186 reserved tokens; the interval moved with it.
     assert len(observed_reservations) == 1
-    assert 11_875 <= observed_reservations[0] <= 12_200
+    assert 12_061 <= observed_reservations[0] <= 12_386
     assert observed_reservations == ledger_reservations
     assert sum(observed_reservations) < 64_000
     assert snapshot.charged_tokens == 2_564
@@ -508,9 +510,10 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
     assert all(earlier < later for earlier, later in pairwise(observed_reservations))
     # The first interval also covers the 76-77 canonical-byte tool schema
     # variance between the pinned CPython 3.12 runner and local CPython 3.13.
+    # All three include the 186-token `"strict": false` tool-schema shift.
     for reservation, (minimum, maximum) in zip(
         observed_reservations,
-        ((6_250, 6_575), (11_875, 12_200), (17_125, 17_450)),
+        ((6_436, 6_761), (12_061, 12_386), (17_311, 17_636)),
         strict=True,
     ):
         assert minimum <= reservation <= maximum
@@ -525,11 +528,12 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
 
 
 # Each interval spans both runners: the pinned CPython 3.12 reserves 76 more
-# canonical bytes than local CPython 3.13, measured at 22_744/22_820 and
-# 23_093/23_169 once tool results carry a post URL.
+# canonical bytes than local CPython 3.13, measured at 22_933/23_009 and
+# 23_282/23_358 once tool results carry a post URL. Both include the 186 tokens
+# that langchain-openai 1.8's explicit `"strict": false` tool field adds.
 @pytest.mark.parametrize(
     ("attack", "minimum_reservation", "maximum_reservation"),
-    [("user", 22_450, 22_850), ("read-post", 22_850, 23_250)],
+    [("user", 22_636, 23_036), ("read-post", 23_036, 23_436)],
 )
 async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
     monkeypatch: pytest.MonkeyPatch,
@@ -676,6 +680,7 @@ async def test_openai_official_counter_receives_final_stateless_payload(
                     "required": ["query"],
                     "type": "object",
                 },
+                "strict": False,
             }
         ],
         "truncation": "disabled",

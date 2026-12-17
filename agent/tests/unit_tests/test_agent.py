@@ -2877,6 +2877,8 @@ Stop after one verdict.
         "aegra-run",
         "aegra-thread",
         user,
+        assistant_id="agent",
+        graph_id="agent",
         additional_config={"configurable": {"propagation_proof": "server-preserved"}},
     )
     compiled = create_graph(

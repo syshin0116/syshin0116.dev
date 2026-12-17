@@ -9,8 +9,8 @@ bindings are byte-for-byte copies of that release.
 - Agent Protocol: `langchain-ai/agent-protocol`
   `langchain-protocol==0.0.20`,
   commit `1061307cfc978139f40d648241d54aa5c65ddda5`
-- Aegra runtime: `ibbybuilds/aegra` `v0.11.0`,
-  commit `392a5457b25754cdc828f14b0053abdefe8b6766`
+- Aegra runtime: `ibbybuilds/aegra` `v0.14.0`,
+  commit `01c7b5d6b7f4651c7446d969606cf2b675fcdb7f`
 - Canonical schema: upstream `streaming/protocol.cddl`
 - Fixture wire profile: the official generated snake_case bindings
 
@@ -98,7 +98,7 @@ Process restart, trusted identity injection, and store namespace isolation need
 runtime orchestration and credentials; they belong to the Aegra runtime/security
 PR rather than this transport-only contract.
 
-## Aegra 0.11.0 gaps
+## Aegra 0.14.0 gaps
 
 Aegra's SSE endpoint is
 `POST /threads/{thread_id}/stream/events`; the locked upstream OpenAPI endpoint

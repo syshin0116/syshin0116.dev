@@ -22,6 +22,7 @@ from aegra_api.core.serializers.general import GeneralSerializer
 from aegra_api.core.sse import format_sse_message, get_sse_headers
 from aegra_api.main import app
 from aegra_api.models import RunCreate, User
+from aegra_api.services import run_preparation as aegra_run_preparation
 from aegra_api.services.event_streaming.capabilities import (
     _probe_runtime_symbols,
     get_v2_capabilities,
@@ -173,7 +174,8 @@ async def test_legacy_run_entrypoints_fail_closed_through_create_run_auth(
     )
     prepare_run = AsyncMock()
     monkeypatch.setattr(aegra_runs, "_get_session_maker", lambda: session_maker)
-    monkeypatch.setattr(aegra_runs, "handle_event", auth_handler)
+    # Aegra 0.14 dispatches create_run auth from services.run_preparation.
+    monkeypatch.setattr(aegra_run_preparation, "handle_event", auth_handler)
     monkeypatch.setattr(aegra_runs, "_prepare_run", prepare_run)
 
     endpoint = getattr(aegra_runs, endpoint_name)
