@@ -14,6 +14,8 @@ interface FixtureState {
     params?: unknown
   }>
   errors: string[]
+  maxOpenStreams: number
+  streamRejections: number
   messageIdMappings: Array<{
     clientId: string
     projectedId: string
@@ -315,7 +317,11 @@ test.describe.serial("native assistant-ui production journey", () => {
       }).toBe(true)
       await attachEvidence(page, testInfo, `new-thread-complete-${turn}`)
     }
-    expect((await fixtureState(page)).commands).toHaveLength(6)
+    const finalState = await fixtureState(page)
+    expect(finalState.commands).toHaveLength(6)
+    // The fixture refuses streams past the production guest cap, as Aegra does.
+    expect(finalState.streamRejections).toBe(0)
+    expect(finalState.maxOpenStreams).toBeGreaterThanOrEqual(2)
     await expectNoBrowserErrors(page, diagnostics)
   })
 

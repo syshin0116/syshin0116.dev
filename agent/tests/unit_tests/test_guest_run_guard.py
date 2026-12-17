@@ -1528,17 +1528,28 @@ async def test_native_stream_filters_allow_only_reviewed_public_channels():
     assert [json.loads(record["body"]) for record in records] == accepted
 
 
-async def test_guest_stream_lease_allows_two_per_identity_and_releases_after_close():
+IDENTITY_STREAMS = http_extension._GUEST_STREAM_IDENTITY_LIMIT
+GLOBAL_STREAMS = http_extension._GUEST_STREAM_GLOBAL_LIMIT
+
+
+def test_guest_stream_limit_covers_one_sdk_thread_rotation():
+    # Content stream + lifecycle watcher + the next content stream opened before the
+    # previous one closes. Two streams left production answers unrendered behind 429.
+    assert IDENTITY_STREAMS >= 3
+    assert GLOBAL_STREAMS >= 4 * IDENTITY_STREAMS
+
+
+async def test_guest_stream_lease_allows_identity_limit_and_releases_after_close():
     entered = 0
-    two_entered = asyncio.Event()
+    limit_entered = asyncio.Event()
     release = asyncio.Event()
 
     async def blocking_stream(scope, receive, send):
         nonlocal entered
         await _request_body(receive)
         entered += 1
-        if entered == 2:
-            two_entered.set()
+        if entered == IDENTITY_STREAMS:
+            limit_entered.set()
         await release.wait()
         await send(
             {
@@ -1571,9 +1582,9 @@ async def test_guest_stream_lease_allows_two_per_identity_and_releases_after_clo
                     json=subscription,
                 )
             )
-            for _index in range(2)
+            for _index in range(IDENTITY_STREAMS)
         ]
-        await asyncio.wait_for(two_entered.wait(), timeout=2)
+        await asyncio.wait_for(limit_entered.wait(), timeout=2)
         third = await client.post(
             "/threads/guest-thread/stream/events",
             headers=headers,
@@ -1587,7 +1598,7 @@ async def test_guest_stream_lease_allows_two_per_identity_and_releases_after_clo
             json=subscription,
         )
 
-    assert [response.status_code for response in completed] == [200, 200]
+    assert [response.status_code for response in completed] == [200] * IDENTITY_STREAMS
     assert third.status_code == 429
     assert third.json() == {
         "error": "rate_limited",
@@ -1597,17 +1608,17 @@ async def test_guest_stream_lease_allows_two_per_identity_and_releases_after_clo
     assert app._active_streams == 0
 
 
-async def test_guest_stream_lease_enforces_four_global_across_rotated_identities():
+async def test_guest_stream_lease_enforces_global_limit_across_rotated_identities():
     entered = 0
-    four_entered = asyncio.Event()
+    global_entered = asyncio.Event()
     release = asyncio.Event()
 
     async def blocking_stream(scope, receive, send):
         nonlocal entered
         await _request_body(receive)
         entered += 1
-        if entered == 4:
-            four_entered.set()
+        if entered == GLOBAL_STREAMS:
+            global_entered.set()
         await release.wait()
         await send(
             {
@@ -1639,10 +1650,10 @@ async def test_guest_stream_lease_enforces_four_global_across_rotated_identities
                     json=subscription,
                 )
             )
-            for _index in range(4)
+            for _index in range(GLOBAL_STREAMS)
         ]
-        await asyncio.wait_for(four_entered.wait(), timeout=2)
-        rotated_fifth = await client.post(
+        await asyncio.wait_for(global_entered.wait(), timeout=2)
+        over_global = await client.post(
             "/threads/guest-thread/stream/events",
             headers=_guest_headers(),
             json=subscription,
@@ -1650,9 +1661,9 @@ async def test_guest_stream_lease_enforces_four_global_across_rotated_identities
         release.set()
         completed = await asyncio.gather(*held)
 
-    assert [response.status_code for response in completed] == [200] * 4
-    assert rotated_fifth.status_code == 429
-    assert rotated_fifth.headers["retry-after"] == "1"
+    assert [response.status_code for response in completed] == [200] * GLOBAL_STREAMS
+    assert over_global.status_code == 429
+    assert over_global.headers["retry-after"] == "1"
     assert app._active_streams == 0
 
 

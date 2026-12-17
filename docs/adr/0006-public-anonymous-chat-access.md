@@ -12,7 +12,7 @@ date: "2026-07-26"
 deciders: ["@syshin0116"]
 supersedes:
 superseded_by:
-updated: "2026-09-27"
+updated: "2026-12-17"
 owners: ["@syshin0116"]
 refs: [../research/public-exposure.md, ../plans/rag-restack.md, 0004-adopt-aegra.md, 0007-postgres-on-neon-split-projects.md]
 template: adr
@@ -116,7 +116,8 @@ is bounded to 1,024 entries. At the cardinality boundary, an entry is prunable o
 it has no active stream lease, has been inactive for at least the longest configured
 identity window, and every bucket it ever used is fully replenished. Guest SSE subscriptions
 hold a `finally`-released process-local lease for their entire downstream response, capped
-at two per identity and four globally. Owner traffic bypasses these guest controls.
+at four per identity and 32 globally (raised from two and four on 2026-12-17; see
+`DECISIONS.md`). Owner traffic bypasses these guest controls.
 
 Thread creation additionally has a durable storage admission boundary: at most six stored
 canonical guest threads per identity and 256 globally. One domain-separated global
