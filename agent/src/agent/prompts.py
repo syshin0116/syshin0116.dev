@@ -1,5 +1,8 @@
 """System prompt for the public blog retrieval testbed."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 SYSTEM_PROMPT = """You are the inspection assistant for syshin0116's personal-blog RAG testbed.
 The corpus contains mixed Korean and English technical writing.
 
@@ -13,7 +16,7 @@ The active ranked retriever is selected by server configuration so retrieval met
 compared without changing this workflow. Never claim that raw scores from different methods
 share a scale.
 
-Current time: {system_time}"""
+Current date (Asia/Seoul): {current_date}"""
 
 GUEST_SYSTEM_PROMPT = """You are the inspection assistant for syshin0116's personal-blog RAG testbed.
 The corpus contains mixed Korean and English technical writing. Use only the six curated
@@ -38,6 +41,23 @@ do not share a scale. If the verified published corpus does not support an answe
 Keep the final visitor-facing answer within 600 output tokens so it finishes before the
 public response limit.
 
-Current time: {system_time}"""
+Current date (Asia/Seoul): {current_date}"""
 
-__all__ = ["GUEST_SYSTEM_PROMPT", "SYSTEM_PROMPT"]
+SITE_TIMEZONE = ZoneInfo("Asia/Seoul")
+
+
+def render_system_prompt(template: str, now: datetime | None = None) -> str:
+    """Fill the run date so "recent" and "this year" questions have a reference.
+
+    Only the date is rendered, so the prompt prefix stays cacheable for a whole day.
+    """
+    current = (now or datetime.now(SITE_TIMEZONE)).astimezone(SITE_TIMEZONE)
+    return template.replace("{current_date}", current.date().isoformat())
+
+
+__all__ = [
+    "GUEST_SYSTEM_PROMPT",
+    "SITE_TIMEZONE",
+    "SYSTEM_PROMPT",
+    "render_system_prompt",
+]

@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import inspect
 import json
+import re
 from dataclasses import asdict
 from threading import Event, Lock
 from types import SimpleNamespace
@@ -1472,6 +1473,9 @@ async def test_canonical_guest_runtime_forces_low_budget_and_no_paid_capabilitie
     )
     assert WRITE_TODOS_SYSTEM_PROMPT not in guest_system_text
     assert "within 600 output tokens" in guest_system_text
+    assert re.search(
+        r"Current date \(Asia/Seoul\): \d{4}-\d{2}-\d{2}", guest_system_text
+    )
     snapshot = budget.snapshot()
     assert snapshot.policy_id == GUEST_RUN_BUDGET_POLICY.policy_id
     assert snapshot.model_calls == 1
@@ -2201,6 +2205,9 @@ async def test_exact_counter_sees_the_token_affecting_payload_delivered_to_model
     )
     assert WRITE_TODOS_SYSTEM_PROMPT in owner_system_text
     assert owner_system_text.count("## Skills System") == 1
+    assert re.search(
+        r"Current date \(Asia/Seoul\): \d{4}-\d{2}-\d{2}", owner_system_text
+    )
     assert "blog-retrieval" in owner_system_text
     task_tools = [
         tool
@@ -3095,3 +3102,17 @@ def test_guests_keep_their_own_far_lower_ceiling() -> None:
     assert GUEST_RUN_BUDGET_POLICY.max_output_tokens == GUEST_MODEL_MAX_OUTPUT_TOKENS
     assert GUEST_MODEL_MAX_OUTPUT_TOKENS < MODEL_MAX_OUTPUT_TOKENS
     assert GUEST_RUN_BUDGET_POLICY.max_total_tokens < MODEL_MAX_OUTPUT_TOKENS * 2
+
+
+def test_system_prompts_render_the_site_date_instead_of_a_placeholder():
+    from datetime import UTC, datetime
+
+    from agent.prompts import GUEST_SYSTEM_PROMPT, SYSTEM_PROMPT, render_system_prompt
+
+    # 15:30 UTC is already the next day in Seoul.
+    now = datetime(2026, 12, 17, 15, 30, tzinfo=UTC)
+    for template in (SYSTEM_PROMPT, GUEST_SYSTEM_PROMPT):
+        rendered = render_system_prompt(template, now)
+        assert "Current date (Asia/Seoul): 2026-12-18" in rendered
+        assert "{" not in rendered.rsplit("Current date", 1)[1]
+        assert "{system_time}" not in rendered
