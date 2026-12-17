@@ -7,7 +7,7 @@ when_to_read: >
   Before picking up multi-phase work, or before dispatching an agent onto a packet.
 tags: [index, plan]
 status: stable
-updated: "2026-07-27"
+updated: "2026-12-17"
 owners: ["@syshin0116"]
 refs: [../adr/README.md, ../research/README.md]
 template: index
@@ -28,3 +28,4 @@ with the plan's phase section plus its linked research, rather than the whole fi
 | Plan | Covers | Status |
 |---|---|---|
 | [rag-restack.md](rag-restack.md) | Rebuild on Aegra and assistant-ui, prove basic chat, evaluate retrieval plus bounded QuickJS/subagent capabilities, harden, then open anonymous testing to every visitor | in progress |
+| [atomic-retrieval-skills.md](atomic-retrieval-skills.md) | Read-only corpus mount and atomic tools composed by intent skills, a trajectory evaluation, and a gated self-improvement loop for skills and memory | draft |
