@@ -21,8 +21,8 @@ template: plan
 
 # Plan: atomic retrieval tools composed by skills, evaluated by trajectory
 
-> **Status: draft for owner review.** Nothing here is implemented. Packet 1 (the
-> evaluation set) comes before any tool or skill change, so the change can be measured.
+> **Status: draft for owner review.** Packet 1 (the trajectory set and runner) is
+> implemented and has a first baseline below. No tool or skill has changed yet.
 
 ## Why
 
@@ -117,8 +117,9 @@ and give a guest prompt a path to change behaviour for other visitors.
 
 ### Data
 
-`eval/querysets/agent-trajectory-v1.seed.json`, following the existing queryset contract
-(content tree SHA, corpus fingerprint, label status, checksum). Each item:
+`eval/querysets/agent-trajectory-v1.seed.json`. It carries a label status but no content
+checksum: expected posts are checked against the served catalog at run time instead,
+and the result records the corpus fingerprint. Each item:
 
 - `query`, and the `intent` it is meant to exercise (one of the skills above);
 - `expected_doc_ids` with their source: known-item items reuse
@@ -131,8 +132,8 @@ the owner writes its expected posts.
 
 ### Metrics
 
-Per item and per run, recorded in the local results JSON that is already the system of
-record; LangSmith experiments are a viewer, not the record.
+Per item and per run, written to a local results JSON (`eval/results/`, not committed);
+LangSmith experiments are a viewer, not the record.
 
 - cited-post recall against `expected_doc_ids`, and whether every cited path exists;
 - constraint pass rate (required tools present, forbidden tools absent);
@@ -146,11 +147,34 @@ per item, and reads the trajectory from the graph's own messages rather than fro
 LangSmith. Runs cost provider money, so the default is a small smoke subset and a full run
 is owner-triggered, like the existing capability runner.
 
+## Baseline (2026-12-17)
+
+`agent-trajectory-v1.seed.json`, 20 items, `gpt-6-luna` on both arms, BM25 serving
+method, corpus fingerprint `sha256:896b2e88...`. Labels are seeds, so these numbers guide
+the next packets and are not publishable results.
+
+| Arm | Cited recall | Retrieved recall | Tool calls / item | Input tokens / item | Errors | Constraint pass |
+|---|---|---|---|---|---|---|
+| guest (fixed prompt order, no skills) | 0.97 | 0.97 | 3.0 | 17.0k | 1 | 1.00 |
+| owner (`blog-retrieval` skill, file tools) | 0.89 | 0.98 | 4.6 | 28.0k | 0 | 0.80 |
+
+What the runs showed:
+
+- The owner arm opens the skill with `read_file` on every item, then runs
+  `semantic_search` and `keyword_search` in the same order whatever the intent. One fixed
+  skill costs 1.6 times the input tokens of the guest prompt and does not raise recall.
+- The guest run for `compare-docling-marker` ended with `RunBudgetExceededError` before
+  answering: reading two full posts exhausts the guest input budget. Comparison questions
+  can fail for visitors today.
+- One owner answer linked `Tools/Docker Compose에서 ...`, a path that does not exist; the
+  post is under `Tools/Docker/`. `unknown_citations` records such broken links.
+- Owner comparison items read four or five posts where two would answer.
+
 ## Work packets
 
-1. **Trajectory query set and runner.** Files: `eval/querysets/`, `eval/src/blogeval/`.
-   Done when the runner records the metrics above for the current six tools and one
-   skill, and the baseline result is committed.
+1. **Trajectory query set and runner.** Done: `eval/querysets/agent-trajectory-v1.seed.json`,
+   `eval/src/blogeval/trajectory.py`, `blogeval trajectory`. Remaining: owner review of the
+   seed labels.
 2. **Read-only `/blog/` mount and primitive tools.** Files: `agent/src/agent/tools.py`,
    `graph.py`, `prompts.py`, `public_wire.py`, inspection, `web/tests/browser/fixture/`.
    Done when only snapshot posts are visible under `/blog/`, writes are denied for every

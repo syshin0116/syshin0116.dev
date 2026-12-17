@@ -216,6 +216,21 @@ def _parser() -> argparse.ArgumentParser:
             "billing is undocumented and is outside the generation-token ceiling"
         ),
     )
+
+    trajectory = subparsers.add_parser(
+        "trajectory",
+        help="run the paid agent-level trajectory evaluation on the production graph",
+    )
+    trajectory.add_argument("--dataset", type=Path, required=True)
+    trajectory.add_argument("--index-root", type=Path, required=True)
+    trajectory.add_argument("--arm", choices=("guest", "owner"), default="guest")
+    trajectory.add_argument("--limit", type=int, default=None)
+    trajectory.add_argument("--output", type=Path, required=True)
+    trajectory.add_argument(
+        "--accept-paid-openai-run",
+        action="store_true",
+        help="required acknowledgement that every item calls the paid guest model",
+    )
     return parser
 
 
@@ -677,6 +692,58 @@ def _capability_openai(args: argparse.Namespace) -> int:
     return 0
 
 
+def _trajectory(args: argparse.Namespace) -> int:
+    if args.accept_paid_openai_run is not True:
+        raise ValueError("trajectory requires --accept-paid-openai-run")
+    from blogeval.capability_openai import local_runtime_environment
+
+    with local_runtime_environment(
+        workspace_root=discover_workspace_root(Path.cwd()),
+        index_root=args.index_root,
+    ):
+        document = _run_trajectory(args)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(document["summary"], ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+def _run_trajectory(args: argparse.Namespace) -> dict[str, object]:
+    import os
+
+    from agent.retrieval.serving import DEFAULT_RETRIEVER_METHOD, get_serving_runtime
+    from agent.tools import post_url
+
+    from blogeval.trajectory import (
+        load_trajectory_set,
+        production_graph_runner,
+        result_document,
+        run_trajectory_evaluation,
+    )
+
+    dataset = load_trajectory_set(args.dataset)
+    runtime = get_serving_runtime()
+    summary, results = asyncio.run(
+        run_trajectory_evaluation(
+            dataset,
+            arm=args.arm,
+            runtime=runtime,
+            run_graph=production_graph_runner(),
+            url_for=post_url,
+            limit=args.limit,
+        )
+    )
+    return result_document(
+        dataset,
+        summary,
+        results,
+        method_id=os.environ.get("RAG_RETRIEVER_METHOD", DEFAULT_RETRIEVER_METHOD),
+        corpus_fingerprint=runtime.corpus.fingerprint,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -700,6 +767,8 @@ def main(argv: list[str] | None = None) -> int:
             return _verify_publication(args)
         if args.command == "capability-openai":
             return _capability_openai(args)
+        if args.command == "trajectory":
+            return _trajectory(args)
         raise AssertionError(f"unhandled command: {args.command}")
     except (DatasetError, EvaluationError, OSError, ValueError) as exc:
         print(f"blogeval failed: {exc}", file=sys.stderr)

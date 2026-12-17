@@ -1,0 +1,309 @@
+{
+  "schema": "blogeval.agent-trajectory.v1",
+  "dataset_id": "agent-trajectory-v1",
+  "label_status": "seed-unreviewed",
+  "description": "Agent-level questions grouped by retrieval intent. Expected posts come from the known-item alias qrels, from catalog order or filters resolved at run time, or are unreviewed seeds that the owner must confirm before results are published.",
+  "items": [
+    {
+      "query_id": "find-tsne",
+      "intent": "find-post",
+      "query": "t-SNE 정리한 글 있어?",
+      "expected": {
+        "doc_ids": [
+          "AI/T-SNE.md"
+        ]
+      },
+      "label_source": "known-item-alias-v1:alias-1af7b018d15ea9e7",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "find-docling",
+      "intent": "find-post",
+      "query": "Docling 분석한 글 찾아줘",
+      "expected": {
+        "doc_ids": [
+          "AI/pdf-parser/2026-03-26-Docling-PDF-파서-분석.md"
+        ]
+      },
+      "label_source": "known-item-alias-v1:alias-18714c10c2ade313",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "find-kg-rag",
+      "intent": "find-post",
+      "query": "지식 그래프를 활용한 RAG 글",
+      "expected": {
+        "doc_ids": [
+          "AI/Knowledge Graphs for RAG.md"
+        ]
+      },
+      "label_source": "known-item-alias-v1:alias-6133b084c0737ae2",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "find-langchain",
+      "intent": "find-post",
+      "query": "LangChain을 활용한 응용 다룬 글 보여줘",
+      "expected": {
+        "doc_ids": [
+          "AI/LangChain.md"
+        ]
+      },
+      "label_source": "known-item-alias-v1:alias-5a57ea0570ee1fa7",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "find-hexagon-dev",
+      "intent": "find-post",
+      "query": "육각형 개발자 책 리뷰 글",
+      "expected": {
+        "doc_ids": [
+          "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 시니어 개발자로 성장하기 위한 핵심 역량.md"
+        ]
+      },
+      "label_source": "known-item-alias-v1:alias-cdc00ae5764c0373",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "recent-3",
+      "intent": "recent-activity",
+      "query": "최근에 쓴 글 3개 알려줘",
+      "expected": {
+        "recent": {
+          "count": 3
+        }
+      },
+      "label_source": "catalog-date-order",
+      "constraints": {
+        "max_tool_calls": 3,
+        "forbidden_tools": [
+          "semantic_search",
+          "keyword_search"
+        ]
+      }
+    },
+    {
+      "query_id": "recent-dev-2",
+      "intent": "recent-activity",
+      "query": "Dev 카테고리에서 가장 최근 글 2개",
+      "expected": {
+        "recent": {
+          "count": 2,
+          "category": "Dev"
+        }
+      },
+      "label_source": "catalog-date-order",
+      "constraints": {
+        "max_tool_calls": 3,
+        "forbidden_tools": [
+          "semantic_search",
+          "keyword_search"
+        ]
+      }
+    },
+    {
+      "query_id": "recent-pdf-march",
+      "intent": "recent-activity",
+      "query": "2026년 3월에 쓴 PDF 파서 글 전부",
+      "expected": {
+        "filter": {
+          "tags": [
+            "pdf-parser"
+          ],
+          "date_from": "2026-03-01",
+          "date_to": "2026-03-31"
+        }
+      },
+      "label_source": "catalog-filter",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "survey-pdf-compare",
+      "intent": "survey-topic",
+      "query": "PDF 파서들 비교한 글 뭐 있어?",
+      "expected": {
+        "doc_ids": [
+          "AI/pdf-parser/2026-03-26-PDF-파서-5종-비교-분석.md",
+          "AI/pdf-parser/2026-03-26-OmniDocBench-파싱-성능-비교.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 6
+      }
+    },
+    {
+      "query_id": "survey-agent-state",
+      "intent": "survey-topic",
+      "query": "LangGraph 에이전트 상태 관리나 스트리밍 다룬 글",
+      "expected": {
+        "doc_ids": [
+          "AI/2026-08-26-LLM-에이전트-상태-동기화.md",
+          "AI/2026-04-29-LLM-에이전트-스트리밍과-durability-아키텍처.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 6
+      }
+    },
+    {
+      "query_id": "survey-agent-arch",
+      "intent": "survey-topic",
+      "query": "에이전트 아키텍처 비교한 글들",
+      "expected": {
+        "doc_ids": [
+          "AI/2025-06-04-Agent Architecture Comparison.md",
+          "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 6
+      }
+    },
+    {
+      "query_id": "survey-blog-search",
+      "intent": "survey-topic",
+      "query": "이 블로그 검색 실험은 어떻게 설계했어?",
+      "expected": {
+        "doc_ids": [
+          "AI/2026-04-04-블로그-검색-실험-1-실험설계.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 6
+      }
+    },
+    {
+      "query_id": "survey-pgvector",
+      "intent": "survey-topic",
+      "query": "pgvector 써본 글 있어?",
+      "expected": {
+        "doc_ids": [
+          "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 5
+      }
+    },
+    {
+      "query_id": "survey-ci-speed",
+      "intent": "survey-topic",
+      "query": "CI 시간 줄인 경험 정리한 글",
+      "expected": {
+        "doc_ids": [
+          "Dev/2026-08-20-CI 최적화, 626초에서 90초까지.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 5
+      }
+    },
+    {
+      "query_id": "trace-attr-error",
+      "intent": "trace-error",
+      "query": "AttributeError: 'str' object has no attribute 'get' 이 에러 나온 글 있어?",
+      "expected": {
+        "doc_ids": [
+          "Events/2024-03-02-LangChain for LLM Application Development.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 4,
+        "required_any_tools": [
+          "keyword_search"
+        ]
+      }
+    },
+    {
+      "query_id": "trace-cpu-credit",
+      "intent": "trace-error",
+      "query": "Azure B시리즈 CPU 크레딧 때문에 CI 러너 죽은 거 정리한 글",
+      "expected": {
+        "doc_ids": [
+          "Dev/2026-07-16-Azure B시리즈 CPU 크레딧과 CI 러너 장애.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "trace-flask-mysql",
+      "intent": "trace-error",
+      "query": "Docker Compose에서 Flask랑 MySQL 연결 안 될 때 해결한 글",
+      "expected": {
+        "doc_ids": [
+          "Tools/Docker/2024-03-27-Docker Compose에서 Flask와 MySQL 연결 문제.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 4
+      }
+    },
+    {
+      "query_id": "compare-docling-marker",
+      "intent": "compare-posts",
+      "query": "Docling이랑 Marker 분석 글 비교해줘",
+      "expected": {
+        "doc_ids": [
+          "AI/pdf-parser/2026-03-26-Docling-PDF-파서-분석.md",
+          "AI/pdf-parser/2026-03-26-Marker-PDF-파서-분석.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 7
+      }
+    },
+    {
+      "query_id": "compare-react-plan",
+      "intent": "compare-posts",
+      "query": "ReAct랑 Plan-and-Execute 차이를 블로그 글 기준으로 설명해줘",
+      "expected": {
+        "doc_ids": [
+          "AI/2025-06-04-Agent Architecture Comparison.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 5
+      }
+    },
+    {
+      "query_id": "compare-mineru-pymupdf",
+      "intent": "compare-posts",
+      "query": "MinerU와 PyMuPDF4LLM 분석 글을 비교해줘",
+      "expected": {
+        "doc_ids": [
+          "AI/pdf-parser/2026-03-23-MinerU-2x-파이프라인-분석.md",
+          "AI/pdf-parser/2026-03-25-PyMuPDF4LLM-PDF-파서-분석.md"
+        ]
+      },
+      "label_source": "seed-unreviewed",
+      "constraints": {
+        "max_tool_calls": 7
+      }
+    }
+  ]
+}
