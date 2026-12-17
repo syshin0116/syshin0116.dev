@@ -548,7 +548,7 @@ class OpenAICapabilityExecutor:
 
 
 @contextmanager
-def _local_runtime_environment(*, workspace_root: Path, index_root: Path):
+def local_runtime_environment(*, workspace_root: Path, index_root: Path):
     values = {
         "AEGRA_CONFIG": str(workspace_root / "aegra.json"),
         "AGENT_AUTH_SECRET": "local-capability-eval-secret-at-least-32-bytes",
@@ -602,7 +602,7 @@ async def run_openai_capability_sweep(
         max_generation_cost_usd_micros=max_generation_cost_usd_micros,
         random_seed=random_seed,
     )
-    with _local_runtime_environment(
+    with local_runtime_environment(
         workspace_root=workspace_root,
         index_root=index_root,
     ):
