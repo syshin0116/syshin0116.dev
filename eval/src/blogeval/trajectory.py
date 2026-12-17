@@ -12,7 +12,7 @@ import re
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,15 @@ _POST_URL = re.compile(r"https?://[^\s)\]>\"']+/blog/[^\s)\]>\"']+")
 
 class TrajectoryError(ValueError):
     """The query set or a run result breaks the trajectory contract."""
+
+
+class GraphRunError(Exception):
+    """A graph run raised after producing some messages, kept for diagnosis."""
+
+    def __init__(self, cause: BaseException, messages: Sequence[BaseMessage]):
+        super().__init__(str(cause))
+        self.cause = cause
+        self.messages = tuple(messages)
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +99,9 @@ class ItemResult:
     unknown_citations: tuple[str, ...]
     constraint_failures: tuple[str, ...]
     error: str | None = None
+    # The visitor-facing answer, kept so a reviewer can tell a missed post from a
+    # post that was found but never linked.
+    answer: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -352,6 +364,7 @@ def score_item(
             sorted(d for d in trajectory.cited_doc_ids if d.startswith("unknown:"))
         ),
         constraint_failures=tuple(failures),
+        answer=trajectory.final_text,
     )
 
 
@@ -414,6 +427,24 @@ async def run_trajectory_evaluation(
         started = clock()
         try:
             messages = await run_graph(arm, item.query)
+        except GraphRunError as failed:
+            # Keep the tools the run reached before failing; it has no answer.
+            trajectory = extract_trajectory(
+                failed.messages, url_to_doc_id=url_to_doc_id, known_doc_ids=known
+            )
+            scored = score_item(
+                item, expected, trajectory, wall_seconds=clock() - started
+            )
+            cause = failed.cause
+            results.append(
+                replace(
+                    scored,
+                    cited_recall=0.0,
+                    unknown_citations=(),
+                    error=f"{type(cause).__name__}: {str(cause)[:200]}",
+                )
+            )
+            continue
         except Exception as exc:  # one failed item must not hide the others
             results.append(
                 ItemResult(
@@ -509,9 +540,14 @@ def production_graph_runner() -> GraphRunner:
         graph = create_graph(runtime=runtime, config=config).copy(
             update={"checkpointer": InMemorySaver(), "store": store}
         )
-        result = await graph.ainvoke(
-            {"messages": [{"role": "user", "content": query}]}, config
-        )
+        try:
+            result = await graph.ainvoke(
+                {"messages": [{"role": "user", "content": query}]}, config
+            )
+        except Exception as exc:
+            state = await graph.aget_state(config)
+            partial = state.values.get("messages", []) if state else []
+            raise GraphRunError(exc, partial) from exc
         return list(result["messages"])
 
     return run
