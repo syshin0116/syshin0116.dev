@@ -10,6 +10,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from blogeval.trajectory import (
+    GraphRunError,
     TrajectoryError,
     extract_trajectory,
     load_trajectory_set,
@@ -197,7 +198,42 @@ def test_run_scores_constraints_and_keeps_going_after_a_failed_item():
 
     assert results[0].cited_recall == 1.0
     assert results[0].constraint_failures == ("tool_calls>2", "forbidden:list_posts")
+    assert results[0].answer == "[AI/mid.md]"
     assert results[1].error == "RuntimeError: provider down"
     assert summary.errors == 1
     assert summary.constraint_pass_rate == 0.0
     json.dumps(summary.by_intent)
+
+
+def test_failed_run_keeps_the_tools_it_reached_and_has_no_answer():
+    dataset = parse_trajectory_set(_item())
+
+    async def run_graph(arm, query):
+        partial = [
+            HumanMessage(query),
+            AIMessage(
+                "",
+                tool_calls=[
+                    {"name": "read_post", "args": {"path": "AI/mid.md"}, "id": "1"}
+                ],
+            ),
+            ToolMessage("[AI/mid.md] body", tool_call_id="1"),
+            AIMessage("[AI/mid.md] interim"),
+        ]
+        raise GraphRunError(RuntimeError("budget exhausted"), partial)
+
+    summary, results = asyncio.run(
+        run_trajectory_evaluation(
+            dataset,
+            arm="guest",
+            runtime=FakeRuntime(),
+            run_graph=run_graph,
+            url_for=url_for,
+        )
+    )
+
+    assert results[0].tool_sequence == ("read_post",)
+    assert results[0].read_recall == 1.0
+    assert results[0].cited_recall == 0.0
+    assert results[0].error == "RuntimeError: budget exhausted"
+    assert summary.errors == 1
