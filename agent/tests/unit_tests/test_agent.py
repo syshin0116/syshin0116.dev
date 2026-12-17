@@ -68,9 +68,11 @@ from agent.capabilities.token_counting import (
     OPENAI_GUEST_RESPONSE_MODEL_NAMES,
     OPENAI_ROUTING_ENVIRONMENT_VARIABLES,
     InputTokenCountError,
+    OpenAIResponsesInputTokenContract,
     _require_exact_openai_guest_model,
     openai_guest_safety_identifier,
     prepare_openai_input_token_count,
+    require_exact_openai_responses_model,
 )
 from agent.graph import (
     DEFAULT_MODEL,
@@ -1060,17 +1062,20 @@ def test_create_graph_for_selected_model_keeps_declared_task_dispatch(
 
 
 @pytest.mark.parametrize(
-    ("model_spec", "model_name"),
+    ("model_spec", "model_name", "effort"),
     [
-        ("openai:gpt-6-luna", "gpt-6-luna"),
-        ("openai:gpt-6.1-terra", "gpt-6.1-terra"),
-        ("openai:gpt-6.1-sol", "gpt-6.1-sol"),
+        ("openai:gpt-6-luna", "gpt-6-luna", "none"),
+        ("openai:gpt-6.1-terra", "gpt-6.1-terra", "none"),
+        # Sol and Astra reject effort "none" with HTTP 400.
+        ("openai:gpt-6.2-sol", "gpt-6.2-sol", "low"),
+        ("openai:gpt-6.3-astra", "gpt-6.3-astra", "low"),
     ],
 )
 def test_bounded_owner_model_uses_exact_responses_contract(
     monkeypatch,
     model_spec,
     model_name,
+    effort,
 ):
     for variable in OPENAI_ROUTING_ENVIRONMENT_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
@@ -1092,13 +1097,42 @@ def test_bounded_owner_model_uses_exact_responses_contract(
     assert resolved.request_timeout == MODEL_TIMEOUT_SECONDS
     assert resolved.use_responses_api is True
     assert resolved.output_version == "responses/v1"
-    assert resolved.reasoning == {"context": "current_turn", "effort": "none"}
+    assert resolved.reasoning == {"context": "current_turn", "effort": effort}
     assert resolved.store is False
     assert resolved.truncation == "disabled"
     assert resolved.streaming is False
     assert resolved.cache is False
     assert resolved.extra_body == {"safety_identifier": OWNER_OPENAI_SAFETY_IDENTIFIER}
     assert resolved.openai_api_base == OPENAI_API_BASE_URL
+
+
+def test_owner_model_contract_rejects_a_reasoning_effort_drift(monkeypatch):
+    for variable in OPENAI_ROUTING_ENVIRONMENT_VARIABLES:
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-owner-construction-key")
+    _bounded_model.cache_clear()
+    try:
+        terra = _bounded_model("openai:gpt-6.1-terra")
+    finally:
+        _bounded_model.cache_clear()
+    low_contract = OpenAIResponsesInputTokenContract(
+        model_name="gpt-6.1-terra",
+        max_output_tokens=MODEL_MAX_OUTPUT_TOKENS,
+        timeout_seconds=MODEL_TIMEOUT_SECONDS,
+        safety_identifier=OWNER_OPENAI_SAFETY_IDENTIFIER,
+        reasoning_effort="low",
+    )
+
+    with pytest.raises(InputTokenCountError):
+        require_exact_openai_responses_model(terra, contract=low_contract)
+    with pytest.raises(ValueError, match="malformed"):
+        OpenAIResponsesInputTokenContract(
+            model_name="gpt-6.3-astra",
+            max_output_tokens=MODEL_MAX_OUTPUT_TOKENS,
+            timeout_seconds=MODEL_TIMEOUT_SECONDS,
+            safety_identifier=OWNER_OPENAI_SAFETY_IDENTIFIER,
+            reasoning_effort="high",
+        )
 
 
 def test_bounded_guest_model_uses_the_lower_nonconfigurable_output_limit(monkeypatch):

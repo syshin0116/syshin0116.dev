@@ -1332,7 +1332,8 @@ function NewThreadButton() {
 const MODEL_LABELS: Record<AgentModel, string> = {
   "gpt-6-luna": "Luna",
   "gpt-6.1-terra": "Terra",
-  "gpt-6.1-sol": "Sol",
+  "gpt-6.2-sol": "Sol",
+  "gpt-6.3-astra": "Astra",
 }
 
 function ModelSelector() {

@@ -39,15 +39,16 @@ class ModelRates:
     output: int
 
 
-# https://developers.openai.com/api/docs/pricing (2026-11-16), short-context tier.
+# https://developers.openai.com/api/docs/pricing (2026-12-17), short-context tier.
 # Cache write uses the 12h rate, the higher of the two retention tiers.
 OPENAI_MODEL_RATES: dict[str, ModelRates] = {
     "gpt-6-luna": ModelRates(100_000, 10_000, 250_000, 500_000),
     "gpt-6.1-terra": ModelRates(1_000_000, 50_000, 2_500_000, 5_000_000),
-    "gpt-6.1-sol": ModelRates(2_000_000, 100_000, 5_000_000, 10_000_000),
+    "gpt-6.2-sol": ModelRates(2_000_000, 100_000, 5_000_000, 10_000_000),
+    "gpt-6.3-astra": ModelRates(8_000_000, 400_000, 20_000_000, 40_000_000),
 }
 # Unknown or unresolved models are priced as the most expensive one.
-_FALLBACK_RATES = OPENAI_MODEL_RATES["gpt-6.1-sol"]
+_FALLBACK_RATES = OPENAI_MODEL_RATES["gpt-6.3-astra"]
 
 _SPENT_TODAY_SQL = text(
     """

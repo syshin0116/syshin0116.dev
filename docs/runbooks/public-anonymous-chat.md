@@ -82,8 +82,10 @@ margin is a local heuristic, not a provider-documented hidden-token maximum or a
 last-mile wire proof.
 
 Signed-in tokens carry `model:select` and may select only `gpt-6-luna`,
-`gpt-6.1-terra`, or `gpt-6.1-sol` through `config.configurable.model`. All three use the
-same server-held OpenAI key and bounded Responses client contract. Unknown values,
+`gpt-6.1-terra`, `gpt-6.2-sol`, or `gpt-6.3-astra` through `config.configurable.model`.
+All four use the same server-held OpenAI key and bounded Responses client contract.
+Sol and Astra reject reasoning effort `none`, so their contract pins `low`; Luna and
+Terra keep `none`. Unknown values,
 top-level model overrides, and model selection without that permission fail before model
 construction. Guest commands continue to strip `configurable` entirely and always use
 Luna, so this adds no guest-controlled provider choice or cloud secret.

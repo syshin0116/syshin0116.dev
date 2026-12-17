@@ -103,7 +103,7 @@ def test_limit_reads_configured_value(monkeypatch):
 
 
 def test_unknown_or_non_openai_models_are_priced_at_the_top_rate():
-    top = OPENAI_MODEL_RATES["gpt-6.1-sol"]
+    top = OPENAI_MODEL_RATES["gpt-6.3-astra"]
     assert model_rates(None) is top
     assert model_rates("openai:gpt-unknown") is top
     assert model_rates("anthropic:claude") is top
@@ -131,7 +131,7 @@ def test_complete_provider_usage_is_priced_per_bucket():
 def test_incomplete_usage_prices_every_charged_token_at_the_output_rate():
     snapshot = replace(_EMPTY, model_calls=1, charged_tokens=3_001)
     # 3001 * 10.00 per million = 30010 micro-dollars, exactly.
-    assert run_cost_micro_usd(snapshot, OPENAI_MODEL_RATES["gpt-6.1-sol"]) == 30_010
+    assert run_cost_micro_usd(snapshot, OPENAI_MODEL_RATES["gpt-6.2-sol"]) == 30_010
     # Rounds up rather than dropping a fraction of a micro-dollar.
     one = replace(_EMPTY, model_calls=1, charged_tokens=1)
     assert run_cost_micro_usd(one, OPENAI_MODEL_RATES["gpt-6-luna"]) == 1
