@@ -19,7 +19,10 @@ from agent.retrieval.serving import (
 
 _MAX_RESULTS = 50
 _CANONICAL_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-READ_POST_MAX_OUTPUT_BYTES = 16 * 1024
+# One read_post page. At 16 KiB, a guest comparing posts read three in one turn
+# and the next model call ran out of the run's input budget; 8 KiB pages let it
+# read several posts and page further only where it needs more.
+READ_POST_MAX_OUTPUT_BYTES = 8 * 1024
 SITE_BASE_URL = "https://syshin0116.vercel.app"
 READ_POST_TRUNCATION_MARKER = (
     f"\n\n[read_post truncated at the {READ_POST_MAX_OUTPUT_BYTES} "
@@ -52,6 +55,37 @@ def _snippet(runtime: ServingRuntime, entry: CatalogEntry) -> str:
     body = runtime.body(entry.doc_id).strip()
     paragraph = body.split("\n\n", 1)[0].replace("\n", " ").strip()
     return paragraph[:297] + "..." if len(paragraph) > 300 else paragraph
+
+
+def _read_post_page(header: str, body: str, offset: int) -> str:
+    """Return the page of ``body`` starting at character ``offset``.
+
+    Every page repeats the header so it can be cited on its own, and a page that
+    stops before the end names the offset to continue from.
+    """
+
+    page_bytes = (
+        READ_POST_MAX_OUTPUT_BYTES
+        - len(header.encode("utf-8"))
+        - len(_read_post_continuation(len(body), len(body)).encode("utf-8"))
+    )
+    rest = body[offset:]
+    chunk = rest.encode("utf-8")[:page_bytes].decode("utf-8", errors="ignore")
+    if len(chunk) < len(rest):
+        # End on a line break when one is near, so a page rarely splits a sentence.
+        line_end = chunk.rfind("\n")
+        if line_end >= len(chunk) * 3 // 4:
+            chunk = chunk[: line_end + 1]
+        end = offset + len(chunk)
+        return f"{header}{chunk}{_read_post_continuation(end, len(body))}"
+    return f"{header}{chunk}"
+
+
+def _read_post_continuation(end: int, total: int) -> str:
+    return (
+        f"{READ_POST_TRUNCATION_MARKER} Read up to character {end} of {total}; "
+        f"call read_post again with offset={end} only if you need the rest."
+    )
 
 
 def _cap_read_post_output(output: str) -> str:
@@ -263,11 +297,14 @@ def list_posts(category: str | None = None, limit: int = 20) -> str:
 
 
 @tool
-def read_post(path: str) -> str:
-    """Read one verified published Markdown document with a 16 KiB output cap.
+def read_post(path: str, offset: int = 0) -> str:
+    """Read one page (up to 8 KiB) of a verified published Markdown document.
+
+    A longer post ends the page with the offset to continue from.
 
     Args:
         path: Canonical content-relative Markdown path returned by another tool.
+        offset: Body character offset to start from; 0 reads from the beginning.
     """
 
     runtime = get_serving_runtime()
@@ -276,15 +313,20 @@ def read_post(path: str) -> str:
         body = runtime.body(entry.doc_id)
     except (KeyError, TypeError, ValueError):
         return _cap_read_post_output(f"[read_post] Published file not found: {path!r}")
-    output = (
+    if (
+        isinstance(offset, bool)
+        or not isinstance(offset, int)
+        or not 0 <= offset < max(len(body), 1)
+    ):
+        return f"[read_post] offset must be between 0 and {max(len(body) - 1, 0)}"
+    header = (
         f"# {entry.title}\n"
         f"Date: {entry.published_label or 'unknown'}\n"
         f"Category: {entry.category}\n"
         f"Tags: {', '.join(entry.tags)}\n"
         "---\n"
-        f"{body}"
     )
-    return _cap_read_post_output(output)
+    return _cap_read_post_output(_read_post_page(header, body, offset))
 
 
 TOOLS = [

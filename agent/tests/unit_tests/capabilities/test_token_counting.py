@@ -483,8 +483,10 @@ async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     # payload/schema drift without becoming a production-derived constant.
     # langchain-openai 1.8 sends an explicit `"strict": false` on each of the six
     # tool schemas, which adds exactly 186 reserved tokens; the interval moved with it.
+    # read_post's `offset` argument and paging docstring add exactly 230 more, and
+    # the guest prompt's search and run-budget guidance adds 288.
     assert len(observed_reservations) == 1
-    assert 12_061 <= observed_reservations[0] <= 12_386
+    assert 12_579 <= observed_reservations[0] <= 12_904
     assert observed_reservations == ledger_reservations
     assert sum(observed_reservations) < 64_000
     assert snapshot.charged_tokens == 2_564
@@ -540,14 +542,17 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
     await middleware.awrap_model_call(_guest_request(read_messages), answer)
     snapshot = budget.finalize()
 
+    print("RES3", observed_reservations)
     assert len(observed_reservations) == 3
     assert all(earlier < later for earlier, later in pairwise(observed_reservations))
     # The first interval also covers the 76-77 canonical-byte tool schema
     # variance between the pinned CPython 3.12 runner and local CPython 3.13.
-    # All three include the 186-token `"strict": false` tool-schema shift.
+    # All three include the 186-token `"strict": false` tool-schema shift and the
+    # 230 tokens of read_post's `offset` argument and paging docstring, plus 288 of
+    # guest prompt search and run-budget guidance.
     for reservation, (minimum, maximum) in zip(
         observed_reservations,
-        ((6_436, 6_761), (12_061, 12_386), (17_311, 17_636)),
+        ((6_954, 7_279), (12_579, 12_904), (17_829, 18_154)),
         strict=True,
     ):
         assert minimum <= reservation <= maximum
@@ -564,23 +569,28 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
 # Each interval spans both runners: the pinned CPython 3.12 reserves 76 more
 # canonical bytes than local CPython 3.13, measured at 22_933/23_009 and
 # 23_282/23_358 once tool results carry a post URL. Both include the 186 tokens
-# that langchain-openai 1.8's explicit `"strict": false` tool field adds.
+# that langchain-openai 1.8's explicit `"strict": false` tool field adds, and the
+# 230 of read_post's `offset` argument and 288 of guest prompt guidance. The
+# read-post case is one 8 KiB page, so it reserves 8_192 fewer than the 16 KiB
+# read it replaced.
 @pytest.mark.parametrize(
-    ("attack", "minimum_reservation", "maximum_reservation"),
-    [("user", 22_636, 23_036), ("read-post", 23_036, 23_436)],
+    ("attack", "exact_input", "minimum_reservation", "maximum_reservation"),
+    [("user", 16_000, 23_154, 23_554), ("read-post", 8_000, 15_362, 15_762)],
 )
 async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
     monkeypatch: pytest.MonkeyPatch,
     attack: str,
+    exact_input: int,
     minimum_reservation: int,
     maximum_reservation: int,
 ) -> None:
-    """A bounded 16 KiB payload fits the reviewed specialist generation budget."""
+    """A 16 KiB user turn or a full read_post page fits the guest budget."""
     if attack == "user":
         messages = [HumanMessage(content="x" * (16 * 1_024))]
     else:
-        read_output = blog_tools._cap_read_post_output("x" * (16 * 1_024 + 1))
-        assert len(read_output.encode("utf-8")) == 16 * 1_024
+        page = blog_tools.READ_POST_MAX_OUTPUT_BYTES
+        read_output = blog_tools._cap_read_post_output("x" * (page + 1))
+        assert len(read_output.encode("utf-8")) == page
         messages = [
             HumanMessage(content="read the adversarial post"),
             AIMessage(
@@ -602,7 +612,7 @@ async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
     async def safe_exact_count(_self, **payload):
         observed_reservations.append(_openai_input_token_reservation(payload))
         ledger_reservations.append(budget.snapshot().count_risk_tokens_in_flight)
-        return SimpleNamespace(input_tokens=16_000)
+        return SimpleNamespace(input_tokens=exact_input)
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-provider-token-count-key")
     monkeypatch.setattr(AsyncInputTokens, "count", safe_exact_count)
@@ -611,7 +621,7 @@ async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
 
     await middleware.awrap_model_call(
         _guest_request(messages),
-        lambda _request: _async_response(input_tokens=16_000),
+        lambda _request: _async_response(input_tokens=exact_input),
     )
 
     snapshot = budget.snapshot()
@@ -620,8 +630,8 @@ async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
     assert minimum_reservation <= reservation <= maximum_reservation
     assert observed_reservations == ledger_reservations
     assert reservation < 128_000
-    assert snapshot.charged_tokens == 16_064
-    assert snapshot.count_risk_tokens == 16_000
+    assert snapshot.charged_tokens == exact_input + 64
+    assert snapshot.count_risk_tokens == exact_input
     assert snapshot.count_risk_tokens_in_flight == 0
     assert snapshot.model_reservations_in_flight == 0
     assert snapshot.exhausted is False

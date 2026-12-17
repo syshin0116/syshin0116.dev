@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
@@ -463,20 +464,20 @@ def test_read_post_caps_an_oversized_not_found_response(
 
     output = tools.read_post.invoke({"path": "x" * 20_000})
 
-    assert tools.READ_POST_MAX_OUTPUT_BYTES == 16_384
+    assert tools.READ_POST_MAX_OUTPUT_BYTES == 8_192
     assert output.startswith("[read_post] Published file not found:")
     assert output.endswith(tools.READ_POST_TRUNCATION_MARKER)
-    assert len(output.encode("utf-8")) == 16_384
+    assert len(output.encode("utf-8")) == 8_192
 
 
-def test_read_post_cap_uses_the_literal_16_kib_boundary() -> None:
-    exact = "x" * 16_384
-    oversized = "x" * 16_385
+def test_read_post_cap_uses_the_literal_8_kib_boundary() -> None:
+    exact = "x" * 8_192
+    oversized = "x" * 8_193
 
     assert tools._cap_read_post_output(exact) == exact
     truncated = tools._cap_read_post_output(oversized)
     assert truncated.endswith(tools.READ_POST_TRUNCATION_MARKER)
-    assert len(truncated.encode("utf-8")) == 16_384
+    assert len(truncated.encode("utf-8")) == 8_192
 
 
 def test_read_post_caps_total_utf8_output_with_an_explicit_marker(
@@ -505,10 +506,55 @@ def test_read_post_caps_total_utf8_output_with_an_explicit_marker(
     second = tools.read_post.invoke({"path": entry.doc_id})
 
     assert first == second
-    assert first.endswith(tools.READ_POST_TRUNCATION_MARKER)
     assert first.count(tools.READ_POST_TRUNCATION_MARKER) == 1
     assert len(first.encode("utf-8")) <= tools.READ_POST_MAX_OUTPUT_BYTES
     assert "\ufffd" not in first
+
+
+def test_read_post_pages_cover_a_long_post_without_gaps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = SimpleNamespace(
+        doc_id="AI/large.md",
+        title="큰 문서",
+        published_label="2026-07-28",
+        category="AI",
+        tags=("RAG",),
+    )
+    body = "".join(
+        f"{index:05d} 가나다라마바사 문단입니다.\n" for index in range(1_500)
+    )
+
+    class LargeRuntime:
+        def entry(self, path: str):
+            assert path == entry.doc_id
+            return entry
+
+        def body(self, doc_id: str):
+            return body
+
+    monkeypatch.setattr(tools, "get_serving_runtime", LargeRuntime)
+
+    pages: list[str] = []
+    offset = 0
+    while True:
+        page = tools.read_post.invoke({"path": entry.doc_id, "offset": offset})
+        assert len(page.encode("utf-8")) <= tools.READ_POST_MAX_OUTPUT_BYTES
+        assert page.startswith("# 큰 문서\n")
+        text = page.split("---\n", 1)[1]
+        match = re.search(r"call read_post again with offset=(\d+)", text)
+        if match is None:
+            pages.append(text)
+            break
+        pages.append(text.split(tools.READ_POST_TRUNCATION_MARKER, 1)[0])
+        offset = int(match.group(1))
+
+    assert len(pages) > 2
+    assert "".join(pages) == body
+    assert all(page.endswith("\n") for page in pages)
+    assert "offset must be" in tools.read_post.invoke(
+        {"path": entry.doc_id, "offset": len(body)}
+    )
 
 
 def test_read_post_preserves_short_output_without_a_truncation_marker(
