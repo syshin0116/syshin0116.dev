@@ -100,8 +100,11 @@ _GUEST_THREAD_CREATE_RATE_CAPACITY = 6
 _GUEST_THREAD_CREATE_RATE_WINDOW_SECONDS = 60.0 * 60.0
 _GUEST_GLOBAL_THREAD_CREATE_RATE_CAPACITY = 60
 _GUEST_GLOBAL_THREAD_CREATE_RATE_WINDOW_SECONDS = 60.0 * 60.0
-_GUEST_STREAM_IDENTITY_LIMIT = 2
-_GUEST_STREAM_GLOBAL_LIMIT = 4
+# One open thread in @langchain/langgraph-sdk holds a content stream and a lifecycle
+# watcher, and a filter change opens the next content stream before closing the old
+# one. Below three, that rotation is refused with 429 and the answer never renders.
+_GUEST_STREAM_IDENTITY_LIMIT = 4
+_GUEST_STREAM_GLOBAL_LIMIT = 32
 _GUEST_INTERRUPT_VALIDATION_TIMEOUT_SECONDS = 5.0
 _GUEST_THREAD_LOCK_SCOPE_KEY = "agent.guest_thread_lock"
 _GUEST_INGRESS_SCOPE_KEY = "agent.guest_ingress"

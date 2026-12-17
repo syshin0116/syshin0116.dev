@@ -9,7 +9,7 @@ when_to_read: >
 tags: [runbook, web, botid, anonymous, assistant-ui, vercel]
 status: stable
 date: "2026-07-28"
-updated: "2026-11-15"
+updated: "2026-12-17"
 owners: ["@syshin0116"]
 refs:
   - ../adr/0005-adopt-assistant-ui.md
@@ -140,7 +140,9 @@ paid ledger.
 The process-local identity table is capped at 1,024 SHA-256 subject digests. An entry may
 be pruned only after the longest configured identity window, when every used bucket is
 fully refilled and no stream lease remains. Each guest SSE response holds one
-`finally`-released lease, capped at 2 per identity and 4 globally. These traffic controls
+`finally`-released lease, capped at 4 per identity and 32 globally. One open thread in
+the LangGraph JS SDK needs three at once (content stream, lifecycle watcher, and the next
+content stream during a filter rotation), so a cap of 2 hides answers behind 429. These traffic controls
 authorize only the reviewed single-instance deployment; cold starts do not make them a
 durable limit. The durable spend ledger, four PostgreSQL execution slots, and stored-thread
 admission below are independent controls.

@@ -37,6 +37,10 @@ interface MessageIdMapping {
   storedId: string
 }
 
+// Mirrors _GUEST_STREAM_IDENTITY_LIMIT in agent/src/agent/http.py. Production answered
+// with 429 past this many open SSE responses, and the SDK then never rendered the answer.
+const GUEST_STREAM_LIMIT = 4
+
 interface FixtureState {
   cancellations: Array<{ runId: string; threadId: string }>
   commands: JsonRecord[]
@@ -46,8 +50,10 @@ interface FixtureState {
   nextRun: number
   nextSequence: number
   nextStoredMessage: number
+  maxOpenStreams: number
   nextSubscriber: number
   renameAttempts: number
+  streamRejections: number
   reconnectDisconnects: number
   responses: JsonRecord[]
   scenario:
@@ -115,8 +121,10 @@ function resetState(
     nextRun: 1,
     nextSequence: 1,
     nextStoredMessage: 1,
+    maxOpenStreams: 0,
     nextSubscriber: 1,
     renameAttempts: 0,
+    streamRejections: 0,
     reconnectDisconnects: 0,
     responses: [],
     scenario,
@@ -729,6 +737,8 @@ function publicState(): JsonRecord {
     cancellations: state.cancellations,
     commands: state.commands,
     errors: state.errors,
+    maxOpenStreams: state.maxOpenStreams,
+    streamRejections: state.streamRejections,
     messageIdMappings: state.messageIdMappings,
     renameAttempts: state.renameAttempts,
     reconnectDisconnects: state.reconnectDisconnects,
@@ -819,6 +829,13 @@ const server = Bun.serve({
         state.reconnectDisconnects += 1
         return responseJson({ error: "temporary stream failure" }, 503)
       }
+      if (state.subscribers.size >= GUEST_STREAM_LIMIT) {
+        state.streamRejections += 1
+        return new Response(
+          JSON.stringify({ error: "rate_limited", message: "Guest stream concurrency limit exceeded" }),
+          { status: 429, headers: { ...corsHeaders, "content-type": "application/json", "retry-after": "1" } }
+        )
+      }
       const id = state.nextSubscriber++
       let subscriber: Subscriber
       const stream = new ReadableStream<Uint8Array>({
@@ -831,6 +848,7 @@ const server = Bun.serve({
             threadId,
           }
           state.subscribers.set(id, subscriber)
+          state.maxOpenStreams = Math.max(state.maxOpenStreams, state.subscribers.size)
           controller.enqueue(encoder.encode(": ready\n\n"))
           // Aegra replays matching events when the SDK replaces a subscription.
           const since = typeof body.since === "number" ? body.since : 0
