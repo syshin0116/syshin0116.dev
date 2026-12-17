@@ -16,6 +16,7 @@ from langchain.agents.middleware import ModelRequest
 from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
+from langsmith import tracing_context
 from openai import AsyncOpenAI, OpenAI
 
 from agent.identity import is_anonymous_identity
@@ -574,7 +575,7 @@ async def _capture_openai_generation_payload(
                 messages.append(request.system_message)
             messages.extend(request.messages)
             await asyncio.create_task(
-                bound_model.ainvoke(messages),
+                _capture_without_tracing(bound_model, messages),
                 context=Context(),
             )
     except InputTokenCountError:
@@ -591,6 +592,14 @@ async def _capture_openai_generation_payload(
             "OpenAI request capture did not produce exactly one payload"
         )
     return capture.payload
+
+
+async def _capture_without_tracing(model: Any, messages: list[BaseMessage]) -> None:
+    """Replay the request locally without recording it as a separate traced run."""
+    # The fresh Context detaches this call from the agent run, so an environment-enabled
+    # tracer would otherwise record one orphan root trace per model call.
+    with tracing_context(enabled=False):
+        await model.ainvoke(messages)
 
 
 def _openai_input_count_payload(

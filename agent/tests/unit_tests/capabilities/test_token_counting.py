@@ -1373,3 +1373,32 @@ async def test_anthropic_counter_error_is_wrapped_without_fallback(monkeypatch):
 
     with pytest.raises(InputTokenCountError, match="failed before generation"):
         await count_anthropic_input_tokens(request)
+
+
+async def test_openai_request_capture_is_not_traced_as_a_separate_run(monkeypatch):
+    # The capture replays the request through a local transport with no parent run, so
+    # an environment-enabled tracer used to record one orphan root per model call.
+    from langchain_core.tracers.langchain import LangChainTracer
+
+    traced: list[object] = []
+
+    def record(self, serialized, messages, **kwargs):
+        traced.append(kwargs.get("run_id"))
+
+    async def official_count(_self, **payload):
+        return SimpleNamespace(input_tokens=1)
+
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test-tracing-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-provider-token-count-key")
+    monkeypatch.setattr(LangChainTracer, "on_chat_model_start", record)
+    monkeypatch.setattr(LangChainTracer, "_persist_run", lambda self, run: None)
+    monkeypatch.setattr(AsyncInputTokens, "count", official_count)
+    request = ModelRequest(
+        model=_openai_guest_model(),
+        messages=[HumanMessage(content="trace me not")],
+        tools=[],
+    )
+
+    assert await count_openai_input_tokens(request) == 1
+    assert traced == []
