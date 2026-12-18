@@ -408,6 +408,40 @@ async def test_openai_prepared_count_reaches_provider_exactly_once(monkeypatch):
     assert provider_calls == 1
 
 
+@tool
+def order_sensitive_tool(pattern: str, glob: str = "*") -> str:
+    """Search files; the declared argument order is not alphabetical."""
+    return f"{pattern}:{glob}"
+
+
+async def test_openai_count_keeps_the_generation_key_order(monkeypatch):
+    """OpenAI counts schema property order, so the counted copy must not be sorted.
+
+    Sorting `glob` ahead of `pattern` made the count one token higher per schema
+    than the generation usage, and every owner run failed settlement.
+    """
+    observed = {}
+
+    async def official_count(_self, **payload):
+        observed["payload"] = payload
+        return SimpleNamespace(input_tokens=42)
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-provider-token-count-key")
+    monkeypatch.setattr(AsyncInputTokens, "count", official_count)
+    request = ModelRequest(
+        model=_openai_guest_model(),
+        messages=[HumanMessage(content="find it")],
+        tools=[order_sensitive_tool],
+    )
+
+    prepared = await prepare_openai_input_token_count(request)
+    await prepared.count()
+    await prepared.verify_generation_request(request)
+
+    (schema,) = observed["payload"]["tools"]
+    assert list(schema["parameters"]["properties"]) == ["pattern", "glob"]
+
+
 async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     monkeypatch: pytest.MonkeyPatch,
     published_guest_transcripts: dict[str, object],
