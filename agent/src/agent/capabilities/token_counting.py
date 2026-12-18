@@ -172,14 +172,17 @@ def _json_node_count(value: Any) -> int:
 
 
 def _canonical_openai_input_payload(payload: dict[str, Any]) -> bytes:
-    """Return one deterministic byte representation of token-bearing fields."""
+    """Return one deterministic byte representation of token-bearing fields.
+
+    Key order is kept as sent: OpenAI counts tool-schema property order, so a sorted
+    copy can differ from the generation request by a token per reordered schema.
+    """
     try:
         return json.dumps(
             payload,
             allow_nan=False,
             ensure_ascii=False,
             separators=(",", ":"),
-            sort_keys=True,
         ).encode("utf-8")
     except (TypeError, ValueError, UnicodeError) as exc:
         raise InputTokenCountError(
