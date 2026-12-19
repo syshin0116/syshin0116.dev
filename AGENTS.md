@@ -34,7 +34,7 @@ web/      Next.js + Nuartz frontend, incl. the chat UI (branch + PR, see rule 2)
 2. **Changes to `web/`, `agent/`, and build/deploy config go through a branch and a PR** - never a direct commit to `main`, and never merge on red CI. See [`docs/adr/0003`](docs/adr/0003-agent-code-changes-via-pr.md).
 3. **All `content/wiki/` work goes through skills.** Don't write to `content/wiki/` ad-hoc - use the relevant skill, which carries the full contract.
 4. **Never commit build artifacts.** `.next/`, `node_modules/`, `.generated/`, etc.
-5. **Propose a decision record when a decision lands.** When a structural or hard-to-reverse choice is made (content taxonomy, wiki contract, frontmatter schema, skill contract, a new dependency, deploy surface), propose a one-line entry for [`DECISIONS.md`](DECISIONS.md) yourself - do not wait to be asked. Promote an entry to a full ADR in `docs/adr/` only once it proves durable. Before changing an established pattern, read `DECISIONS.md` first.
+5. **Record a decision as a Kaneo ADR when it lands.** When a structural or hard-to-reverse choice is made (content taxonomy, wiki contract, frontmatter schema, skill contract, a new dependency, deploy surface), create the ADR with `kaneo-task` yourself - do not wait to be asked. Before changing an established pattern, search this project's Kaneo ADRs and read `docs/adr/` and `DECISIONS.md`; both are frozen archives of decisions made before 2026-12-20.
 
 ## Worktrees
 
@@ -67,7 +67,7 @@ For UI changes, use `bc-ui-verification` when it is available in the session ski
 - Default workspace: `syshin0116` (`ZQYlQlH6msK68Hh0DowBkKYAKVPQxilz`). Resolve this repository's project by its verified repository mapping before writing; never select by a similar name or invent an ID.
 - Discover `kaneo-task` in the session skill catalog or repository `.agents/skills/` first. On the owner's machine, the shared fallback is `~/Documents/github/personal/.agents/skills/kaneo-task/SKILL.md`. Use the available skill to create or strengthen tasks and ADRs, checking for an existing task first. If no copy is available, continue repository work, report the missing skill, and leave Kaneo writes pending; never invent its workflow or call undocumented endpoints.
 - Track implementation with a linked task. On starting work, move it to the project's confirmed in-progress state and assign only a verified authorized identity. On opening a PR, move its covered tasks to in-review; mark them done only after the work is merged and required validation is complete.
-- Keep durable repository decisions in `DECISIONS.md` and `docs/adr/` under the existing contract. Link a consequential decision's Kaneo discussion to that record instead of creating competing sources of truth.
+- Kaneo ADRs are the decision record. Do not add entries to `DECISIONS.md` or new files to `docs/adr/`. When an ADR changes a canonical `docs/` page, its follow-up task's PR updates that page and links the ADR.
 - If MCP or authentication is unavailable, report the blocker and leave task writes pending. Do not bypass it with undocumented API calls or claim a task was registered.
 
 ## Commits and pull requests

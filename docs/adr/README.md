@@ -7,7 +7,7 @@ when_to_read: >
   an ADR.
 tags: [index, adr]
 status: stable
-updated: "2026-08-15"
+updated: "2026-12-20"
 owners: ["@syshin0116"]
 refs: [template.md, ../conventions/frontmatter.md, ../../DECISIONS.md]
 template: index
@@ -18,18 +18,13 @@ template: index
 MADR format. One decision per file, 4-digit sequential number.
 **Accepted ADRs are never deleted - only superseded** (write a new ADR that links back).
 
-Write an ADR for significant, hard-to-reverse, or non-obvious decisions where the
-alternatives are worth writing down. Everything else gets one line in
-[`DECISIONS.md`](../../DECISIONS.md), which is the default tier - see
-[ADR-0001](0001-record-architecture-decisions.md) and the 2026-07-11 entry explaining
-why. Use a code comment for local "why this line" notes and an issue for transient task
-tracking.
+This directory is a frozen archive. Since 2026-12-20, new decisions are Kaneo ADRs
+created with the `kaneo-task` skill (see [`../README.md`](../README.md#where-a-decision-gets-recorded)).
+The records below stay in force until a Kaneo ADR supersedes one; that ADR names the
+file it replaces.
 
 An ADR's `status` answers *"is this decision still in force?"* - never *"has the work
 shipped?"*. Track delivery in the Follow-ups checklist.
-
-New ADR: copy [`template.md`](template.md). Frontmatter schema:
-[`../conventions/frontmatter.md`](../conventions/frontmatter.md).
 
 > **Read [ADR-0008](0008-chatbot-is-a-rag-evaluation-testbed.md) first if you are touching
 > the agent.** It states the project's purpose and outranks every other agent-side decision -
