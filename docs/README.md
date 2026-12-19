@@ -8,7 +8,7 @@ when_to_read: >
   document to docs/.
 tags: [index, documentation]
 status: stable
-updated: "2026-07-28"
+updated: "2026-12-20"
 owners: ["@syshin0116"]
 refs:
   - adr/README.md
@@ -44,14 +44,13 @@ short enough to actually read.
 
 ## Where a decision gets recorded
 
-Two tiers, by cost of being wrong:
+Since 2026-12-20, decisions are Kaneo ADRs in this repository's Kaneo project, created
+with the `kaneo-task` skill. Kaneo holds the decision stage (draft, discussion, approval)
+and links each ADR to the tasks it unblocks.
 
-- [`DECISIONS.md`](../DECISIONS.md) at the repo root - **the default.** One line,
-  append-only. Most decisions stop here.
-- `docs/adr/` - only once a decision proves durable, or when it is expensive enough
-  to reverse that the alternatives need to be written down. See
-  [ADR-0001](adr/0001-record-architecture-decisions.md) and the 2026-07-11
-  `DECISIONS.md` entry explaining why the default is the cheap tier.
+[`DECISIONS.md`](../DECISIONS.md) and `docs/adr/` are frozen archives of earlier
+decisions. They stay because the codebase and other docs link to them, and ADR-0008
+still governs agent work; nothing new is added to either.
 
 Use a code comment for local "why this line" notes and an issue for transient task
 tracking.

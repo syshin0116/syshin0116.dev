@@ -1,5 +1,9 @@
 # Decisions
 
+Frozen on 2026-12-20. New decisions are Kaneo ADRs created with the `kaneo-task` skill;
+see [`docs/README.md`](docs/README.md#where-a-decision-gets-recorded). The entries below
+stay as the record of earlier decisions.
+
 One line per decision. Append-only, newest last.
 
 Cheap by design: a bullet here, not an ADR. Promote an entry to a full ADR in

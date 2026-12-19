@@ -28,5 +28,5 @@
 - [ ] New or changed behavior has regression coverage, or the validation table explains why a test is not applicable.
 - [ ] User-visible UI changes include browser evidence for affected desktop/mobile journeys, or explain why UI verification is not applicable.
 - [ ] Deploy changes identify the target environment, rollout gate, and rollback path, or explain why deployment is not applicable.
-- [ ] A structural or hard-to-reverse choice has a `DECISIONS.md` entry (and an ADR only if already durable), or no such choice was made.
+- [ ] A structural or hard-to-reverse choice is linked to its Kaneo ADR, or no such choice was made.
 - [ ] The required check `ci/check` is green before merge.
