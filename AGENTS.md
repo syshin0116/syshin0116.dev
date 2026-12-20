@@ -63,7 +63,7 @@ For UI changes, use `bc-ui-verification` when it is available in the session ski
 
 ## Kaneo
 
-- Use `https://kaneo.local`, with MCP endpoint `https://kaneo.local/api/mcp`. Do not copy the competition project's cloud endpoint, workspace, project IDs, or `FIN` prefix.
+- Use `https://sy-mac-mini.tail8d4638.ts.net`, with MCP endpoint `https://sy-mac-mini.tail8d4638.ts.net/api/mcp`. Do not copy the competition project's cloud endpoint, workspace, project IDs, or `FIN` prefix.
 - Default workspace: `syshin0116` (`ZQYlQlH6msK68Hh0DowBkKYAKVPQxilz`). Resolve this repository's project by its verified repository mapping before writing; never select by a similar name or invent an ID.
 - Discover `kaneo-task` in the session skill catalog or repository `.agents/skills/` first. On the owner's machine, the shared fallback is `~/Documents/github/personal/.agents/skills/kaneo-task/SKILL.md`. Use the available skill to create or strengthen tasks and ADRs, checking for an existing task first. If no copy is available, continue repository work, report the missing skill, and leave Kaneo writes pending; never invent its workflow or call undocumented endpoints.
 - Track implementation with a linked task. On starting work, move it to the project's confirmed in-progress state and assign only a verified authorized identity. On opening a PR, move its covered tasks to in-review; mark them done only after the work is merged and required validation is complete.
