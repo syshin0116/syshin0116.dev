@@ -17,9 +17,20 @@ Convert source posts into wiki pages. Read [SKILL.md](./SKILL.md) and [conventio
 
 This operation takes one of:
 
+- **Changed in this PR** (default) - the source posts this branch adds or modifies. A PR that adds or changes a post runs ingest on them before merge.
 - **Explicit list** - caller specifies source paths (e.g., "ingest content/AI/2026-04-19-LLM-Text-to-SQL.md")
 - **Recent N** - caller specifies a count (e.g., "ingest the 5 most recent posts")
-- **Since-last-routine** - no explicit list, no count → process posts changed since the last `routine:` commit
+
+### Resolving "changed in this PR"
+
+```bash
+git fetch origin main
+git diff --name-status origin/main...HEAD -- 'content/*.md' \
+  ':(exclude)content/wiki/' \
+  ':(exclude)content/Untitled.md'
+```
+
+Treat `A` (added) and `M` (modified) as ingest targets. For `D` (deleted), see [deletion handling](#deletion-handling).
 
 ### Resolving "recent N"
 
@@ -32,25 +43,6 @@ find content -name '*.md' \
 ```
 
 (macOS `stat`. On Linux replace with `stat -c '%Y %n'`.)
-
-### Resolving "since last routine"
-
-```bash
-# Skip if the most recent commit is from the routine itself (loop guard)
-if git log -1 --format=%s | grep -q "^routine:"; then
-  echo "self-commit; nothing to do"
-  exit 0
-fi
-
-LAST=$(git log --grep "^routine:" -1 --format=%H 2>/dev/null)
-[ -z "$LAST" ] && LAST=$(git rev-list --max-parents=0 HEAD)
-
-git diff --name-status "$LAST" HEAD -- 'content/*.md' \
-  ':(exclude)content/wiki/' \
-  ':(exclude)content/Untitled.md'
-```
-
-Treat `A` (added) and `M` (modified) as ingest targets. For `D` (deleted), see [deletion handling](#deletion-handling).
 
 ## Workflow per source
 
@@ -192,26 +184,12 @@ After processing all sources:
 
 ## Commit & PR
 
-Default workflow (Routine restricted to `claude/*` branches):
-
-```bash
-TS=$(date -u +%Y%m%d-%H%M%S)
-BRANCH="claude/wiki-ingest-$TS"
-git checkout -b "$BRANCH"
-git add content/wiki/
-git commit -m "routine: wiki ingest - N sources processed"
-git push origin "$BRANCH"
-gh pr create \
-  --base main \
-  --title "routine: wiki ingest - N pages affected" \
-  --body "$(generate_pr_body)"
-```
+Commit the wiki changes on the same branch as the source post, so the post and its wiki update are reviewed together. When ingest runs on its own (explicit list or recent N), use a task branch and a `feat(wiki):` or `fix(wiki):` commit, then open a PR to `main`.
 
 The PR body must include:
 
 - Summary line (N sources → A new, B updated, C skipped)
 - Table of new pages with their sources
 - Table of updated pages with the source(s) added and a one-line diff hint
-- Any skipped sources with the reason
+- Any skipped sources with the reason (this is the "why no wiki change" the PR template asks for)
 - Any contradictions surfaced (if `## Contradictions` was added/extended)
-

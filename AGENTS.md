@@ -56,6 +56,7 @@ Use the existing commands and workflows; do not copy another project's Make targ
 | `eval/` | `ci/eval` in `.github/workflows/ci.yml`; preserve retrieval-method breadth and reproducibility |
 | Infrastructure and delivery | The infrastructure steps of `ci/repo`, the relevant delivery workflow, and its runbook; static checks do not authorize deployment |
 | `content/wiki/` | The wiki skill and the wiki contract steps of `ci/repo` |
+| Source posts added or changed | Run `wiki-curator` [ingest](.agents/skills/wiki-curator/ingest.md) on those posts in the same PR, or say in the PR body why no wiki change is needed |
 | Any `content/` commit | The known-item query-set goes stale: run `uv run --frozen --package syshin0116-dev-eval blogeval generate-known-item` and commit the result; on a conflict in that file keep either side and rerun ([`eval/README.md`](eval/README.md#regenerate-the-known-item-set)) |
 | Instructions and docs | Check links and commands against the repository, run `git diff --check`, and keep `CLAUDE.md` as a relative symlink to `AGENTS.md` |
 

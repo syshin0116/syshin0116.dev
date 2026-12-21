@@ -10,6 +10,26 @@ A page exists for a concept a reader would look up: a tool, technique, pattern, 
 
 Source count is a default, not a gate. A page backed by one or two sources starts as `status: seedling`; nothing blocks it for having few sources.
 
+### Page kinds
+
+Three shapes earn a page. They share one frontmatter contract; there is no `type:` field, the shape shows in the body.
+
+| Kind | What it gathers | Shape |
+|------|-----------------|-------|
+| Topic hub | 10-30 source posts on one topic (RAG, PDF parsing, Docker) | Overview prose, `## 생각의 변천` when the author's view moved, a comparison table where sources compared things, open questions the sources leave unanswered |
+| Entity | Everything the blog says about one project or tool (podly, Nuartz, MinerU) | What it is, how it was used, results and problems, each with its source |
+| Comparison | Results of comparisons the sources actually ran | A table of the compared options and criteria, every cell traceable to a footnote |
+
+A thin page that a hub now covers is absorbed into the hub through [hub](./hub.md), which follows migrate's rules for slug changes. The `## Key Claims` and `## Footnotes` sections stay mandatory for every kind.
+
+### Source kind
+
+A source post is either experience (the author built, ran, or decided something) or study (notes on a course, book, exam, or someone else's material). The kind comes from the post's path, never from editing the post: posts under `content/Study/` are study, everything else is experience. `coverage.ts` reports both. Study posts are in scope but lower priority for hubs. When a page mixes both, don't present a study source as something the author did; say "according to the course notes" or cite it separately.
+
+### How the chatbot uses the wiki
+
+The wiki gives the overview; answers link the source posts named in the wiki's footnotes, not the wiki page. Write footnotes so a reader can follow each claim to the exact post (and heading, for long posts).
+
 ## Wiki page frontmatter
 
 ```yaml

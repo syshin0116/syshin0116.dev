@@ -15,8 +15,13 @@ Curates the knowledge layer at `content/wiki/`. Treats every `.md` outside `cont
 | [lint](./lint.md) | health report (read-only) | "lint the wiki", "check broken links", "find orphans" |
 | [reflect](./reflect.md) | add cross-links across existing pages | "find connections", "cross-link related pages" |
 | [migrate](./migrate.md) | restructure folders / type / tag vocabulary | "reorganize", "consolidate tags", "introduce folders" |
+| [hub](./hub.md) | weave many source posts into one topic hub, entity, or comparison page | "build the RAG hub", "which hub next", "absorb thin pages" |
 
-ingest and migrate have conflicting goals (preserve vs. restructure). Don't mix them in one routine session.
+ingest and migrate have conflicting goals (preserve vs. restructure). Don't mix them in one PR.
+
+## When wiki work happens
+
+There is no scheduled routine. A PR that adds or changes a source post runs [ingest](./ingest.md) on those posts in the same PR, or says in its body why no wiki change is needed; the PR template has a checkbox for it. Hubs, lint, reflect, and migrate run when someone asks, one operation per PR. `bun .claude/skills/wiki-curator/scripts/coverage.ts` shows which posts no wiki page cites yet.
 
 For what earns a page, frontmatter, growth stages, quotes, naming, tags, and links - see [conventions.md](./conventions.md).
 
@@ -39,7 +44,7 @@ bun .claude/skills/wiki-curator/scripts/verify.ts
 **Behavior on exit code:**
 - **0** - all checks pass. Proceed to commit + push + PR.
 - **1** - at least one check failed. Read the per-check failures from stdout, fix them in place (Edit tool), re-run verify. Maximum **3 retry attempts**.
-- After 3 failed retries - abort. Do not commit. Surface the remaining failures to the user in the routine's final message.
+- After 3 failed retries - abort. Do not commit. Surface the remaining failures to the user.
 
 The script enforces (deterministically - don't try to verify by eye):
 - wikilinks resolve by basename
@@ -58,19 +63,17 @@ The script enforces (deterministically - don't try to verify by eye):
 
 Non-obvious things that bite:
 
-- **Routine pushes are restricted to `claude/*` branches by default.** Open a PR to `main`; don't try to push to `main` directly. Settings → "Allow unrestricted branch pushes" lifts this if needed.
 - **Wikilinks resolve by basename.** `[[zettelkasten]]` finds `concepts/zettelkasten.md` and `zettelkasten.md` equally. Folder moves don't break links; **slug renames do** - backlinks must be migrated atomically.
 - **Run `verify.ts` after every change, not just at the end.** It catches wikilink hallucinations, missing required frontmatter, leftover legacy fields, paraphrases dressed as quotes, and body sections that should have moved. See [Verify gate](#verify-gate) above.
 - **Double quotes are a claim of verbatim text.** A paraphrase in quote marks fails the quote check; drop the marks or quote the exact span.
 - **`reviewed` and `status: evergreen` record a human check.** Set them only when a human says they compared the page against its sources, never on an agent's own judgment.
 - **Summary lives in frontmatter, not body.** Web template renders `frontmatter.summary` as a callout. Don't author a `## Summary` section; it would render twice.
 - **`stat -f '%m %N'` is macOS; use `stat -c '%Y %n'` on Linux.** ingest's "recent N" command differs by OS.
-- **`gh pr create` requires the Claude GitHub App installed on the repo with write permission.** First-time setup, not the routine's job to fix.
 - **Body `[!summary]` callouts are legacy** (from before frontmatter migration). Don't recreate them.
 
 ## Mirrored skill trees
 
-`.claude/skills/wiki-curator/` and `.agents/skills/wiki-curator/` are byte-for-byte mirrors. Commands use the `.claude/` path because the existing routine invokes it. Apply every skill-contract change to both trees and verify with:
+`.claude/skills/wiki-curator/` and `.agents/skills/wiki-curator/` are byte-for-byte mirrors. Commands use the `.claude/` path; `ci/repo` runs the `.agents/` copy. Apply every skill-contract change to both trees and verify with:
 
 ```bash
 diff -ru .agents/skills/wiki-curator .claude/skills/wiki-curator

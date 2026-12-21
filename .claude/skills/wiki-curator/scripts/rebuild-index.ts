@@ -17,6 +17,8 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 
+import { getList, getScalar, splitFrontmatter } from "./frontmatter"
+
 const ROOT = process.cwd()
 const WIKI_ROOT = path.join(ROOT, "content", "wiki")
 const INDEX_PATH = path.join(WIKI_ROOT, "index.md")
@@ -49,58 +51,6 @@ async function* walk(dir: string): AsyncGenerator<string> {
       yield full
     }
   }
-}
-
-function splitFrontmatter(raw: string): { fm: string; body: string } | null {
-  if (!raw.startsWith("---\n")) return null
-  const end = raw.indexOf("\n---\n", 4)
-  if (end === -1) return null
-  return { fm: raw.slice(4, end), body: raw.slice(end + 5) }
-}
-
-function getScalar(fm: string, key: string): string | null {
-  const lines = fm.split("\n")
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(new RegExp(`^${key}:\\s*(.*)$`))
-    if (!m) continue
-    const inline = m[1].trim()
-    if (inline === "|" || inline === ">" || inline === "|-" || inline === ">-") {
-      const collected: string[] = []
-      let j = i + 1
-      while (j < lines.length && (/^\s+/.test(lines[j]) || lines[j] === "")) {
-        if (lines[j] !== "") collected.push(lines[j].trim())
-        j++
-      }
-      return collected.join(inline.startsWith(">") ? " " : "\n").trim()
-    }
-    let v = inline
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
-      v = v.slice(1, -1)
-    }
-    return v
-  }
-  return null
-}
-
-function getList(fm: string, key: string): string[] {
-  const lines = fm.split("\n")
-  const out: string[] = []
-  let inside = false
-  for (const line of lines) {
-    if (new RegExp(`^${key}:`).test(line)) {
-      inside = true
-      continue
-    }
-    if (inside) {
-      const m = line.match(/^\s+-\s+(.*)$/)
-      if (m) {
-        out.push(m[1].trim().replace(/^["']|["']$/g, ""))
-      } else if (/^\S/.test(line)) {
-        break
-      }
-    }
-  }
-  return out
 }
 
 function escapePipe(s: string): string {

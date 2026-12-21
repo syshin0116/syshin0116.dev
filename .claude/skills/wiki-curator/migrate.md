@@ -7,7 +7,7 @@ Restructure folders, types, and tag vocabulary to reflect emergent patterns. Rea
 - When `lint` reports significant drift (orphan pages, parallel tag synonyms).
 - After a backfill or large ingest batch (50+ new pages).
 - Periodically (monthly), to consolidate accumulated mess.
-- **Never** in the same routine session as ingest - they have conflicting goals (ingest preserves; migrate restructures).
+- **Never** in the same PR as ingest - they have conflicting goals (ingest preserves; migrate restructures).
 
 ## What migrate may do
 
@@ -33,12 +33,10 @@ migrate has broad authority over the wiki's shape:
 ### 1. Sanity check - no pending source changes
 
 ```bash
-LAST_INGEST=$(git log --grep "^routine: wiki ingest" -1 --format=%H 2>/dev/null)
-[ -z "$LAST_INGEST" ] && LAST_INGEST=$(git rev-list --max-parents=0 HEAD)
-
-if git diff --name-only "$LAST_INGEST" HEAD -- 'content/*.md' \
+git fetch origin main
+if git diff --name-only origin/main...HEAD -- 'content/*.md' \
      ':(exclude)content/wiki/' ':(exclude)content/Untitled.md' | grep -q .; then
-  echo "Source posts changed since last ingest - run ingest first"
+  echo "Source posts changed on this branch - land them with their ingest first"
   exit 0
 fi
 ```
@@ -157,16 +155,13 @@ Append:
 ### 7. Commit & PR
 
 ```bash
-TS=$(date -u +%Y%m%d-%H%M%S)
-BRANCH="claude/wiki-migrate-$TS"
-git checkout -b "$BRANCH"
 git add content/wiki/
-git commit -m "routine: wiki migrate - <one-line summary>"
-git push origin "$BRANCH"
-gh pr create --base main \
-  --title "routine: wiki migrate - <one-line summary>" \
-  --body "$(generate_migrate_pr_body)"
+git commit -m "chore(wiki): <one-line summary>"
+git push -u origin HEAD
+gh pr create --base main --title "chore(wiki): <one-line summary>" --body "$(generate_migrate_pr_body)"
 ```
+
+Work on a task branch created from a fresh `origin/main`.
 
 PR body must include the full migration plan (from step 4) plus actual results (in case anything diverged during application). The reasoning matters more than the diff - humans reviewing should be able to judge whether the structure makes sense, not just whether the moves are correct.
 

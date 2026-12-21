@@ -156,6 +156,9 @@ jobs:
       - name: Verify canonical wiki contract
         if: steps.components.outputs.wiki == 'true'
         run: bun .agents/skills/wiki-curator/scripts/verify.ts
+      - name: Test wiki-curator scripts
+        if: steps.components.outputs.wiki == 'true'
+        run: bun test ./.agents/skills/wiki-curator/scripts/
       - name: Verify dependency-free CI mirror
         if: steps.components.outputs.wiki == 'true'
         run: python scripts/verify-wiki.py

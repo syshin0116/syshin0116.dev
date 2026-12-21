@@ -9,7 +9,7 @@ Reflect runs **after** ingest has already produced isolated wiki pages. Its job:
 - Periodically (weekly or monthly).
 - After a large batch ingest (e.g., backfill).
 - When `lint` reports many orphan pages.
-- Never in the same routine session as ingest - reflect needs a fresh view of all pages.
+- Never in the same PR as ingest - reflect needs a fresh view of all pages.
 
 ## What reflect does NOT do
 
@@ -121,16 +121,13 @@ Every page that received a new link gets `updated:` bumped to today.
 ### 7. Commit
 
 ```bash
-TS=$(date -u +%Y%m%d-%H%M%S)
-BRANCH="claude/wiki-reflect-$TS"
-git checkout -b "$BRANCH"
 git add content/wiki/
-git commit -m "routine: wiki reflect - N cross-links added across M pages"
-git push origin "$BRANCH"
-gh pr create --base main \
-  --title "routine: wiki reflect - N links added" \
-  --body "$(generate_reflect_pr_body)"
+git commit -m "feat(wiki): N cross-links added across M pages"
+git push -u origin HEAD
+gh pr create --base main --title "feat(wiki): N cross-links added" --body "$(generate_reflect_pr_body)"
 ```
+
+Work on a task branch created from a fresh `origin/main`.
 
 PR body must include:
 
