@@ -621,26 +621,32 @@ def test_registered_dense_and_rrf_top10_and_fingerprints_are_unchanged(
         "SentenceTransformerE5Backend",
         lambda config: HashedBackend(),
     )
+    dense_fingerprint = (
+        "sha256:df034044cc26e50becc5c878ef0d20490c4591c616834bca0da0a7fab9228c35"
+    )
     expected = {
-        DENSE_METHOD_ID: (
-            "sha256:df034044cc26e50becc5c878ef0d20490c4591c616834bca0da0a7fab9228c35",
-            {
-                "도커 컨테이너": ("b-body", "a-title", "d", "e", "c", "f"),
-                "에이전트 평가": ("c", "d", "f", "e", "b-body", "a-title"),
-            },
-        ),
-        DENSE_RRF_METHOD_ID: (
-            "sha256:5dc5b76956522562e29f02356f3c956bb7cc1124728e0add477ff6a105be2d2f",
-            {
-                "도커 컨테이너": ("a-title", "b-body", "d", "e", "c", "f"),
-                "에이전트 평가": ("f", "e", "c", "d", "b-body", "a-title"),
-            },
-        ),
+        DENSE_METHOD_ID: {
+            "도커 컨테이너": ("b-body", "a-title", "d", "e", "c", "f"),
+            "에이전트 평가": ("c", "d", "f", "e", "b-body", "a-title"),
+        },
+        DENSE_RRF_METHOD_ID: {
+            "도커 컨테이너": ("a-title", "b-body", "d", "e", "c", "f"),
+            "에이전트 평가": ("f", "e", "c", "d", "b-body", "a-title"),
+        },
     }
 
-    for method_id, (fingerprint, rankings) in expected.items():
+    # The RRF fingerprint also hashes the BM25 component, whose index bytes differ
+    # by platform, so the RRF identity is pinned through its dense component.
+    assert registry.retrievable.fingerprint(DENSE_METHOD_ID, corpus) == (
+        dense_fingerprint
+    )
+    rrf_components = registry.retrievable[DENSE_RRF_METHOD_ID].identity_config(corpus)
+    assert {
+        "fingerprint": dense_fingerprint,
+        "method_id": DENSE_METHOD_ID,
+    } in rrf_components["component_fingerprints"]
+    for method_id, rankings in expected.items():
         resolved = registry.retrievable.create(method_id, corpus)
-        assert resolved.fingerprint == fingerprint
         for query, names in rankings.items():
             assert resolved.implementation.retrieve(query, limit=10).doc_ids() == tuple(
                 DocId(f"AI/{name}.md") for name in names
