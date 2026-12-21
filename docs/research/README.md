@@ -8,7 +8,7 @@ when_to_read: >
   investigation that may already exist here.
 tags: [index, research]
 status: stable
-updated: "2026-07-26"
+updated: "2026-12-21"
 owners: ["@syshin0116"]
 refs: [../adr/README.md, template.md]
 template: index
@@ -34,3 +34,4 @@ New note: copy [`template.md`](template.md).
 | [aegra-native-stack.md](aegra-native-stack.md) | [ADR-0004](../adr/0004-adopt-aegra.md), [ADR-0005](../adr/0005-adopt-assistant-ui.md) | draft |
 | [public-exposure.md](public-exposure.md) | [ADR-0006](../adr/0006-public-anonymous-chat-access.md) | draft |
 | [restack-options.md](restack-options.md) | superseded - historical snapshot | draft |
+| [korean-embedding-candidates.md](korean-embedding-candidates.md) | Kaneo BLOG-28, BLOG-33 | draft |

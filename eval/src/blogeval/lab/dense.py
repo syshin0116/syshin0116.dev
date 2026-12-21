@@ -1,18 +1,32 @@
-"""Offline exact-scan dense retrieval with a pinned multilingual E5 model."""
+"""Offline dense retrieval with a pinned multilingual E5 model.
+
+The E5 backend builds an ``EmbeddingArtifact`` (``dense-e5``); a ``VectorIndex``
+searches it. ``dense-multilingual-e5-small`` is ``dense-e5@exact``.
+"""
 
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Callable, Mapping, Sequence
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as distribution_version
 from typing import Protocol
 
 from agent.retrieval.fingerprint import canonical_config, retriever_fingerprint
-from agent.retrieval.protocol import Corpus, DocId, Hit, Retrieval
+from agent.retrieval.protocol import Corpus, Hit, Retrieval
+
+from blogeval.lab.embedding_artifact import (
+    EmbeddingArtifact,
+    EmbeddingBackend,
+    Vector,
+    artifact_fingerprint,
+    build_embedding_artifact,
+    unit_vector,
+)
+from blogeval.lab.vector_index import ExactScanIndex, VectorIndex
 
 DENSE_METHOD_ID = "dense-multilingual-e5-small"
+DENSE_ARTIFACT_ID = "dense-e5"
 DENSE_IMPLEMENTATION_ID = "blogeval.lab.dense:create@1"
 DENSE_MODEL_ID = "intfloat/multilingual-e5-small"
 DENSE_MODEL_REVISION = "d1d99a1efae6779390caba937d92c54b5bc70e51"
@@ -53,17 +67,6 @@ DENSE_CONFIG: dict[str, object] = {
 
 class DenseModelUnavailableError(RuntimeError):
     """The exact optional model runtime or pinned local snapshot is unavailable."""
-
-
-type Vector = Sequence[float]
-
-
-class EmbeddingBackend(Protocol):
-    """Small seam that keeps deterministic fakes independent from torch."""
-
-    def embed_documents(self, texts: Sequence[str]) -> Sequence[Vector]: ...
-
-    def embed_query(self, text: str) -> Vector: ...
 
 
 class _SentenceTransformerModel(Protocol):
@@ -182,35 +185,12 @@ class SentenceTransformerE5Backend:
         return rows[0]
 
 
-def _unit_vector(
-    value: Vector,
-    *,
-    dimension: int,
-    location: str,
-) -> tuple[float, ...]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{location} must be a numeric vector")
-    if len(value) != dimension:
-        raise ValueError(f"{location} must contain exactly {dimension} dimensions")
-    numbers: list[float] = []
-    for item in value:
-        if isinstance(item, bool):
-            raise ValueError(f"{location} must contain only finite numbers")
-        try:
-            number = float(item)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"{location} must contain only finite numbers") from exc
-        if not math.isfinite(number):
-            raise ValueError(f"{location} must contain only finite numbers")
-        numbers.append(number)
-    magnitude = math.sqrt(math.fsum(number * number for number in numbers))
-    if not math.isfinite(magnitude) or magnitude == 0.0:
-        raise ValueError(f"{location} must be non-zero")
-    return tuple(number / magnitude for number in numbers)
-
-
 class DenseRetriever:
-    """Embed the frozen corpus once and rank every document by exact cosine score."""
+    """Build or accept an embedding artifact and rank it through a vector index.
+
+    The default index is the exact cosine scan, which keeps the registered
+    ``dense-multilingual-e5-small`` rankings and fingerprint unchanged.
+    """
 
     def __init__(
         self,
@@ -218,6 +198,8 @@ class DenseRetriever:
         *,
         backend: EmbeddingBackend | None = None,
         config: Mapping[str, object] = DENSE_CONFIG,
+        artifact: EmbeddingArtifact | None = None,
+        index: VectorIndex | None = None,
     ) -> None:
         if canonical_config(config) != canonical_config(DENSE_CONFIG):
             raise ValueError("dense retriever config does not match the pinned method")
@@ -226,29 +208,36 @@ class DenseRetriever:
             raise ValueError("DenseRetriever requires a fingerprinted Corpus")
         self._corpus = corpus
         self._config = json.loads(canonical_config(config))
-        self._doc_ids = tuple(
-            sorted((DocId(value) for value in corpus.doc_ids()), key=str)
-        )
         embedding = _embedding_config(config)
         self._dimension = int(embedding["dimension"])
         self._backend = backend or SentenceTransformerE5Backend(config)
-        raw_vectors = tuple(
-            self._backend.embed_documents(
-                tuple(corpus.read(doc_id) for doc_id in self._doc_ids)
+        document_representation = str(config["document_representation"])
+        if artifact is None:
+            artifact = build_embedding_artifact(
+                corpus,
+                self._backend,
+                artifact_id=DENSE_ARTIFACT_ID,
+                embedding=embedding,
+                document_representation=document_representation,
             )
+        expected = artifact_fingerprint(
+            artifact_id=DENSE_ARTIFACT_ID,
+            embedding=embedding,
+            document_representation=document_representation,
+            corpus_fingerprint=fingerprint,
         )
-        if len(raw_vectors) != len(self._doc_ids):
+        if artifact.fingerprint != expected:
             raise ValueError(
-                "document embedding count must match the frozen corpus document count"
+                "embedding artifact was built from a different model, chunking "
+                "policy, or corpus than this method"
             )
-        self._vectors = tuple(
-            _unit_vector(
-                vector,
-                dimension=self._dimension,
-                location=f"document embedding {doc_id}",
-            )
-            for doc_id, vector in zip(self._doc_ids, raw_vectors, strict=True)
-        )
+        self._artifact = artifact
+        self._index = index or ExactScanIndex()
+        self._index.load(artifact)
+
+    @property
+    def artifact(self) -> EmbeddingArtifact:
+        return self._artifact
 
     @property
     def identity_config(self) -> dict[str, object]:
@@ -268,33 +257,12 @@ class DenseRetriever:
             raise TypeError("query must be a string")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
             raise ValueError("limit must be a non-negative integer")
-        if limit == 0 or not query.strip() or not self._doc_ids:
+        if limit == 0 or not query.strip() or not self._artifact.doc_ids:
             return Retrieval(query=query)
-        query_vector = _unit_vector(
+        query_vector = unit_vector(
             self._backend.embed_query(query),
             dimension=self._dimension,
             location="query embedding",
-        )
-        ordered = sorted(
-            (
-                (
-                    math.fsum(
-                        query_value * document_value
-                        for query_value, document_value in zip(
-                            query_vector,
-                            document_vector,
-                            strict=True,
-                        )
-                    ),
-                    doc_id,
-                )
-                for doc_id, document_vector in zip(
-                    self._doc_ids,
-                    self._vectors,
-                    strict=True,
-                )
-            ),
-            key=lambda item: (-item[0], str(item[1])),
         )
         return Retrieval(
             query=query,
@@ -308,7 +276,9 @@ class DenseRetriever:
                         "embedding_revision": DENSE_MODEL_REVISION,
                     },
                 )
-                for rank, (score, doc_id) in enumerate(ordered[:limit], start=1)
+                for rank, (score, doc_id) in enumerate(
+                    self._index.search(query_vector, limit), start=1
+                )
             ),
         )
 
@@ -320,6 +290,7 @@ def create(corpus: Corpus, config: Mapping[str, object]) -> DenseRetriever:
 
 
 __all__ = [
+    "DENSE_ARTIFACT_ID",
     "DENSE_CONFIG",
     "DENSE_IMPLEMENTATION_ID",
     "DENSE_METHOD_ID",
