@@ -16,6 +16,7 @@ from agent.retrieval.serving import (
     ServingRuntime,
     get_serving_runtime,
 )
+from agent.retrieval.wiki import document_kind, wiki_source_footnotes
 
 _MAX_RESULTS = 50
 _CANONICAL_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -117,6 +118,24 @@ def post_url(doc_id: DocId) -> str:
     return f"{SITE_BASE_URL}/blog/{slug}"
 
 
+def _kind_marker(doc_id: DocId) -> str:
+    """Mark curated wiki pages; an unmarked result is a source post."""
+
+    return "[wiki] " if document_kind(doc_id) == "wiki" else ""
+
+
+def _wiki_sources_header(runtime: ServingRuntime, entry: CatalogEntry) -> str:
+    published = (candidate.doc_id for candidate in runtime.entries)
+    footnotes = wiki_source_footnotes(runtime.read(entry.doc_id), published=published)
+    lines = [
+        "Kind: wiki overview. Cite and link the source posts below, not this page."
+    ]
+    lines.extend(
+        f"[^{label}] {doc_id} {post_url(doc_id)}" for label, doc_id in footnotes
+    )
+    return "\n".join(lines) + "\n"
+
+
 def _format_retrieval(
     runtime: ServingRuntime,
     retrieval: Retrieval,
@@ -134,7 +153,8 @@ def _format_retrieval(
         entry = runtime.entry(hit.doc_id)
         score = "none" if hit.score is None else format(hit.score, ".12g")
         lines.append(
-            f'{hit.rank}. [{entry.doc_id}] "{entry.title}" (raw score: {score})'
+            f"{hit.rank}. {_kind_marker(entry.doc_id)}[{entry.doc_id}] "
+            f'"{entry.title}" (raw score: {score})'
         )
         lines.append(f"   {post_url(entry.doc_id)}")
         snippet = hit.text or _snippet(runtime, entry)
@@ -156,7 +176,10 @@ def _format_entries(
         published = entry.published_label or "unknown date"
         tags = ", ".join(entry.tags[:5])
         suffix = f" — {tags}" if tags else ""
-        lines.append(f'{rank}. [{entry.doc_id}] "{entry.title}" ({published}){suffix}')
+        lines.append(
+            f"{rank}. {_kind_marker(entry.doc_id)}[{entry.doc_id}] "
+            f'"{entry.title}" ({published}){suffix}'
+        )
         lines.append(f"   {post_url(entry.doc_id)}")
     return "\n".join(lines)
 
@@ -274,7 +297,10 @@ def graph_traverse(slug: str, depth: int = 1) -> str:
     ]
     for rank, (doc_id, distance) in enumerate(results, start=1):
         entry = runtime.entry(doc_id)
-        lines.append(f'{rank}. [{entry.doc_id}] "{entry.title}" (distance: {distance})')
+        lines.append(
+            f"{rank}. {_kind_marker(entry.doc_id)}[{entry.doc_id}] "
+            f'"{entry.title}" (distance: {distance})'
+        )
         lines.append(f"   {post_url(doc_id)}")
     return "\n".join(lines)
 
@@ -324,8 +350,10 @@ def read_post(path: str, offset: int = 0) -> str:
         f"Date: {entry.published_label or 'unknown'}\n"
         f"Category: {entry.category}\n"
         f"Tags: {', '.join(entry.tags)}\n"
-        "---\n"
     )
+    if document_kind(entry.doc_id) == "wiki":
+        header += _wiki_sources_header(runtime, entry)
+    header += "---\n"
     return _cap_read_post_output(_read_post_page(header, body, offset))
 
 

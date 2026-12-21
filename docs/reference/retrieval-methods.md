@@ -8,7 +8,7 @@ when_to_read: >
   or when looking for what has already been tried and what it scored.
 tags: [reference, retrieval, rag, evaluation, registry]
 status: draft
-updated: "2026-10-25"
+updated: "2026-12-21"
 owners: ["@syshin0116"]
 refs: [../adr/0008-chatbot-is-a-rag-evaluation-testbed.md, ../plans/rag-restack.md]
 template: reference
@@ -222,6 +222,25 @@ retrieval method. All current implementations use one whole published document p
 |---|---|---|
 | Iterative / multi-hop retrieval | `planned` | Whether letting the agent search repeatedly beats one good retrieval - and how to evaluate a variable number of retrievals fairly |
 | Self-correcting retrieval (CRAG-style) | `planned` | Whether the agent can tell a bad retrieval from a good one, which the current scoring cannot |
+
+### Corpus scope (the wiki layer)
+
+`content/wiki/` pages are curated overviews whose footnotes name source posts, and
+answers cite those source posts. These arms hold the base ranker fixed (`bm25`) and vary
+only how the wiki layer is used, so they answer the Kaneo BLOG-29 question: does a wiki-first path cite
+the right posts with fewer tokens than searching source posts directly? If wiki-first has
+lower cited recall or costs more tokens than source-only, stop expanding hubs.
+
+| Method | Status | Meant to teach |
+|---|---|---|
+| `bm25` over the mixed corpus | `implemented` | The served behavior: wiki pages and posts ranked together, wiki pages marked `[wiki]` in tool output |
+| `bm25-source-only` | `implemented` | The no-wiki control: the same ranking with wiki pages removed |
+| `bm25-wiki-first` | `implemented` | Whether following the footnotes of wiki pages ranked in the top 5 (at most two pages, posts ordered by base rank) finds cited posts better than source-only, and what the extra wiki read costs |
+
+Wiki-target known-item qrels cannot be hit by the two source-scope arms, so compare them
+on source-target qrels, and on wiki-target qrels by the share of the page's footnoted
+posts returned. Footnotes are parsed by `agent.retrieval.wiki`, the same code that lists
+a wiki page's sources in `read_post`.
 
 ### Rejected
 
