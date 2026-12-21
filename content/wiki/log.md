@@ -55,3 +55,5 @@
 - Quotes: 22 findings fixed; 2 quotes replaced with the exact source wording, the rest lost their quote marks (translations, combined paraphrases, terms).
 - Links: removed 25 related-pages sections; 11 links moved inline into sentences that discuss the target, the rest dropped (backlinks render automatically).
 - Verifier: ALLOW_LEGACY_PAGES is now false, so a page without status fails; index.md shows Status instead of Type.
+
+## [2026-12-21 07:05 UTC] hub | rag: 19 sources, absorbed none (second-brain-rag and 블로그-검색-실험 are wikilinked from source posts, so they stay and the hub links them), coverage 47 -> 64 cited
