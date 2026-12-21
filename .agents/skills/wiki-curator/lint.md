@@ -110,16 +110,14 @@ grep -h "^  - " content/wiki/*.md \
 
 ### 9. Forbidden modifications (severity: red)
 
-The wiki's `raw/` (= every `.md` outside `content/wiki/`) must be untouched by the routine. Confirm:
+The wiki's `raw/` (= every `.md` outside `content/wiki/`) must be untouched by wiki operations. Confirm on the current branch:
 
 ```bash
-LAST=$(git log --grep "^routine:" -1 --format=%H 2>/dev/null)
-[ -z "$LAST" ] && exit 0
-
-git diff --name-only "$LAST" HEAD -- 'content/*.md' ':(exclude)content/wiki/'
+git fetch origin main
+git diff --name-only origin/main...HEAD -- 'content/*.md' ':(exclude)content/wiki/'
 ```
 
-If any output → routine illegally modified source material. Report and roll back.
+Output is expected only in a `post:` PR that adds or edits posts. In any other wiki PR, a wiki operation modified source material. Report and roll back.
 
 ### 10. Mandatory section presence (severity: yellow)
 
@@ -173,7 +171,7 @@ Output a single markdown report:
 - ...
 
 ### Forbidden raw/ modifications
-- (any output here = serious bug; halt routine)
+- (any output outside a `post:` PR = serious bug; stop)
 
 ## Yellow - review when convenient
 
