@@ -980,6 +980,9 @@
   "wiki-quartz-publishing": {
     "source": "wiki/quartz-publishing"
   },
+  "wiki-rag": {
+    "source": "wiki/rag"
+  },
   "wiki-second-brain-rag": {
     "source": "wiki/second-brain-rag"
   },
