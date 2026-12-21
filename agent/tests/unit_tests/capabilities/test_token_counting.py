@@ -484,7 +484,8 @@ async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     # langchain-openai 1.8 sends an explicit `"strict": false` on each of the six
     # tool schemas, which adds exactly 186 reserved tokens; the interval moved with it.
     # read_post's `offset` argument and paging docstring add exactly 230 more, and
-    # the guest prompt's search and run-budget guidance adds 288.
+    # the guest prompt's search and run-budget guidance adds 288, and its [wiki]
+    # citation sentence 95 (12_849 measured, still inside the interval).
     assert len(observed_reservations) == 1
     assert 12_579 <= observed_reservations[0] <= 12_904
     assert observed_reservations == ledger_reservations

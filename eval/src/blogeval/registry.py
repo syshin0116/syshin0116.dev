@@ -33,6 +33,16 @@ from blogeval.methods.rrf import (
     RRF_METHOD_ID,
     ReciprocalRankFusionRetriever,
 )
+from blogeval.methods.wiki_scope import (
+    SOURCE_ONLY_CONFIG,
+    SOURCE_ONLY_IMPLEMENTATION_ID,
+    SOURCE_ONLY_METHOD_ID,
+    WIKI_FIRST_CONFIG,
+    WIKI_FIRST_IMPLEMENTATION_ID,
+    WIKI_FIRST_METHOD_ID,
+    SourceOnlyRetriever,
+    WikiFirstRetriever,
+)
 
 registry: RetrieverRegistry = agent_registry.copy()
 
@@ -195,6 +205,72 @@ registry.register(
     ),
     servable=False,
     identity_factory=dense_rrf_identity,
+)
+
+
+def _base_method_id(config: Mapping[str, object], *, method_id: str) -> str:
+    base = config.get("base")
+    if not isinstance(base, str) or not base or base == method_id:
+        raise ValueError(f"{method_id} needs a different base method id")
+    return base
+
+
+def _scoped_identity(method_id: str):
+    def identity(
+        corpus: Corpus,
+        config: Mapping[str, object],
+    ) -> Mapping[str, object]:
+        base = _base_method_id(config, method_id=method_id)
+        return {
+            **config,
+            "component_fingerprints": [
+                {
+                    "fingerprint": registry.retrievable.fingerprint(base, corpus),
+                    "method_id": base,
+                }
+            ],
+        }
+
+    return identity
+
+
+def _scoped_factory(method_id: str, implementation_id: str, retriever_type):
+    def create(corpus: Corpus, config: Mapping[str, object]):
+        base = _base_method_id(config, method_id=method_id)
+        ((_, fingerprint, resolved),) = _resolve_components(corpus, (base,))
+        return retriever_type(
+            corpus=corpus,
+            base=(base, fingerprint, resolved),
+            config=config,
+            method_id=method_id,
+            implementation_id=implementation_id,
+        )
+
+    return create
+
+
+registry.register(
+    SOURCE_ONLY_METHOD_ID,
+    _scoped_factory(
+        SOURCE_ONLY_METHOD_ID, SOURCE_ONLY_IMPLEMENTATION_ID, SourceOnlyRetriever
+    ),
+    implementation_id=SOURCE_ONLY_IMPLEMENTATION_ID,
+    config=SOURCE_ONLY_CONFIG,
+    data_dependencies=("artifact:bm25", "corpus:published-markdown"),
+    servable=False,
+    identity_factory=_scoped_identity(SOURCE_ONLY_METHOD_ID),
+)
+
+registry.register(
+    WIKI_FIRST_METHOD_ID,
+    _scoped_factory(
+        WIKI_FIRST_METHOD_ID, WIKI_FIRST_IMPLEMENTATION_ID, WikiFirstRetriever
+    ),
+    implementation_id=WIKI_FIRST_IMPLEMENTATION_ID,
+    config=WIKI_FIRST_CONFIG,
+    data_dependencies=("artifact:bm25", "corpus:published-markdown"),
+    servable=False,
+    identity_factory=_scoped_identity(WIKI_FIRST_METHOD_ID),
 )
 
 retrievable = registry.retrievable
