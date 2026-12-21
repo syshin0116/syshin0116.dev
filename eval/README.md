@@ -202,6 +202,14 @@ suite uses deterministic fake embeddings so CI remains free of model downloads a
 provider cost. An opt-in local result is still publication-ineligible and does not
 promote either dense method to `evaluated`.
 
+The E5 backend builds an `EmbeddingArtifact` (`dense-e5`) once per retriever, and an
+`ExactScanIndex` searches it. `artifact.save(path)` writes canonical JSON with the
+artifact fingerprint; `EmbeddingArtifact.load(path, expected_fingerprint=...)` refuses a
+file whose model, chunking policy, or corpus differs, and `DenseRetriever(...,
+artifact=...)` reuses it without re-embedding. A vector database adapter implements
+`VectorIndex` (`load`, `search(vector, k, filter)`) and is passed as `index=`; it is
+registered as `<artifact>@<index>`, for example `dense-e5@qdrant`.
+
 ## Publication boundary
 
 Every local process is publication-ineligible, including Linux x86_64 and any process

@@ -120,9 +120,9 @@ Its fingerprint fixes the E5 `query: ` / `passage: ` asymmetric prefixes,
 384-dimensional normalized embeddings, 512-token truncation, CPU float32 execution,
 exact NumPy/sentence-transformers/Torch/Transformers versions, PyTorch's CPU-only wheel
 source, and an offline-only local-cache policy. The frozen 336-document corpus is embedded
-once per retriever instance and searched by exact in-memory cosine similarity; there is
-no vector database whose index policy could become an accidental second experimental
-variable. Torch and the model runtime remain an optional `eval/` extra and never enter the
+once into a fingerprinted embedding artifact (`dense-e5`) and searched by an exact
+in-memory cosine index; there is no vector database whose index policy could become an
+accidental second experimental variable. Torch and the model runtime remain an optional `eval/` extra and never enter the
 serving agent package.
 
 Deterministic fake-embedding contracts cover ordering, ties, normalization, malformed
@@ -130,6 +130,18 @@ vectors, prompt prefixes, and model-loader policy. A separately opt-in smoke exe
 the already-cached real checkpoint without network access. This is repository evidence
 for `implemented`, not a retained quality result: no accepted dense sweep or
 publication-qualified result digest exists yet.
+
+Dense retrieval is split into an embedding artifact and a vector index
+([`embedding_artifact.py`](../../eval/src/blogeval/lab/embedding_artifact.py),
+[`vector_index.py`](../../eval/src/blogeval/lab/vector_index.py)). The artifact holds
+unit vectors in doc-id order; its fingerprint covers the embedding model and encode
+policy, the document representation (chunking policy), and the corpus fingerprint, and
+loading rejects a file whose inputs do not match. A vector index implements `load`,
+`search(vector, k, filter)` and reads only the artifact, so a database adapter never
+touches embedding code. Methods built this way are named `<artifact>@<index>`;
+`dense-multilingual-e5-small` is `dense-e5@exact` and keeps its registered ID and
+fingerprint. Korean embedding candidates for the next artifacts are in
+[`korean-embedding-candidates.md`](../research/korean-embedding-candidates.md).
 
 ### Fusion
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tomllib
@@ -17,6 +18,7 @@ import blogeval.lab.dense as dense_module
 from blogeval.datasets import parse_queryset
 from blogeval.jsonio import canonical_json_bytes, json_checksum
 from blogeval.lab.dense import (
+    DENSE_ARTIFACT_ID,
     DENSE_CONFIG,
     DENSE_METHOD_ID,
     DENSE_MODEL_ID,
@@ -25,6 +27,8 @@ from blogeval.lab.dense import (
     DenseRetriever,
     SentenceTransformerE5Backend,
 )
+from blogeval.lab.embedding_artifact import EmbeddingArtifact, artifact_fingerprint
+from blogeval.lab.vector_index import ExactScanIndex
 from blogeval.methods.rrf import (
     DENSE_RRF_CONFIG,
     DENSE_RRF_IMPLEMENTATION_ID,
@@ -544,3 +548,229 @@ def test_cached_real_multilingual_e5_smoke() -> None:
     result = DenseRetriever(corpus).retrieve("도커 컨테이너를 배포하는 방법", limit=1)
 
     assert result.doc_ids() == (DocId("AI/docker.md"),)
+
+
+# Characterization: rankings, scores and fingerprints captured before dense
+# retrieval was split into an embedding artifact and a vector index (BLOG-25).
+
+
+def _hashed_vector(text: str) -> tuple[float, ...]:
+    values: list[float] = []
+    block = 0
+    while len(values) < 384:
+        digest = hashlib.sha256(f"{block}:{text}".encode()).digest()
+        values.extend((byte - 127.5) / 127.5 for byte in digest)
+        block += 1
+    return tuple(values[:384])
+
+
+class HashedBackend:
+    def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
+        return tuple(_hashed_vector(text) for text in texts)
+
+    def embed_query(self, text: str) -> Sequence[float]:
+        return _hashed_vector("q" + text[:2])
+
+
+CHARACTERIZED_DENSE_TOP10 = {
+    "도커 컨테이너": (13, 5, 7, 14, 12, 2, 11, 8, 6, 10),
+    "랭그래프 에이전트": (9, 6, 13, 4, 12, 7, 3, 14, 10, 1),
+    "검색 평가": (3, 5, 11, 4, 8, 0, 10, 6, 14, 1),
+}
+
+
+def test_dense_top10_rankings_scores_and_fingerprint_are_unchanged() -> None:
+    corpus = MemoryCorpus(
+        {
+            DocId(f"AI/doc-{index:02d}.md"): f"문서 {index} 본문 내용 {index * 7 % 5}"
+            for index in range(15)
+        }
+    )
+    retriever = DenseRetriever(corpus, backend=HashedBackend())
+
+    results = {
+        query: [
+            (str(hit.doc_id), hit.score)
+            for hit in retriever.retrieve(query, limit=10).hits
+        ]
+        for query in CHARACTERIZED_DENSE_TOP10
+    }
+
+    assert {
+        query: tuple(int(doc_id[7:9]) for doc_id, _ in hits)
+        for query, hits in results.items()
+    } == CHARACTERIZED_DENSE_TOP10
+    assert (
+        hashlib.sha256(
+            json.dumps(results, ensure_ascii=False, sort_keys=True).encode()
+        ).hexdigest()
+        == "6e2d336b183bae1f363cf3e769c7b68bac5ae2e2053fe85eb5bd83599c125da5"
+    )
+    assert retriever.fingerprint == (
+        "sha256:79885238e6c3918a7532f8e7b1642dbe4ba2877feaffbfa498f18a76ff6f7ccb"
+    )
+
+
+def test_registered_dense_and_rrf_top10_and_fingerprints_are_unchanged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = _build_index(tmp_path)
+    monkeypatch.setattr(
+        dense_module,
+        "SentenceTransformerE5Backend",
+        lambda config: HashedBackend(),
+    )
+    expected = {
+        DENSE_METHOD_ID: (
+            "sha256:df034044cc26e50becc5c878ef0d20490c4591c616834bca0da0a7fab9228c35",
+            {
+                "도커 컨테이너": ("b-body", "a-title", "d", "e", "c", "f"),
+                "에이전트 평가": ("c", "d", "f", "e", "b-body", "a-title"),
+            },
+        ),
+        DENSE_RRF_METHOD_ID: (
+            "sha256:5dc5b76956522562e29f02356f3c956bb7cc1124728e0add477ff6a105be2d2f",
+            {
+                "도커 컨테이너": ("a-title", "b-body", "d", "e", "c", "f"),
+                "에이전트 평가": ("f", "e", "c", "d", "b-body", "a-title"),
+            },
+        ),
+    }
+
+    for method_id, (fingerprint, rankings) in expected.items():
+        resolved = registry.retrievable.create(method_id, corpus)
+        assert resolved.fingerprint == fingerprint
+        for query, names in rankings.items():
+            assert resolved.implementation.retrieve(query, limit=10).doc_ids() == tuple(
+                DocId(f"AI/{name}.md") for name in names
+            )
+
+
+def _artifact_inputs(**overrides: object) -> dict[str, object]:
+    embedding = json.loads(json.dumps(DENSE_CONFIG["embedding"]))
+    values: dict[str, object] = {
+        "artifact_id": DENSE_ARTIFACT_ID,
+        "embedding": embedding,
+        "document_representation": "raw-published-markdown",
+        "corpus_fingerprint": "sha256:" + "0" * 64,
+    }
+    values.update(overrides)
+    return values
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {
+            "embedding": {
+                **DENSE_CONFIG["embedding"],  # type: ignore[dict-item]
+                "model_id": "nlpai-lab/KURE-v1",
+            }
+        },
+        {
+            "embedding": {
+                **DENSE_CONFIG["embedding"],  # type: ignore[dict-item]
+                "revision": "0" * 40,
+            }
+        },
+        {"document_representation": "heading-chunks-512"},
+        {"corpus_fingerprint": "sha256:" + "1" * 64},
+    ],
+    ids=["model", "revision", "chunking", "corpus"],
+)
+def test_artifact_fingerprint_changes_when_any_input_changes(
+    overrides: dict[str, object],
+) -> None:
+    assert artifact_fingerprint(**_artifact_inputs()) != artifact_fingerprint(
+        **_artifact_inputs(**overrides)
+    )
+
+
+def test_artifact_round_trips_through_a_file_and_rejects_tampering(
+    tmp_path: Path,
+    memory_corpus: MemoryCorpus,
+) -> None:
+    built = DenseRetriever(memory_corpus, backend=HashedBackend()).artifact
+    path = tmp_path / "dense-e5.json"
+    built.save(path)
+
+    loaded = EmbeddingArtifact.load(path, expected_fingerprint=built.fingerprint)
+
+    assert loaded == built
+    tampered = json.loads(path.read_bytes())
+    tampered["embedding"]["model_id"] = "nlpai-lab/KURE-v1"
+    path.write_text(json.dumps(tampered), encoding="utf-8")
+    with pytest.raises(ValueError, match="fingerprint does not match"):
+        EmbeddingArtifact.load(path)
+
+
+def test_dense_retriever_reuses_a_saved_artifact_without_embedding_documents(
+    tmp_path: Path,
+    memory_corpus: MemoryCorpus,
+) -> None:
+    built = DenseRetriever(memory_corpus, backend=HashedBackend())
+    path = tmp_path / "dense-e5.json"
+    built.artifact.save(path)
+    backend = ScriptedBackend((), {"도커": _hashed_vector("q도커")})
+
+    reused = DenseRetriever(
+        memory_corpus,
+        backend=backend,
+        artifact=EmbeddingArtifact.load(path),
+    )
+
+    assert backend.document_calls == []
+    assert reused.retrieve("도커").as_dict() == built.retrieve("도커").as_dict()
+
+
+def test_dense_retriever_rejects_an_artifact_from_another_corpus(
+    memory_corpus: MemoryCorpus,
+) -> None:
+    other = MemoryCorpus({DocId("AI/other.md"): "다른 코퍼스"})
+    artifact = DenseRetriever(other, backend=HashedBackend()).artifact
+
+    with pytest.raises(ValueError, match="different model, chunking policy, or corpus"):
+        DenseRetriever(memory_corpus, backend=HashedBackend(), artifact=artifact)
+
+
+class ReversedIndex:
+    """A stand-in adapter: proves indexes plug in without embedding changes."""
+
+    index_id = "reversed"
+
+    def load(self, artifact: EmbeddingArtifact) -> None:
+        self._exact = ExactScanIndex()
+        self._exact.load(artifact)
+
+    def search(self, vector, k, filter=None):  # type: ignore[no-untyped-def]
+        return tuple(reversed(self._exact.search(vector, 10_000, filter)))[:k]
+
+
+def test_a_new_vector_index_plugs_in_without_touching_embedding_code(
+    memory_corpus: MemoryCorpus,
+) -> None:
+    exact = DenseRetriever(memory_corpus, backend=HashedBackend())
+    swapped = DenseRetriever(
+        memory_corpus,
+        backend=HashedBackend(),
+        artifact=exact.artifact,
+        index=ReversedIndex(),
+    )
+
+    assert swapped.retrieve("도커").doc_ids() == tuple(
+        reversed(exact.retrieve("도커").doc_ids())
+    )
+
+
+def test_exact_scan_index_applies_the_document_filter(
+    memory_corpus: MemoryCorpus,
+) -> None:
+    index = ExactScanIndex()
+    index.load(DenseRetriever(memory_corpus, backend=HashedBackend()).artifact)
+
+    hits = index.search(
+        _hashed_vector("q도커"), 10, filter=lambda doc_id: doc_id.startswith("AI/")
+    )
+
+    assert {str(doc_id) for _, doc_id in hits} == {"AI/alpha.md", "AI/beta.md"}
