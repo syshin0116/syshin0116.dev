@@ -28,6 +28,16 @@ DENSE_RRF_CONFIG: dict[str, object] = {
 }
 
 
+def dense_candidate_rrf_config(dense_method_id: str) -> dict[str, object]:
+    """BM25 plus one Korean dense candidate, on the E5 fusion parameters."""
+
+    return {**DENSE_RRF_CONFIG, "components": ["bm25", dense_method_id]}
+
+
+def dense_candidate_rrf_method_id(dense_method_id: str) -> str:
+    return f"rrf-bm25-{dense_method_id}"
+
+
 class ReciprocalRankFusionRetriever:
     """Fuse component document ranks without comparing method-native scores."""
 

@@ -14,8 +14,10 @@ from blogeval.lab.dense import (
     DENSE_METHOD_ID,
     DENSE_MODEL_ID,
     DENSE_MODEL_REVISION,
+    KOREAN_DENSE_CANDIDATES,
 )
 from blogeval.lab.dense import create as create_dense
+from blogeval.lab.dense import create_candidate as create_dense_candidate
 from blogeval.methods.char_ngram import (
     CHAR_NGRAM_CONFIG,
     CHAR_NGRAM_IMPLEMENTATION_ID,
@@ -32,6 +34,8 @@ from blogeval.methods.rrf import (
     RRF_IMPLEMENTATION_ID,
     RRF_METHOD_ID,
     ReciprocalRankFusionRetriever,
+    dense_candidate_rrf_config,
+    dense_candidate_rrf_method_id,
 )
 from blogeval.methods.wiki_scope import (
     SOURCE_ONLY_CONFIG,
@@ -66,6 +70,19 @@ registry.register(
     ),
     servable=False,
 )
+
+for _candidate in KOREAN_DENSE_CANDIDATES:
+    registry.register(
+        _candidate.method_id,
+        create_dense_candidate,
+        implementation_id=_candidate.implementation_id,
+        config=dict(_candidate.config),
+        data_dependencies=(
+            "corpus:published-markdown",
+            f"model:huggingface/{_candidate.model_id}@{_candidate.model_revision}",
+        ),
+        servable=False,
+    )
 
 
 def _component_ids(
@@ -123,43 +140,55 @@ def create_rrf(
     )
 
 
-def dense_rrf_identity(
-    corpus: Corpus,
-    config: Mapping[str, object],
-) -> Mapping[str, object]:
-    return {
-        **config,
-        "component_fingerprints": [
-            {
-                "fingerprint": registry.retrievable.fingerprint(method_id, corpus),
-                "method_id": method_id,
-            }
-            for method_id in _component_ids(
+def _fusion_identity(fusion_method_id: str):
+    def identity(
+        corpus: Corpus,
+        config: Mapping[str, object],
+    ) -> Mapping[str, object]:
+        return {
+            **config,
+            "component_fingerprints": [
+                {
+                    "fingerprint": registry.retrievable.fingerprint(method_id, corpus),
+                    "method_id": method_id,
+                }
+                for method_id in _component_ids(
+                    config,
+                    fusion_method_id=fusion_method_id,
+                )
+            ],
+        }
+
+    return identity
+
+
+def _fusion_factory(fusion_method_id: str, implementation_id: str):
+    def create(
+        corpus: Corpus,
+        config: Mapping[str, object],
+    ) -> ReciprocalRankFusionRetriever:
+        components = _resolve_components(
+            corpus,
+            _component_ids(
                 config,
-                fusion_method_id=DENSE_RRF_METHOD_ID,
-            )
-        ],
-    }
+                fusion_method_id=fusion_method_id,
+            ),
+        )
+        return ReciprocalRankFusionRetriever(
+            corpus=corpus,
+            components=components,
+            config=config,
+            method_id=fusion_method_id,
+            implementation_id=implementation_id,
+        )
+
+    return create
 
 
-def create_bm25_dense_rrf(
-    corpus: Corpus,
-    config: Mapping[str, object],
-) -> ReciprocalRankFusionRetriever:
-    components = _resolve_components(
-        corpus,
-        _component_ids(
-            config,
-            fusion_method_id=DENSE_RRF_METHOD_ID,
-        ),
-    )
-    return ReciprocalRankFusionRetriever(
-        corpus=corpus,
-        components=components,
-        config=config,
-        method_id=DENSE_RRF_METHOD_ID,
-        implementation_id=DENSE_RRF_IMPLEMENTATION_ID,
-    )
+dense_rrf_identity = _fusion_identity(DENSE_RRF_METHOD_ID)
+create_bm25_dense_rrf = _fusion_factory(
+    DENSE_RRF_METHOD_ID, DENSE_RRF_IMPLEMENTATION_ID
+)
 
 
 def _resolve_components(
@@ -206,6 +235,22 @@ registry.register(
     servable=False,
     identity_factory=dense_rrf_identity,
 )
+
+for _candidate in KOREAN_DENSE_CANDIDATES:
+    _fusion_id = dense_candidate_rrf_method_id(_candidate.method_id)
+    registry.register(
+        _fusion_id,
+        _fusion_factory(_fusion_id, DENSE_RRF_IMPLEMENTATION_ID),
+        implementation_id=DENSE_RRF_IMPLEMENTATION_ID,
+        config=dense_candidate_rrf_config(_candidate.method_id),
+        data_dependencies=(
+            "artifact:bm25",
+            "corpus:published-markdown",
+            f"model:huggingface/{_candidate.model_id}@{_candidate.model_revision}",
+        ),
+        servable=False,
+        identity_factory=_fusion_identity(_fusion_id),
+    )
 
 
 def _base_method_id(config: Mapping[str, object], *, method_id: str) -> str:

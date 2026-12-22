@@ -209,6 +209,35 @@ suite uses deterministic fake embeddings so CI remains free of model downloads a
 provider cost. An opt-in local result is still publication-ineligible and does not
 promote either dense method to `evaluated`.
 
+### Korean dense candidates
+
+BLOG-33 adds three 1024-dimensional candidates on the same exact-scan contract:
+`dense-arctic-ko@exact` (`dragonkue/snowflake-arctic-embed-l-v2.0-ko` at
+`55ec6e9358a56d56af759bc8372e970caf8c305f`), `dense-kure-v1@exact` (`nlpai-lab/KURE-v1`
+at `713cb98d202144a8b153da9fe023a4304a7fd097`) and `dense-bge-m3@exact` (`BAAI/bge-m3`
+at `5617a9f61b028005a4858fdac845db406aefb181`), each with a `rrf-bm25-<method>` fusion
+arm. Cache them the same way as E5 (bge-m3 ships `pytorch_model.bin` instead of
+`model.safetensors`; each snapshot is about 2.1 GB), then sweep:
+
+```bash
+uv run --frozen --package syshin0116-dev-eval --extra dense blogeval sweep \
+  --index-root agent/.index \
+  --content-tree-sha "$content_tree_sha" \
+  --dataset eval/querysets/known-item-alias-v1.json \
+  --output-root eval/results \
+  --method bm25 \
+  --method dense-arctic-ko@exact \
+  --method dense-bge-m3@exact \
+  --method dense-kure-v1@exact \
+  --method dense-multilingual-e5-small \
+  --method rrf-bm25-dense-arctic-ko@exact \
+  --method rrf-bm25-dense-bge-m3@exact \
+  --method rrf-bm25-dense-kure-v1@exact \
+  --method rrf-bm25-dense-multilingual-e5-small
+```
+
+`BLOGEVAL_REAL_DENSE_SMOKE=1` also runs a cache-only smoke for each candidate.
+
 The E5 backend builds an `EmbeddingArtifact` (`dense-e5`) once per retriever, and an
 `ExactScanIndex` searches it. `artifact.save(path)` writes canonical JSON with the
 artifact fingerprint; `EmbeddingArtifact.load(path, expected_fingerprint=...)` refuses a
