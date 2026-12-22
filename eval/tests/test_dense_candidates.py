@@ -165,6 +165,37 @@ def test_each_candidate_has_its_own_artifact_and_fingerprint(
         )
 
 
+class CountingBackend(KeywordBackend):
+    def __init__(self) -> None:
+        self.document_batches = 0
+
+    def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
+        self.document_batches += 1
+        return super().embed_documents(texts)
+
+
+def test_artifact_cache_dir_embeds_the_corpus_once_per_fingerprint(
+    memory_corpus: MemoryCorpus,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(dense_module.ARTIFACT_CACHE_ENV, str(tmp_path))
+    backend = CountingBackend()
+
+    first = DenseRetriever(memory_corpus, backend=backend, config=KURE_V1_METHOD.config)
+    second = DenseRetriever(
+        memory_corpus, backend=backend, config=KURE_V1_METHOD.config
+    )
+    DenseRetriever(memory_corpus, backend=backend, config=BGE_M3_METHOD.config)
+
+    assert backend.document_batches == 2
+    assert second.artifact == first.artifact
+    assert sorted(path.name.split("-")[1] for path in tmp_path.iterdir()) == [
+        "bge",
+        "kure",
+    ]
+
+
 def test_candidates_and_their_rrf_are_evaluation_only() -> None:
     for method in KOREAN_DENSE_CANDIDATES:
         fusion = dense_candidate_rrf_method_id(method.method_id)
