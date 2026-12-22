@@ -1,0 +1,201 @@
+{
+  "candidate_generation": {
+    "candidate_limit_per_method": 20,
+    "method_ids": [
+      "bm25",
+      "bm25-field-weighted",
+      "char-ngram",
+      "dense-multilingual-e5-small",
+      "rrf-bm25-char-ngram",
+      "rrf-bm25-dense-multilingual-e5-small"
+    ]
+  },
+  "dataset_id": "topic-v2",
+  "queries": [
+    {
+      "query": "AI 서비스를 클라우드 컨테이너로 운영하는 아키텍처",
+      "query_id": "topic-ai-service-cloud-architecture"
+    },
+    {
+      "query": "LLM API 호출 비용을 줄이는 방법",
+      "query_id": "topic-llm-cost-reduction"
+    },
+    {
+      "query": "LLM 서비스를 프로덕션에서 운영할 때 챙길 것",
+      "query_id": "topic-llm-in-production-ops"
+    },
+    {
+      "query": "RAG 답변 품질은 어떻게 측정하나",
+      "query_id": "topic-rag-answer-quality-measurement"
+    },
+    {
+      "query": "how to evaluate retrieval quality with labeled queries",
+      "query_id": "topic-retrieval-eval-english"
+    },
+    {
+      "query": "vector database latency and recall benchmark",
+      "query_id": "topic-vector-db-benchmark-english"
+    },
+    {
+      "query": "개인 노트를 쌓아 두고 다시 꺼내 쓰는 방법",
+      "query_id": "topic-personal-note-system"
+    },
+    {
+      "query": "개인 블로그를 구글 검색 결과에 나오게 하기",
+      "query_id": "topic-blog-search-engine-exposure"
+    },
+    {
+      "query": "개체와 관계를 그래프로 엮어 검색에 쓰는 방법",
+      "query_id": "topic-graph-based-retrieval"
+    },
+    {
+      "query": "객체지향 설계 원칙과 패턴",
+      "query_id": "topic-object-oriented-design-principles"
+    },
+    {
+      "query": "고차원 데이터를 2차원 그림으로 보기",
+      "query_id": "topic-high-dimensional-visualization"
+    },
+    {
+      "query": "공공데이터를 활용한 서비스 공모전 준비",
+      "query_id": "topic-public-data-competition"
+    },
+    {
+      "query": "관계형과 문서형 데이터베이스 중 무엇을 고를지",
+      "query_id": "topic-database-model-choice"
+    },
+    {
+      "query": "관심사 기반 음성 뉴스 서비스 개발기",
+      "query_id": "topic-ai-audio-news-service"
+    },
+    {
+      "query": "논문 PDF 속 표와 수식을 마크다운으로 뽑아내는 도구 고르기",
+      "query_id": "topic-document-table-formula-extraction"
+    },
+    {
+      "query": "느린 CI 파이프라인을 빠르게 만든 경험",
+      "query_id": "topic-slow-ci-speedup"
+    },
+    {
+      "query": "데이터 분석 자격증 시험 대비 이론 정리",
+      "query_id": "topic-data-analytics-certification"
+    },
+    {
+      "query": "로그인 상태를 토큰으로 유지할지 세션으로 유지할지",
+      "query_id": "topic-token-vs-session-auth"
+    },
+    {
+      "query": "모델이 외부 도구를 호출하는 표준 프로토콜과 서버 호스팅",
+      "query_id": "topic-tool-protocol-hosting"
+    },
+    {
+      "query": "분산 환경에서 일관성과 가용성을 동시에 얻기 어려운 이유",
+      "query_id": "topic-distributed-consistency-availability"
+    },
+    {
+      "query": "비전공자가 개발자로 커리어를 바꾸고 취업 준비하기",
+      "query_id": "topic-developer-career-change"
+    },
+    {
+      "query": "상태를 들고 분기하는 에이전트 워크플로 만들기",
+      "query_id": "topic-stateful-agent-graph"
+    },
+    {
+      "query": "실무에서 RAG가 기대만큼 동작하지 않는 이유",
+      "query_id": "topic-rag-practical-difficulties"
+    },
+    {
+      "query": "어떤 일을 AI에게 맡기고 어떤 일을 사람이 검토할지",
+      "query_id": "topic-ai-delegation-scope"
+    },
+    {
+      "query": "에이전트가 쓸 CLI 도구를 찾아 주는 검색기 개선",
+      "query_id": "topic-cli-tool-discovery-search"
+    },
+    {
+      "query": "여러 에이전트가 역할을 나눠 협업하는 구조",
+      "query_id": "topic-multi-agent-collaboration"
+    },
+    {
+      "query": "여러 컨테이너를 함께 띄울 때 서로 연결이 안 되는 문제",
+      "query_id": "topic-multi-container-networking"
+    },
+    {
+      "query": "오래 걸리는 에이전트 작업이 중간에 끊겨도 이어지게 하기",
+      "query_id": "topic-long-running-agent-durability"
+    },
+    {
+      "query": "오픈소스 튜토리얼 프로젝트에 기여하며 배운 점",
+      "query_id": "topic-open-source-tutorial-contribution"
+    },
+    {
+      "query": "옵시디안 노트를 웹사이트로 공개하기",
+      "query_id": "topic-publish-notes-as-website"
+    },
+    {
+      "query": "웹 검색 결과를 가져와 답하는 에이전트",
+      "query_id": "topic-agent-with-web-search"
+    },
+    {
+      "query": "이미지에서 물체 위치를 상자로 찾아내기",
+      "query_id": "topic-image-object-localization"
+    },
+    {
+      "query": "임베딩 저장소로 어떤 데이터베이스를 쓸지",
+      "query_id": "topic-vector-store-selection"
+    },
+    {
+      "query": "자연어 질문을 데이터베이스 질의로 바꾸기",
+      "query_id": "topic-natural-language-to-query"
+    },
+    {
+      "query": "정상 패턴에서 벗어난 데이터 찾아내기",
+      "query_id": "topic-outlier-detection-methods"
+    },
+    {
+      "query": "정적 블로그에 사이트 내 검색 기능 붙이기",
+      "query_id": "topic-static-site-search-feature"
+    },
+    {
+      "query": "챗봇이 앞선 대화를 기억하게 만들기",
+      "query_id": "topic-chatbot-conversation-memory"
+    },
+    {
+      "query": "카메라 한 대로 물체까지 거리 추정하기",
+      "query_id": "topic-monocular-distance-estimation"
+    },
+    {
+      "query": "컨테이너와 가상머신은 무엇이 다른가",
+      "query_id": "topic-container-vs-virtual-machine"
+    },
+    {
+      "query": "코드를 푸시하면 클라우드에 자동 배포되게 만들기",
+      "query_id": "topic-deploy-automation-cloud"
+    },
+    {
+      "query": "코딩 에이전트를 체계적으로 부리는 작업 방식",
+      "query_id": "topic-coding-agent-methodology"
+    },
+    {
+      "query": "트랜스포머 언어 모델의 사전학습과 미세조정",
+      "query_id": "topic-transformer-pretraining-finetuning"
+    },
+    {
+      "query": "팀과 조직에 흩어진 지식을 한곳에 몰지 않고 연결하기",
+      "query_id": "topic-organization-knowledge-federation"
+    },
+    {
+      "query": "파이썬으로 표 형태 데이터를 가공하고 시각화하기",
+      "query_id": "topic-tabular-data-wrangling-python"
+    },
+    {
+      "query": "해커톤에 참가해 짧은 기간에 결과물을 만든 경험",
+      "query_id": "topic-hackathon-experience"
+    },
+    {
+      "query": "회귀 모델에서 입력 변수끼리 상관이 높을 때 생기는 문제",
+      "query_id": "topic-correlated-features-regression"
+    }
+  ],
+  "schema": "blogeval-topic-seed-v1"
+}

@@ -31,6 +31,13 @@ and query-set identity must all agree on the same full Git tree SHA.
   candidate and attests pool completeness. The synthetic
   `tests/fixtures/topic-contract-v1.json` exercises the topic schema and metrics without
   claiming relevance gold or enabling a macro gate.
+- `querysets/topic-v2.seed.json` holds 46 topic queries (two in English) written so
+  that several posts answer each one and title words overlap little. It reuses the
+  smoke seed's candidate methods and limit. `querysets/topic-v2.draft-labels.json` is an
+  agent-written draft with graded relevance (2 core, 1 related) and a one-line rationale
+  per post, for the owner to check while judging; nothing in the harness reads it and it
+  is not relevance gold. The owner path is the same runbook with
+  `TOPIC_DATASET=topic-v2` for the browser tools.
 
 Each source artifact records its canonical SHA-256 checksum and upstream data
 dependencies. An `owner-reviewed` label claim additionally binds the exact canonical
