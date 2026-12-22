@@ -9,10 +9,12 @@ and keeps its original method ID; the Korean candidates are registered as
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as distribution_version
+from pathlib import Path
 from typing import Protocol
 
 from agent.retrieval.fingerprint import canonical_config, retriever_fingerprint
@@ -28,6 +30,9 @@ from blogeval.lab.embedding_artifact import (
 )
 from blogeval.lab.vector_index import ExactScanIndex, VectorIndex
 
+# Opt-in directory of saved embedding artifacts. A file is reused only when its
+# fingerprint matches, so a sweep's dense and fusion arms embed the corpus once.
+ARTIFACT_CACHE_ENV = "BLOGEVAL_EMBEDDING_ARTIFACT_DIR"
 DENSE_METHOD_ID = "dense-multilingual-e5-small"
 DENSE_ARTIFACT_ID = "dense-e5"
 DENSE_IMPLEMENTATION_ID = "blogeval.lab.dense:create@1"
@@ -331,6 +336,21 @@ class DenseRetriever:
         self._dimension = int(embedding["dimension"])
         self._backend = backend or SentenceTransformerBackend(config)
         document_representation = str(config["document_representation"])
+        expected = artifact_fingerprint(
+            artifact_id=method.artifact_id,
+            embedding=embedding,
+            document_representation=document_representation,
+            corpus_fingerprint=fingerprint,
+        )
+        cache_dir = os.environ.get(ARTIFACT_CACHE_ENV)
+        cached = (
+            Path(cache_dir)
+            / f"{method.artifact_id}-{expected.removeprefix('sha256:')[:16]}.json"
+            if cache_dir and artifact is None
+            else None
+        )
+        if cached is not None and cached.is_file():
+            artifact = EmbeddingArtifact.load(cached, expected_fingerprint=expected)
         if artifact is None:
             artifact = build_embedding_artifact(
                 corpus,
@@ -339,12 +359,9 @@ class DenseRetriever:
                 embedding=embedding,
                 document_representation=document_representation,
             )
-        expected = artifact_fingerprint(
-            artifact_id=method.artifact_id,
-            embedding=embedding,
-            document_representation=document_representation,
-            corpus_fingerprint=fingerprint,
-        )
+            if cached is not None:
+                cached.parent.mkdir(parents=True, exist_ok=True)
+                artifact.save(cached)
         if artifact.fingerprint != expected:
             raise ValueError(
                 "embedding artifact was built from a different model, chunking "
@@ -416,6 +433,7 @@ def create_candidate(corpus: Corpus, config: Mapping[str, object]) -> DenseRetri
 
 __all__ = [
     "ARCTIC_KO_METHOD",
+    "ARTIFACT_CACHE_ENV",
     "BGE_M3_METHOD",
     "DENSE_ARTIFACT_ID",
     "DENSE_CONFIG",
