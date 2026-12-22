@@ -505,7 +505,7 @@ def test_runner_executes_bm25_dense_and_their_registered_rrf_with_fake_embedding
     corpus = _build_index(tmp_path)
     monkeypatch.setattr(
         dense_module,
-        "SentenceTransformerE5Backend",
+        "SentenceTransformerBackend",
         lambda config: KeywordBackend(),
     )
 
@@ -618,7 +618,7 @@ def test_registered_dense_and_rrf_top10_and_fingerprints_are_unchanged(
     corpus = _build_index(tmp_path)
     monkeypatch.setattr(
         dense_module,
-        "SentenceTransformerE5Backend",
+        "SentenceTransformerBackend",
         lambda config: HashedBackend(),
     )
     dense_fingerprint = (

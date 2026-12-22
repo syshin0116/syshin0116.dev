@@ -1,13 +1,16 @@
-"""Offline dense retrieval with a pinned multilingual E5 model.
+"""Offline dense retrieval with pinned sentence-transformers models.
 
-The E5 backend builds an ``EmbeddingArtifact`` (``dense-e5``); a ``VectorIndex``
-searches it. ``dense-multilingual-e5-small`` is ``dense-e5@exact``.
+Each ``DenseMethod`` pins one model snapshot and builds an ``EmbeddingArtifact``;
+a ``VectorIndex`` searches it. ``dense-multilingual-e5-small`` is ``dense-e5@exact``
+and keeps its original method ID; the Korean candidates are registered as
+``<artifact>@exact``.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as distribution_version
 from typing import Protocol
@@ -65,6 +68,108 @@ DENSE_CONFIG: dict[str, object] = {
 }
 
 
+def _candidate_config(
+    *,
+    model_id: str,
+    revision: str,
+    query_prefix: str,
+    document_prefix: str,
+) -> dict[str, object]:
+    """A 1024-dimension XLM-R-large candidate on the same exact-scan contract.
+
+    Each value follows the model's own sentence-transformers files at the pinned
+    revision: CLS pooling with a Normalize module, 8192-token maximum length, and
+    the prompts its card documents. The batch is smaller than E5's because the
+    sequences are up to 16 times longer.
+    """
+
+    embedding = json.loads(json.dumps(DENSE_CONFIG["embedding"]))
+    embedding.update(
+        batch_size=4,
+        dimension=1024,
+        document_prefix=document_prefix,
+        max_sequence_length=8192,
+        model_id=model_id,
+        query_prefix=query_prefix,
+        revision=revision,
+    )
+    return {**json.loads(json.dumps(DENSE_CONFIG)), "embedding": embedding}
+
+
+@dataclass(frozen=True)
+class DenseMethod:
+    """One registered dense arm: a pinned model, its artifact, and its identity."""
+
+    method_id: str
+    artifact_id: str
+    implementation_id: str
+    config: Mapping[str, object]
+
+    @property
+    def model_id(self) -> str:
+        return str(_embedding_config(self.config)["model_id"])
+
+    @property
+    def model_revision(self) -> str:
+        return str(_embedding_config(self.config)["revision"])
+
+
+E5_METHOD = DenseMethod(
+    method_id=DENSE_METHOD_ID,
+    artifact_id=DENSE_ARTIFACT_ID,
+    implementation_id=DENSE_IMPLEMENTATION_ID,
+    config=DENSE_CONFIG,
+)
+ARCTIC_KO_METHOD = DenseMethod(
+    method_id="dense-arctic-ko@exact",
+    artifact_id="dense-arctic-ko",
+    implementation_id="blogeval.lab.dense:create_candidate@1",
+    config=_candidate_config(
+        model_id="dragonkue/snowflake-arctic-embed-l-v2.0-ko",
+        revision="55ec6e9358a56d56af759bc8372e970caf8c305f",
+        query_prefix="query: ",
+        document_prefix="",
+    ),
+)
+KURE_V1_METHOD = DenseMethod(
+    method_id="dense-kure-v1@exact",
+    artifact_id="dense-kure-v1",
+    implementation_id="blogeval.lab.dense:create_candidate@1",
+    config=_candidate_config(
+        model_id="nlpai-lab/KURE-v1",
+        revision="713cb98d202144a8b153da9fe023a4304a7fd097",
+        query_prefix="",
+        document_prefix="",
+    ),
+)
+BGE_M3_METHOD = DenseMethod(
+    method_id="dense-bge-m3@exact",
+    artifact_id="dense-bge-m3",
+    implementation_id="blogeval.lab.dense:create_candidate@1",
+    config=_candidate_config(
+        model_id="BAAI/bge-m3",
+        revision="5617a9f61b028005a4858fdac845db406aefb181",
+        query_prefix="",
+        document_prefix="",
+    ),
+)
+DENSE_METHODS: tuple[DenseMethod, ...] = (
+    E5_METHOD,
+    ARCTIC_KO_METHOD,
+    KURE_V1_METHOD,
+    BGE_M3_METHOD,
+)
+KOREAN_DENSE_CANDIDATES: tuple[DenseMethod, ...] = DENSE_METHODS[1:]
+
+
+def dense_method_for_config(config: Mapping[str, object]) -> DenseMethod:
+    canonical = canonical_config(config)
+    for method in DENSE_METHODS:
+        if canonical == canonical_config(method.config):
+            return method
+    raise ValueError("dense config does not match any pinned method")
+
+
 class DenseModelUnavailableError(RuntimeError):
     """The exact optional model runtime or pinned local snapshot is unavailable."""
 
@@ -119,8 +224,8 @@ def _vector_rows(value: object, *, location: str) -> tuple[Vector, ...]:
     return tuple(value)
 
 
-class SentenceTransformerE5Backend:
-    """Load only the exact cached E5 snapshot and apply its asymmetric prompts."""
+class SentenceTransformerBackend:
+    """Load only a pinned cached snapshot and apply its documented prompts."""
 
     def __init__(
         self,
@@ -128,8 +233,12 @@ class SentenceTransformerE5Backend:
         *,
         _model_factory: ModelFactory | None = None,
     ) -> None:
-        if canonical_config(config) != canonical_config(DENSE_CONFIG):
-            raise ValueError("dense backend config does not match the pinned method")
+        try:
+            method = dense_method_for_config(config)
+        except ValueError:
+            raise ValueError(
+                "dense backend config does not match the pinned method"
+            ) from None
         embedding = _embedding_config(config)
         factory = _model_factory or _load_sentence_transformer_factory()
         try:
@@ -142,18 +251,20 @@ class SentenceTransformerE5Backend:
             )
         except Exception as exc:
             raise DenseModelUnavailableError(
-                "the pinned multilingual E5 snapshot is not available in the local "
-                "Hugging Face cache; cache intfloat/multilingual-e5-small at revision "
-                f"{DENSE_MODEL_REVISION} before opting into the dense sweep"
+                f"the pinned {method.model_id} snapshot is not available in the local "
+                f"Hugging Face cache; cache {method.model_id} at revision "
+                f"{method.model_revision} before opting into the dense sweep"
             ) from exc
         dimension = model.get_embedding_dimension()
         if dimension != embedding["dimension"]:
             raise DenseModelUnavailableError(
-                "cached E5 embedding dimension differs from the pinned method"
+                f"cached {method.model_id} embedding dimension differs from the "
+                "pinned method"
             )
         if model.max_seq_length != embedding["max_sequence_length"]:
             raise DenseModelUnavailableError(
-                "cached E5 maximum sequence length differs from the pinned method"
+                f"cached {method.model_id} maximum sequence length differs from the "
+                "pinned method"
             )
         self._model = model
         self._embedding = embedding
@@ -185,6 +296,9 @@ class SentenceTransformerE5Backend:
         return rows[0]
 
 
+SentenceTransformerE5Backend = SentenceTransformerBackend
+
+
 class DenseRetriever:
     """Build or accept an embedding artifact and rank it through a vector index.
 
@@ -201,27 +315,32 @@ class DenseRetriever:
         artifact: EmbeddingArtifact | None = None,
         index: VectorIndex | None = None,
     ) -> None:
-        if canonical_config(config) != canonical_config(DENSE_CONFIG):
-            raise ValueError("dense retriever config does not match the pinned method")
+        try:
+            method = dense_method_for_config(config)
+        except ValueError:
+            raise ValueError(
+                "dense retriever config does not match the pinned method"
+            ) from None
         fingerprint = getattr(corpus, "fingerprint", None)
         if not isinstance(fingerprint, str) or not fingerprint:
             raise ValueError("DenseRetriever requires a fingerprinted Corpus")
         self._corpus = corpus
+        self._method = method
         self._config = json.loads(canonical_config(config))
         embedding = _embedding_config(config)
         self._dimension = int(embedding["dimension"])
-        self._backend = backend or SentenceTransformerE5Backend(config)
+        self._backend = backend or SentenceTransformerBackend(config)
         document_representation = str(config["document_representation"])
         if artifact is None:
             artifact = build_embedding_artifact(
                 corpus,
                 self._backend,
-                artifact_id=DENSE_ARTIFACT_ID,
+                artifact_id=method.artifact_id,
                 embedding=embedding,
                 document_representation=document_representation,
             )
         expected = artifact_fingerprint(
-            artifact_id=DENSE_ARTIFACT_ID,
+            artifact_id=method.artifact_id,
             embedding=embedding,
             document_representation=document_representation,
             corpus_fingerprint=fingerprint,
@@ -246,8 +365,8 @@ class DenseRetriever:
     @property
     def fingerprint(self) -> str:
         return retriever_fingerprint(
-            method_id=DENSE_METHOD_ID,
-            implementation_id=DENSE_IMPLEMENTATION_ID,
+            method_id=self._method.method_id,
+            implementation_id=self._method.implementation_id,
             config=self._config,
             corpus_fingerprint=self._corpus.fingerprint,
         )
@@ -272,8 +391,8 @@ class DenseRetriever:
                     rank=rank,
                     score=score,
                     metadata={
-                        "embedding_model": DENSE_MODEL_ID,
-                        "embedding_revision": DENSE_MODEL_REVISION,
+                        "embedding_model": self._method.model_id,
+                        "embedding_revision": self._method.model_revision,
                     },
                 )
                 for rank, (score, doc_id) in enumerate(
@@ -289,16 +408,32 @@ def create(corpus: Corpus, config: Mapping[str, object]) -> DenseRetriever:
     return DenseRetriever(corpus, config=config)
 
 
+def create_candidate(corpus: Corpus, config: Mapping[str, object]) -> DenseRetriever:
+    if dense_method_for_config(config) not in KOREAN_DENSE_CANDIDATES:
+        raise ValueError("registered dense candidate config does not match a candidate")
+    return DenseRetriever(corpus, config=config)
+
+
 __all__ = [
+    "ARCTIC_KO_METHOD",
+    "BGE_M3_METHOD",
     "DENSE_ARTIFACT_ID",
     "DENSE_CONFIG",
     "DENSE_IMPLEMENTATION_ID",
     "DENSE_METHOD_ID",
     "DENSE_MODEL_ID",
     "DENSE_MODEL_REVISION",
+    "DENSE_METHODS",
+    "E5_METHOD",
+    "KOREAN_DENSE_CANDIDATES",
+    "KURE_V1_METHOD",
+    "DenseMethod",
     "DenseModelUnavailableError",
     "DenseRetriever",
     "EmbeddingBackend",
+    "SentenceTransformerBackend",
     "SentenceTransformerE5Backend",
     "create",
+    "create_candidate",
+    "dense_method_for_config",
 ]

@@ -109,6 +109,7 @@ publication-qualified score exists yet.
 | Method | Status | Meant to teach |
 |---|---|---|
 | `dense-multilingual-e5-small` (open multilingual embeddings) | `implemented` | The headline sparse-vs-dense comparison on Korean technical text, using one pinned provider-free arm |
+| `dense-arctic-ko@exact`, `dense-kure-v1@exact`, `dense-bge-m3@exact` (Korean-tuned 1024-d candidates) | `implemented` | Whether a Korean-tuned long-context model beats the small multilingual control on this corpus, before one becomes the fixed artifact for the vector-database comparison |
 | Dense retrieval, hosted embeddings | `planned` | Whether paying for embeddings buys anything over open models here |
 | Late interaction (ColBERT family) | `planned` | Whether token-level matching helps mixed-script content, and whether it is affordable at this scale |
 
@@ -142,6 +143,16 @@ touches embedding code. Methods built this way are named `<artifact>@<index>`;
 `dense-multilingual-e5-small` is `dense-e5@exact` and keeps its registered ID and
 fingerprint. Korean embedding candidates for the next artifacts are in
 [`korean-embedding-candidates.md`](../research/korean-embedding-candidates.md).
+
+The three Korean candidates (BLOG-33) reuse the same exact-scan contract with their own
+pinned snapshots: `dragonkue/snowflake-arctic-embed-l-v2.0-ko`, `nlpai-lab/KURE-v1` and
+`BAAI/bge-m3`, each 1024-dimensional with CLS pooling, normalization and an 8192-token
+limit read from the model's own sentence-transformers files. Only the arctic model takes a
+query prompt (`query: `); none takes a document prompt. Each has a BM25 fusion arm named
+`rrf-bm25-<artifact>@exact` on the E5 fusion parameters. The 512-token E5 control sees
+about 16% of the corpus tokens and the candidates about 90%, so a candidate win mixes
+model quality with context length. The local known-item measurement is recorded in the
+research note, not in Results below.
 
 ### Fusion
 
