@@ -9,11 +9,13 @@ apply_topic_review_decisions.py merges back into the review manifest.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 WORKTREE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
-REVIEW = WORKTREE / "eval/querysets/topic-smoke-v1.review.json"
+DATASET = os.environ.get("TOPIC_DATASET", "topic-smoke-v1")
+REVIEW = WORKTREE / f"eval/querysets/{DATASET}.review.json"
 INDEX = WORKTREE / "agent/.index"
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.cwd() / "topic-review.html"
 
@@ -70,7 +72,7 @@ payload = json.dumps(
 
 HTML = """<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
-<title>topic-smoke-v1 관련성 채점</title>
+<title>__DATASET__ 관련성 채점</title>
 <style>
 :root{--bg:#fbfbfa;--fg:#1a1a19;--mut:#6b6b68;--line:#e3e3e0;--card:#fff;
 --yes:#1f7a4d;--yes-bg:#e6f4ec;--no:#a33;--no-bg:#fbeaea;--acc:#2c5fd6}
@@ -166,7 +168,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-wei
 </main>
 <script>
 const DATA = __PAYLOAD__;
-const KEY = "topic-smoke-v1-decisions";
+const KEY = "__DATASET__-decisions";
 let state = JSON.parse(localStorage.getItem(KEY) || "null");
 if (!state) {
   state = {judgements:{}, additions:{}, complete:{}};
@@ -325,5 +327,8 @@ render();
 </script></body></html>
 """
 
-OUT.write_text(HTML.replace("__PAYLOAD__", payload), encoding="utf-8")
+OUT.write_text(
+    HTML.replace("__DATASET__", DATASET).replace("__PAYLOAD__", payload),
+    encoding="utf-8",
+)
 print(f"{OUT}  ({OUT.stat().st_size / 1024:.0f} KB)")

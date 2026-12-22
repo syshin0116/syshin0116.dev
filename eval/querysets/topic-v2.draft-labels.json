@@ -1,0 +1,1483 @@
+{
+  "schema": "blogeval-topic-draft-labels-v1",
+  "dataset_id": "topic-v2",
+  "label_status": "agent-draft-unreviewed",
+  "grades": {
+    "2": "핵심: 질의에 직접 답하는 글",
+    "1": "관련: 일부를 다루거나 배경이 되는 글"
+  },
+  "method": "제목·태그·요약 전수 확인, 본문 grep, bm25와 dense 상위 5개 검토로 후보를 모은 뒤 본문 일부를 확인해 등급을 매긴 초안. 소유자 판정 전에는 relevance gold가 아니다.",
+  "queries": [
+    {
+      "query_id": "topic-agent-with-web-search",
+      "query": "웹 검색 결과를 가져와 답하는 에이전트",
+      "labels": [
+        {
+          "doc_id": "AI/Agent 사용 RAG+Tavily.md",
+          "grade": 2,
+          "rationale": "Tavily 결합 에이전트"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-01-18-web-search.md",
+          "grade": 2,
+          "rationale": "웹 검색 연구"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-02-12-cot-web-search.md",
+          "grade": 2,
+          "rationale": "CoT 웹 검색"
+        },
+        {
+          "doc_id": "AI/MCP(Model Context Protocal).md",
+          "grade": 1,
+          "rationale": "MCP 웹 검색 도구"
+        },
+        {
+          "doc_id": "Events/2024-09-07-TeddyNote-Agentic RAG.md",
+          "grade": 1,
+          "rationale": "Agentic RAG 도구 호출"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-ai-audio-news-service",
+      "query": "관심사 기반 음성 뉴스 서비스 개발기",
+      "labels": [
+        {
+          "doc_id": "Projects/Podly/2024-08-30-Podly_개발보고서.md",
+          "grade": 2,
+          "rationale": "최종 개발 보고서"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-08-17-Podly AI Todo.md",
+          "grade": 1,
+          "rationale": "AI 기능 계획"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-09-01-Podly_플로우.md",
+          "grade": 1,
+          "rationale": "사용자 플로우"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-09-04-Podly_화면.md",
+          "grade": 1,
+          "rationale": "서비스 화면"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-ai-delegation-scope",
+      "query": "어떤 일을 AI에게 맡기고 어떤 일을 사람이 검토할지",
+      "labels": [
+        {
+          "doc_id": "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md",
+          "grade": 2,
+          "rationale": "검증 비용 기준 위임"
+        },
+        {
+          "doc_id": "AI/2026-02-26-AI-개발-방법론-비교-BMAD-MoAI-ADK-Spec-Kit.md",
+          "grade": 1,
+          "rationale": "사람 승인 단계가 있는 방법론"
+        },
+        {
+          "doc_id": "AI/2026-06-27-루프-엔지니어링-프롬프트에서-루프로.md",
+          "grade": 1,
+          "rationale": "사람 개입 지점 설계"
+        },
+        {
+          "doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
+          "grade": 1,
+          "rationale": "자동화 전 업무 분석"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-ai-service-cloud-architecture",
+      "query": "AI 서비스를 클라우드 컨테이너로 운영하는 아키텍처",
+      "labels": [
+        {
+          "doc_id": "Dev/2025-09-13-엔터프라이즈-AI-서비스-아키텍처-설계.md",
+          "grade": 2,
+          "rationale": "ECS, ECR 컨테이너 전략"
+        },
+        {
+          "doc_id": "Dev/2024-03-28-통합 프로젝트 기술.md",
+          "grade": 1,
+          "rationale": "통합 프로젝트 배포 구성"
+        },
+        {
+          "doc_id": "Events/2024-07-24-​MLOps Now - LLM in Production.md",
+          "grade": 1,
+          "rationale": "LLM 프로덕션 운영"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 성공적인 애플리케이션 현대화를 위한 12가지 기본 원칙.md",
+          "grade": 1,
+          "rationale": "클라우드 네이티브 원칙"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-09-01-Podly_배포.md",
+          "grade": 1,
+          "rationale": "배포 인프라"
+        },
+        {
+          "doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-13-고용노동 공모전 프로젝트구조.md",
+          "grade": 1,
+          "rationale": "FastAPI·Docker 마이크로서비스"
+        },
+        {
+          "doc_id": "Study/Docker/2024-04-12-원티드 프리온보딩 백엔드-Docker-4일차.md",
+          "grade": 1,
+          "rationale": "쿠버네티스와 클라우드 배포"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-blog-search-engine-exposure",
+      "query": "개인 블로그를 구글 검색 결과에 나오게 하기",
+      "labels": [
+        {
+          "doc_id": "Tools/Obsidian/Google Search Console - 도메인 vs URL 접두어 속성.md",
+          "grade": 2,
+          "rationale": "속성 유형 선택"
+        },
+        {
+          "doc_id": "Tools/Obsidian/검색 노출 시키는 방법.md",
+          "grade": 2,
+          "rationale": "Search Console 설정"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-chatbot-conversation-memory",
+      "query": "챗봇이 앞선 대화를 기억하게 만들기",
+      "labels": [
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-02-01-conversation-memory.md",
+          "grade": 2,
+          "rationale": "대화 메모리 관리 튜토리얼"
+        },
+        {
+          "doc_id": "Projects/Modular-RAG/2024-11-17-Modular RAG - Chat History.md",
+          "grade": 2,
+          "rationale": "채팅 기록 저장 설계"
+        },
+        {
+          "doc_id": "Projects/Modular-RAG/2024-12-22-Modular RAG - Short Term, Long Term Memory.md",
+          "grade": 2,
+          "rationale": "단기/장기 메모리 구현"
+        },
+        {
+          "doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
+          "grade": 1,
+          "rationale": "컨텍스트 관리"
+        },
+        {
+          "doc_id": "AI/2026-08-26-LLM-에이전트-상태-동기화.md",
+          "grade": 1,
+          "rationale": "대화 checkpoint와 상태 동기화"
+        },
+        {
+          "doc_id": "AI/LLM Chain Chatbot + RAG.md",
+          "grade": 1,
+          "rationale": "ConversationalRetrievalChain의 대화 이력"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-cli-tool-discovery-search",
+      "query": "에이전트가 쓸 CLI 도구를 찾아 주는 검색기 개선",
+      "labels": [
+        {
+          "doc_id": "Projects/Clidex/02-Search-Improvement.md",
+          "grade": 2,
+          "rationale": "커버리지와 정확도 개선"
+        },
+        {
+          "doc_id": "Projects/Clidex/03-Search-Quality-Hardening.md",
+          "grade": 2,
+          "rationale": "오타 교정과 테스트"
+        },
+        {
+          "doc_id": "Projects/Clidex/01-Overview.md",
+          "grade": 1,
+          "rationale": "Clidex 개요"
+        },
+        {
+          "doc_id": "Projects/Clidex/04-CLI-UX-Design.md",
+          "grade": 1,
+          "rationale": "CLI UX"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-coding-agent-methodology",
+      "query": "코딩 에이전트를 체계적으로 부리는 작업 방식",
+      "labels": [
+        {
+          "doc_id": "AI/2026-02-26-AI-개발-방법론-비교-BMAD-MoAI-ADK-Spec-Kit.md",
+          "grade": 2,
+          "rationale": "AI 개발 방법론 4종 비교"
+        },
+        {
+          "doc_id": "AI/2026-06-27-루프-엔지니어링-프롬프트에서-루프로.md",
+          "grade": 2,
+          "rationale": "루프 엔지니어링"
+        },
+        {
+          "doc_id": "AI/2026-05-15-자가개선-AI-에이전트-5종-비교.md",
+          "grade": 1,
+          "rationale": "Claude Code·Codex 비교"
+        },
+        {
+          "doc_id": "AI/2026-05-22-Multica와-AI-Agent-협업-플랫폼-비교.md",
+          "grade": 1,
+          "rationale": "에이전트에 이슈 배정"
+        },
+        {
+          "doc_id": "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md",
+          "grade": 1,
+          "rationale": "위임 범위 결정"
+        },
+        {
+          "doc_id": "Dev/2025-12-09-1인-개발자-생산성-스택.md",
+          "grade": 1,
+          "rationale": "Cursor 포함 생산성 워크플로"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 주니어 개발자의 복수.md",
+          "grade": 1,
+          "rationale": "코딩 에이전트 시대 개발 방식"
+        },
+        {
+          "doc_id": "Tools/2026-05-17-Hermes-Agent-사용-사례와-Claude-Codex-조합.md",
+          "grade": 1,
+          "rationale": "Claude Code + Codex 조합"
+        },
+        {
+          "doc_id": "Tools/Cursor-Project-Rules.md",
+          "grade": 1,
+          "rationale": "Cursor 프로젝트 규칙"
+        },
+        {
+          "doc_id": "Tools/바이브코딩과 커서(Cursor).md",
+          "grade": 1,
+          "rationale": "바이브코딩"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-container-vs-virtual-machine",
+      "query": "컨테이너와 가상머신은 무엇이 다른가",
+      "labels": [
+        {
+          "doc_id": "Dev/2024-03-25-Linux 환경 구축하기.md",
+          "grade": 2,
+          "rationale": "Docker, VM, WSL 비교"
+        },
+        {
+          "doc_id": "Tools/Docker/2023-05-08-Docker와 VM 차이.md",
+          "grade": 2,
+          "rationale": "Docker와 VM 차이"
+        },
+        {
+          "doc_id": "Events/2024-04-05-원디트 프리온보딩 백엔드-Docker-1일차.md",
+          "grade": 1,
+          "rationale": "Docker 아키텍처"
+        },
+        {
+          "doc_id": "Study/Docker/2023-12-23-Docker.md",
+          "grade": 1,
+          "rationale": "Docker 개념"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-correlated-features-regression",
+      "query": "회귀 모델에서 입력 변수끼리 상관이 높을 때 생기는 문제",
+      "labels": [
+        {
+          "doc_id": "AI/다중공선성 (Multicollinearity).md",
+          "grade": 2,
+          "rationale": "다중공선성"
+        },
+        {
+          "doc_id": "AI/차원 축소 (Dimensionality Reduction) 기법.md",
+          "grade": 1,
+          "rationale": "PCA로 변수 축소"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-24-SeSAC-혼공 머신러닝+딥러닝-Ch3,4.md",
+          "grade": 1,
+          "rationale": "회귀와 규제"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-data-analytics-certification",
+      "query": "데이터 분석 자격증 시험 대비 이론 정리",
+      "labels": [
+        {
+          "doc_id": "Study/ADsP/2023-08-02-ADsP-1과목. 데이터의 이해.md",
+          "grade": 2,
+          "rationale": "ADsP 1과목"
+        },
+        {
+          "doc_id": "Study/ADsP/2024-02-16-메타코드-ADSP-1과목.md",
+          "grade": 2,
+          "rationale": "ADsP 1과목"
+        },
+        {
+          "doc_id": "Study/ADsP/2024-02-20-메타코드-ADSP-2과목.md",
+          "grade": 2,
+          "rationale": "ADsP 2과목"
+        },
+        {
+          "doc_id": "Study/ADsP/2024-08-09-ADSP 중요 포인트.md",
+          "grade": 2,
+          "rationale": "ADsP 핵심"
+        },
+        {
+          "doc_id": "Study/빅분기/2023-09-22-빅분기.md",
+          "grade": 2,
+          "rationale": "빅분기"
+        },
+        {
+          "doc_id": "Events/2024-01-18-통계 기초의 모든것.md",
+          "grade": 1,
+          "rationale": "통계 기초"
+        },
+        {
+          "doc_id": "Study/SQLD/2023-05-27-SQLD_1과목-데이터 모델링의 이해.md",
+          "grade": 1,
+          "rationale": "SQLD 자격증"
+        },
+        {
+          "doc_id": "Study/빅분기/2023-11-27-빅분기-실기-1유형.md",
+          "grade": 1,
+          "rationale": "빅분기 실기"
+        },
+        {
+          "doc_id": "Study/빅분기/2023-11-30-빅분기-실기-2유형.md",
+          "grade": 1,
+          "rationale": "빅분기 실기"
+        },
+        {
+          "doc_id": "Study/빅분기/2023-12-02-빅분기-실기-3유형.md",
+          "grade": 1,
+          "rationale": "빅분기 실기"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-database-model-choice",
+      "query": "관계형과 문서형 데이터베이스 중 무엇을 고를지",
+      "labels": [
+        {
+          "doc_id": "Projects/Modular-RAG/2024-11-25-Modular RAG - RDBMS vs NoSQL.md",
+          "grade": 2,
+          "rationale": "RDBMS vs NoSQL"
+        },
+        {
+          "doc_id": "Dev/2023-08-27-기술 정리.md",
+          "grade": 1,
+          "rationale": "데이터베이스 종류 정리"
+        },
+        {
+          "doc_id": "Dev/2024-12-25-DuckDB.md",
+          "grade": 1,
+          "rationale": "분석용 DB"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - CAP 이론과 분산 시스템의 이해.md",
+          "grade": 1,
+          "rationale": "분산 DB 트레이드오프"
+        },
+        {
+          "doc_id": "Projects/Modular-RAG/2024-11-17-Modular RAG - Chat History.md",
+          "grade": 1,
+          "rationale": "채팅 기록 저장 DB 설계"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-deploy-automation-cloud",
+      "query": "코드를 푸시하면 클라우드에 자동 배포되게 만들기",
+      "labels": [
+        {
+          "doc_id": "Dev/2025-05-08-CICD 툴 비교.md",
+          "grade": 2,
+          "rationale": "CI/CD 도구 비교"
+        },
+        {
+          "doc_id": "Study/Docker/2024-04-12-원티드 프리온보딩 백엔드-Docker-4일차.md",
+          "grade": 2,
+          "rationale": "GitHub Actions로 ECR 업로드와 배포 전략"
+        },
+        {
+          "doc_id": "Tools/Git/2024-11-09-정리-Github CI CD - GCP.md",
+          "grade": 2,
+          "rationale": "GitHub CI/CD와 GCP 정리"
+        },
+        {
+          "doc_id": "Tools/Git/2024-11-17-방법-Github CI CD - GCP.md",
+          "grade": 2,
+          "rationale": "GitHub Actions와 GCP 배포"
+        },
+        {
+          "doc_id": "Projects/Nuartz/03-Vercel-Deployment.md",
+          "grade": 1,
+          "rationale": "Vercel 배포"
+        },
+        {
+          "doc_id": "Projects/Nuartz/05-Publishing.md",
+          "grade": 1,
+          "rationale": "태그 push로 npm 배포 자동화"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-09-01-Podly_배포.md",
+          "grade": 1,
+          "rationale": "배포 전략"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-developer-career-change",
+      "query": "비전공자가 개발자로 커리어를 바꾸고 취업 준비하기",
+      "labels": [
+        {
+          "doc_id": "Events/2024-05-26-위코 웨비나 노트.md",
+          "grade": 2,
+          "rationale": "이직 전략"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 7개월간의 자바스프링 독학 회고.md",
+          "grade": 2,
+          "rationale": "독학 회고"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 법대생이었던 내가 일어나보니 개발자가 된 건에 대하여.md",
+          "grade": 2,
+          "rationale": "비전공 전환"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 주니어 개발자가 면접을 앞두고 준비한 것들.md",
+          "grade": 2,
+          "rationale": "면접 준비"
+        },
+        {
+          "doc_id": "Events/2024-05-27-백엔드 개발자 학습 가이드 웨비나.md",
+          "grade": 1,
+          "rationale": "학습 로드맵"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 시니어 개발자로 성장하기 위한 핵심 역량.md",
+          "grade": 1,
+          "rationale": "성장 역량"
+        },
+        {
+          "doc_id": "Others/2024-02-05-AI 개발자 채용 AI 관련 지식 필기.md",
+          "grade": 1,
+          "rationale": "AI 개발자 면접 준비"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-distributed-consistency-availability",
+      "query": "분산 환경에서 일관성과 가용성을 동시에 얻기 어려운 이유",
+      "labels": [
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - CAP 이론과 분산 시스템의 이해.md",
+          "grade": 2,
+          "rationale": "CAP 이론"
+        },
+        {
+          "doc_id": "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md",
+          "grade": 1,
+          "rationale": "분산 에이전트 시스템"
+        },
+        {
+          "doc_id": "Dev/2024-04-26-Ceph.md",
+          "grade": 1,
+          "rationale": "분산 스토리지 복제"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-document-table-formula-extraction",
+      "query": "논문 PDF 속 표와 수식을 마크다운으로 뽑아내는 도구 고르기",
+      "labels": [
+        {
+          "doc_id": "AI/RAG용 PDF Loader 비교.md",
+          "grade": 2,
+          "rationale": "PyMuPDF와 PyPDFium2 비교"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-26-OmniDocBench-파싱-성능-비교.md",
+          "grade": 2,
+          "rationale": "테이블·수식 요소별 성능 측정"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-26-PDF-파서-5종-비교-분석.md",
+          "grade": 2,
+          "rationale": "같은 논문을 5개 파서로 비교"
+        },
+        {
+          "doc_id": "AI/2025-09-14-학술 -논문-특화-파서-시스템.md",
+          "grade": 1,
+          "rationale": "학술 논문 파싱 시스템"
+        },
+        {
+          "doc_id": "AI/2026-03-22-RAG-Anything-파헤치기.md",
+          "grade": 1,
+          "rationale": "MinerU 기반 멀티모달 파싱"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-23-MinerU-2x-파이프라인-분석.md",
+          "grade": 1,
+          "rationale": "개별 파서 분석"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-25-PyMuPDF4LLM-PDF-파서-분석.md",
+          "grade": 1,
+          "rationale": "개별 파서 분석"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-26-Docling-PDF-파서-분석.md",
+          "grade": 1,
+          "rationale": "개별 파서 분석"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-26-LiteParse-PDF-파서-분석.md",
+          "grade": 1,
+          "rationale": "개별 파서 분석"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-26-Marker-PDF-파서-분석.md",
+          "grade": 1,
+          "rationale": "개별 파서 분석"
+        },
+        {
+          "doc_id": "AI/pdf-parser/2026-03-27-OpenDataLoader-PDF-파서-분석.md",
+          "grade": 1,
+          "rationale": "개별 파서 분석"
+        },
+        {
+          "doc_id": "AI/pdf-parser/MinerU - PDF Parser.md",
+          "grade": 1,
+          "rationale": "MinerU 소개"
+        },
+        {
+          "doc_id": "AI/문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구.md",
+          "grade": 1,
+          "rationale": "문서 내 시각 자료 추출 연구"
+        },
+        {
+          "doc_id": "AI/문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용.md",
+          "grade": 1,
+          "rationale": "문서 내 시각 자료 추출"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-01-12-llamaparse.md",
+          "grade": 1,
+          "rationale": "LlamaParse로 문서 파싱"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-graph-based-retrieval",
+      "query": "개체와 관계를 그래프로 엮어 검색에 쓰는 방법",
+      "labels": [
+        {
+          "doc_id": "AI/2026-03-22-RAG-Anything-파헤치기.md",
+          "grade": 2,
+          "rationale": "LightRAG 기반 그래프 RAG"
+        },
+        {
+          "doc_id": "AI/Knowledge Graphs for RAG.md",
+          "grade": 2,
+          "rationale": "지식 그래프와 Neo4j RAG"
+        },
+        {
+          "doc_id": "Projects/Blog-rag/00-Overview.md",
+          "grade": 1,
+          "rationale": "그래프 기반 검색 모듈 계획"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-01-05-brainstorm.md",
+          "grade": 1,
+          "rationale": "GraphRAG 튜토리얼 기획"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-01-05-peer-review.md",
+          "grade": 1,
+          "rationale": "GraphRAG 튜토리얼 리뷰"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-hackathon-experience",
+      "query": "해커톤에 참가해 짧은 기간에 결과물을 만든 경험",
+      "labels": [
+        {
+          "doc_id": "Events/2024-04-13-GenAI Hack for Public Good in Korea.md",
+          "grade": 2,
+          "rationale": "GenAI 해커톤"
+        },
+        {
+          "doc_id": "Projects/2024-01-28-포텐데이 회고.md",
+          "grade": 2,
+          "rationale": "포텐데이 해커톤 회고"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-10-23-SeSAC 3주년 프로젝트.md",
+          "grade": 1,
+          "rationale": "단기 프로젝트"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-high-dimensional-visualization",
+      "query": "고차원 데이터를 2차원 그림으로 보기",
+      "labels": [
+        {
+          "doc_id": "AI/T-SNE.md",
+          "grade": 2,
+          "rationale": "t-SNE"
+        },
+        {
+          "doc_id": "AI/차원 축소 (Dimensionality Reduction) 기법.md",
+          "grade": 2,
+          "rationale": "PCA, t-SNE, UMAP"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-29-SeSAC-혼공 머신러닝+딥러닝-Ch6. 비지도 학습.md",
+          "grade": 1,
+          "rationale": "PCA 실습"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-image-object-localization",
+      "query": "이미지에서 물체 위치를 상자로 찾아내기",
+      "labels": [
+        {
+          "doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
+          "grade": 2,
+          "rationale": "객체 탐지 기본"
+        },
+        {
+          "doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 2.md",
+          "grade": 2,
+          "rationale": "Localization과 region proposal"
+        },
+        {
+          "doc_id": "Projects/Men-in-Black/2023-10-29-차량 블랙박스 영상속 도로 교통 법규 위반 차량 감지.md",
+          "grade": 1,
+          "rationale": "YOLO 차량 감지"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-25-SeSAC-Roboflow.md",
+          "grade": 1,
+          "rationale": "라벨링과 학습"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-11-20-딥러닝 영상처리2.md",
+          "grade": 1,
+          "rationale": "영상처리 객체 탐지"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-11-22-딥러닝 영상처리3.md",
+          "grade": 1,
+          "rationale": "YOLO 실습"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-llm-cost-reduction",
+      "query": "LLM API 호출 비용을 줄이는 방법",
+      "labels": [
+        {
+          "doc_id": "AI/2025-09-07-챗봇-캐싱-전략.md",
+          "grade": 2,
+          "rationale": "프롬프트·시맨틱 캐싱으로 비용 절감"
+        },
+        {
+          "doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
+          "grade": 1,
+          "rationale": "KV 캐시와 컨텍스트 축소"
+        },
+        {
+          "doc_id": "AI/LLM Compiler for Parallel Function Calling.md",
+          "grade": 1,
+          "rationale": "병렬 함수 호출로 지연·비용 감소"
+        },
+        {
+          "doc_id": "Dev/2025-08-30-API-사용량-추적-시스템-설계.md",
+          "grade": 1,
+          "rationale": "API 사용량 추적과 레이트 리미팅"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-llm-in-production-ops",
+      "query": "LLM 서비스를 프로덕션에서 운영할 때 챙길 것",
+      "labels": [
+        {
+          "doc_id": "Events/2024-07-24-​MLOps Now - LLM in Production.md",
+          "grade": 2,
+          "rationale": "LLMOps 세미나"
+        },
+        {
+          "doc_id": "AI/2025-09-07-챗봇-캐싱-전략.md",
+          "grade": 1,
+          "rationale": "운영 비용·성능"
+        },
+        {
+          "doc_id": "AI/2026-04-29-LLM-에이전트-스트리밍과-durability-아키텍처.md",
+          "grade": 1,
+          "rationale": "운영 아키텍처"
+        },
+        {
+          "doc_id": "Dev/2025-08-30-API-사용량-추적-시스템-설계.md",
+          "grade": 1,
+          "rationale": "사용량 추적"
+        },
+        {
+          "doc_id": "Dev/2025-09-13-엔터프라이즈-AI-서비스-아키텍처-설계.md",
+          "grade": 1,
+          "rationale": "엔터프라이즈 배포"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-long-running-agent-durability",
+      "query": "오래 걸리는 에이전트 작업이 중간에 끊겨도 이어지게 하기",
+      "labels": [
+        {
+          "doc_id": "AI/2026-04-29-LLM-에이전트-스트리밍과-durability-아키텍처.md",
+          "grade": 2,
+          "rationale": "스트리밍과 long-running 작업 durability"
+        },
+        {
+          "doc_id": "AI/2026-06-27-루프-엔지니어링-프롬프트에서-루프로.md",
+          "grade": 1,
+          "rationale": "에이전트 루프 설계"
+        },
+        {
+          "doc_id": "AI/2026-08-26-LLM-에이전트-상태-동기화.md",
+          "grade": 1,
+          "rationale": "checkpoint와 상태 동기화"
+        },
+        {
+          "doc_id": "Dev/2024-03-31-Supervisord.md",
+          "grade": 1,
+          "rationale": "프로세스 재시작 관리"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-monocular-distance-estimation",
+      "query": "카메라 한 대로 물체까지 거리 추정하기",
+      "labels": [
+        {
+          "doc_id": "Projects/Men-in-Black/2023-12-05-MiDas v3.md",
+          "grade": 2,
+          "rationale": "MiDaS 깊이 추정"
+        },
+        {
+          "doc_id": "Projects/Men-in-Black/2023-12-19-ZoeDepth.md",
+          "grade": 2,
+          "rationale": "ZoeDepth 메트릭 깊이"
+        },
+        {
+          "doc_id": "Projects/Men-in-Black/2023-11-19-Men in Black readme file.md",
+          "grade": 1,
+          "rationale": "프로젝트 내 거리 추정"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-multi-agent-collaboration",
+      "query": "여러 에이전트가 역할을 나눠 협업하는 구조",
+      "labels": [
+        {
+          "doc_id": "AI/2025-06-04-Agent Architecture Comparison.md",
+          "grade": 2,
+          "rationale": "Supervisor 등 아키텍처 비교"
+        },
+        {
+          "doc_id": "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md",
+          "grade": 2,
+          "rationale": "멀티에이전트 아키텍처 패턴"
+        },
+        {
+          "doc_id": "AI/2026-05-22-Multica와-AI-Agent-협업-플랫폼-비교.md",
+          "grade": 1,
+          "rationale": "코딩 에이전트 협업 플랫폼"
+        },
+        {
+          "doc_id": "AI/2026-10-05-RAG-대신-위키.md",
+          "grade": 1,
+          "rationale": "deepagents 멀티에이전트 구성"
+        },
+        {
+          "doc_id": "AI/LangGraph.md",
+          "grade": 1,
+          "rationale": "다중 에이전트 애플리케이션 라이브러리"
+        },
+        {
+          "doc_id": "Events/2024-07-13-TeddyNote LangGraph.md",
+          "grade": 1,
+          "rationale": "LangGraph 멀티에이전트"
+        },
+        {
+          "doc_id": "Tools/2024-08-02-Second-Brain-RAG.md",
+          "grade": 1,
+          "rationale": "멀티 에이전트 기반 RAG"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-multi-container-networking",
+      "query": "여러 컨테이너를 함께 띄울 때 서로 연결이 안 되는 문제",
+      "labels": [
+        {
+          "doc_id": "Dev/2024-04-24-개발 서버 네트워크 문제.md",
+          "grade": 2,
+          "rationale": "Docker 네트워크 timeout 디버깅"
+        },
+        {
+          "doc_id": "Tools/Docker/2024-03-27-Docker Compose에서 Flask와 MySQL 연결 문제.md",
+          "grade": 2,
+          "rationale": "Compose 서비스 간 연결 문제"
+        },
+        {
+          "doc_id": "Study/Docker/2024-04-05-원티드 프리온보딩 백엔드-Docker-2일차.md",
+          "grade": 1,
+          "rationale": "Compose와 네트워크"
+        },
+        {
+          "doc_id": "Study/Docker/2024-04-12-원티드 프리온보딩 백엔드-Docker-4일차.md",
+          "grade": 1,
+          "rationale": "오케스트레이션 네트워크"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-natural-language-to-query",
+      "query": "자연어 질문을 데이터베이스 질의로 바꾸기",
+      "labels": [
+        {
+          "doc_id": "AI/2026-04-19-LLM-Text-to-SQL.md",
+          "grade": 2,
+          "rationale": "Text-to-SQL 실전"
+        },
+        {
+          "doc_id": "Projects/Blog-rag/00-Overview.md",
+          "grade": 1,
+          "rationale": "메타데이터 검색 모듈"
+        },
+        {
+          "doc_id": "Study/SeSAC/data-analysis/2023-07-20-SeSAC-SQL로 데이터베이스 다루기-1일차.md",
+          "grade": 1,
+          "rationale": "SQL 기초"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-object-oriented-design-principles",
+      "query": "객체지향 설계 원칙과 패턴",
+      "labels": [
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 자바 클래스 설계의 다섯 가지 SOLID 원칙.md",
+          "grade": 2,
+          "rationale": "SOLID"
+        },
+        {
+          "doc_id": "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 프론트엔드와 SOLID 원칙.md",
+          "grade": 2,
+          "rationale": "프론트엔드 SOLID"
+        },
+        {
+          "doc_id": "Dev/2022-09-04-_Spring_DAO vs DTO vs VO.md",
+          "grade": 1,
+          "rationale": "계층별 객체 역할"
+        },
+        {
+          "doc_id": "Study/Design-Patterns/2024-08-11-Behavior Patterns.md",
+          "grade": 1,
+          "rationale": "행위 패턴"
+        },
+        {
+          "doc_id": "Study/Design-Patterns/2024-08-11-Creational Patterns.md",
+          "grade": 1,
+          "rationale": "생성 패턴"
+        },
+        {
+          "doc_id": "Study/Design-Patterns/2024-08-11-Structural Patterns.md",
+          "grade": 1,
+          "rationale": "구조 패턴"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-open-source-tutorial-contribution",
+      "query": "오픈소스 튜토리얼 프로젝트에 기여하며 배운 점",
+      "labels": [
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-02-24-project-retrospective.md",
+          "grade": 2,
+          "rationale": "영문 회고"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-02-24-retrospective.md",
+          "grade": 2,
+          "rationale": "7주 기여 회고"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2024-12-30-workflow.md",
+          "grade": 1,
+          "rationale": "기여 워크플로"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-01-05-brainstorm.md",
+          "grade": 1,
+          "rationale": "브레인스토밍"
+        },
+        {
+          "doc_id": "Projects/LangChain Open Tutorial/2025-01-05-peer-review.md",
+          "grade": 1,
+          "rationale": "피어 리뷰"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-organization-knowledge-federation",
+      "query": "팀과 조직에 흩어진 지식을 한곳에 몰지 않고 연결하기",
+      "labels": [
+        {
+          "doc_id": "AI/2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기.md",
+          "grade": 2,
+          "rationale": "조직 지식 Second Brain"
+        },
+        {
+          "doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
+          "grade": 2,
+          "rationale": "federation 방식 지식 통합"
+        },
+        {
+          "doc_id": "AI/2026-05-17-LLM-Wiki와-ADR.md",
+          "grade": 1,
+          "rationale": "LLM Wiki와 ADR 레이어"
+        },
+        {
+          "doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
+          "grade": 1,
+          "rationale": "도구 독립 지식 substrate"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-outlier-detection-methods",
+      "query": "정상 패턴에서 벗어난 데이터 찾아내기",
+      "labels": [
+        {
+          "doc_id": "AI/Anomaly Detection.md",
+          "grade": 2,
+          "rationale": "이상 탐지 기법"
+        },
+        {
+          "doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
+          "grade": 2,
+          "rationale": "불균형 데이터 이상치 탐지"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-10-데이터분석 관련 영상 시청.md",
+          "grade": 1,
+          "rationale": "이상치 언급"
+        },
+        {
+          "doc_id": "Study/빅분기/2023-11-27-빅분기-실기-1유형.md",
+          "grade": 1,
+          "rationale": "이상치 처리 실기"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-personal-note-system",
+      "query": "개인 노트를 쌓아 두고 다시 꺼내 쓰는 방법",
+      "labels": [
+        {
+          "doc_id": "Events/2024-07-17-AI시대, 기록을 잘하는 방법.md",
+          "grade": 2,
+          "rationale": "AI 시대 기록 방법"
+        },
+        {
+          "doc_id": "Study/PPV and PARA.md",
+          "grade": 2,
+          "rationale": "PPV, PARA 정리법"
+        },
+        {
+          "doc_id": "Tools/2024-07-29-Zettelkasten.md",
+          "grade": 2,
+          "rationale": "제텔카스텐 방법론"
+        },
+        {
+          "doc_id": "Tools/2024-08-25-Visual Zettelkasten.md",
+          "grade": 2,
+          "rationale": "시각적 지식 관리"
+        },
+        {
+          "doc_id": "AI/2026-05-17-LLM-Wiki와-ADR.md",
+          "grade": 1,
+          "rationale": "블로그를 누적 지식베이스로"
+        },
+        {
+          "doc_id": "Events/2025-01-25-월간 옵시디안-25년 1월.md",
+          "grade": 1,
+          "rationale": "옵시디안 플러그인"
+        },
+        {
+          "doc_id": "Tools/2024-03-09-Obsidian to Notion 자동화.md",
+          "grade": 1,
+          "rationale": "노트 도구 연동"
+        },
+        {
+          "doc_id": "Tools/2024-08-02-Second-Brain-RAG.md",
+          "grade": 1,
+          "rationale": "Second Brain 기반 RAG"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-public-data-competition",
+      "query": "공공데이터를 활용한 서비스 공모전 준비",
+      "labels": [
+        {
+          "doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안.md",
+          "grade": 2,
+          "rationale": "사업계획서 초안"
+        },
+        {
+          "doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-24-고용노동 공모전 계획.md",
+          "grade": 2,
+          "rationale": "공모전 계획"
+        },
+        {
+          "doc_id": "Events/2024-04-13-GenAI Hack for Public Good in Korea.md",
+          "grade": 1,
+          "rationale": "공공 해커톤"
+        },
+        {
+          "doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-05-사업계획서-1,2번.md",
+          "grade": 1,
+          "rationale": "사업계획서"
+        },
+        {
+          "doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-13-고용노동 공모전 프로젝트구조.md",
+          "grade": 1,
+          "rationale": "프로젝트 구조"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-publish-notes-as-website",
+      "query": "옵시디안 노트를 웹사이트로 공개하기",
+      "labels": [
+        {
+          "doc_id": "Projects/Nuartz/00-Overview.md",
+          "grade": 2,
+          "rationale": "Obsidian을 Next.js 블로그로"
+        },
+        {
+          "doc_id": "Projects/Nuartz/01-Motivation.md",
+          "grade": 2,
+          "rationale": "Quartz에서 Nuartz로"
+        },
+        {
+          "doc_id": "Tools/Obsidian/Quartz, GitHub Pages 사용하여 Obsidian 노트 배포.md",
+          "grade": 2,
+          "rationale": "Quartz와 GitHub Pages 배포"
+        },
+        {
+          "doc_id": "Projects/Nuartz/02-Quartz-Internals.md",
+          "grade": 1,
+          "rationale": "Quartz 플러그인 구조"
+        },
+        {
+          "doc_id": "Tools/2024-01-01-깃 블로그 생성.md",
+          "grade": 1,
+          "rationale": "Jekyll 블로그"
+        },
+        {
+          "doc_id": "Tools/2024-01-03-Git Blog SSG 비교.md",
+          "grade": 1,
+          "rationale": "정적 사이트 생성기 비교"
+        },
+        {
+          "doc_id": "Tools/2024-01-05-Hugo 블로그 생성 연습.md",
+          "grade": 1,
+          "rationale": "Hugo 블로그"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-rag-answer-quality-measurement",
+      "query": "RAG 답변 품질은 어떻게 측정하나",
+      "labels": [
+        {
+          "doc_id": "AI/2026-04-04-블로그-검색-실험-1-실험설계.md",
+          "grade": 2,
+          "rationale": "Precision@K, MRR, nDCG 등 검색 평가 설계"
+        },
+        {
+          "doc_id": "Events/2024-06-03-김동규 연구원님.md",
+          "grade": 2,
+          "rationale": "검색/생성 평가 지표와 평가 데이터 구성"
+        },
+        {
+          "doc_id": "AI/2026-04-19-LLM-Text-to-SQL.md",
+          "grade": 1,
+          "rationale": "LLM 결과물 eval 구성"
+        },
+        {
+          "doc_id": "Events/2024-12-04-프롬프트엔지니어링2탄.md",
+          "grade": 1,
+          "rationale": "LLM as a Judge 패턴"
+        },
+        {
+          "doc_id": "Projects/Blog-rag/00-Overview.md",
+          "grade": 1,
+          "rationale": "LangSmith 추적과 모듈 조합별 정량 비교 목표"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-rag-practical-difficulties",
+      "query": "실무에서 RAG가 기대만큼 동작하지 않는 이유",
+      "labels": [
+        {
+          "doc_id": "AI/2026-10-05-RAG-대신-위키.md",
+          "grade": 2,
+          "rationale": "RAG 대신 위키를 택한 이유"
+        },
+        {
+          "doc_id": "Events/2024-03-05-RAG 우리가 절대 쉽게 결과물을 얻을 수 없는 이유 노트.md",
+          "grade": 2,
+          "rationale": "문서 품질, 청크 크기 등 RAG 난제"
+        },
+        {
+          "doc_id": "AI/RAG용 PDF Loader 비교.md",
+          "grade": 1,
+          "rationale": "PDF 추출 품질이 RAG 성능을 좌우"
+        },
+        {
+          "doc_id": "Projects/Blog-rag/01-Motivation.md",
+          "grade": 1,
+          "rationale": "쿼리 유형이 다양해 단일 검색이 안 맞는 문제"
+        },
+        {
+          "doc_id": "Projects/Modular-RAG/2024-10-20-Modular RAG 구조.md",
+          "grade": 1,
+          "rationale": "Naive RAG 한계와 Modular RAG"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-retrieval-eval-english",
+      "query": "how to evaluate retrieval quality with labeled queries",
+      "labels": [
+        {
+          "doc_id": "AI/2026-04-04-블로그-검색-실험-1-실험설계.md",
+          "grade": 2,
+          "rationale": "질의 유형별 관련도 등급과 블라인드 평가 계획"
+        },
+        {
+          "doc_id": "Events/2024-06-03-김동규 연구원님.md",
+          "grade": 2,
+          "rationale": "retrieval ground truth와 recall/precision"
+        },
+        {
+          "doc_id": "Projects/Clidex/02-Search-Improvement.md",
+          "grade": 1,
+          "rationale": "커버리지·정확도 측정으로 검색 개선"
+        },
+        {
+          "doc_id": "Projects/Clidex/03-Search-Quality-Hardening.md",
+          "grade": 1,
+          "rationale": "검색 테스트 정교화"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-slow-ci-speedup",
+      "query": "느린 CI 파이프라인을 빠르게 만든 경험",
+      "labels": [
+        {
+          "doc_id": "Dev/2026-07-16-Azure B시리즈 CPU 크레딧과 CI 러너 장애.md",
+          "grade": 2,
+          "rationale": "러너 CPU 크레딧으로 CI 지연"
+        },
+        {
+          "doc_id": "Dev/2026-08-20-CI 최적화, 626초에서 90초까지.md",
+          "grade": 2,
+          "rationale": "CI 최적화 측정과 가설"
+        },
+        {
+          "doc_id": "Dev/2025-05-08-CICD 툴 비교.md",
+          "grade": 1,
+          "rationale": "CI 도구와 캐싱"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-stateful-agent-graph",
+      "query": "상태를 들고 분기하는 에이전트 워크플로 만들기",
+      "labels": [
+        {
+          "doc_id": "AI/LangGraph.md",
+          "grade": 2,
+          "rationale": "LangGraph"
+        },
+        {
+          "doc_id": "Events/2024-07-13-TeddyNote LangGraph.md",
+          "grade": 2,
+          "rationale": "LangGraph 세미나"
+        },
+        {
+          "doc_id": "AI/2025-06-04-Agent Architecture Comparison.md",
+          "grade": 1,
+          "rationale": "워크플로와 에이전트 차이"
+        },
+        {
+          "doc_id": "AI/2026-08-26-LLM-에이전트-상태-동기화.md",
+          "grade": 1,
+          "rationale": "LangGraph 상태 관리"
+        },
+        {
+          "doc_id": "Events/2024-09-07-TeddyNote-Agentic RAG.md",
+          "grade": 1,
+          "rationale": "LangGraph 기반 Agentic RAG"
+        },
+        {
+          "doc_id": "Projects/Blog-rag/00-Overview.md",
+          "grade": 1,
+          "rationale": "LangGraph 기반 Modular RAG"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-static-site-search-feature",
+      "query": "정적 블로그에 사이트 내 검색 기능 붙이기",
+      "labels": [
+        {
+          "doc_id": "Projects/Nuartz/06-FlexSearch에서-Pagefind로-검색-엔진-마이그레이션.md",
+          "grade": 2,
+          "rationale": "FlexSearch에서 Pagefind로"
+        },
+        {
+          "doc_id": "AI/2026-04-04-블로그-검색-실험-1-실험설계.md",
+          "grade": 1,
+          "rationale": "블로그 검색 방법 실험"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-tabular-data-wrangling-python",
+      "query": "파이썬으로 표 형태 데이터를 가공하고 시각화하기",
+      "labels": [
+        {
+          "doc_id": "Study/SeSAC/2023-07-25-SeSAC-판다스 라이브러리.md",
+          "grade": 2,
+          "rationale": "판다스·Seaborn·Matplotlib"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-07-26-SeSAC-데이터분석.md",
+          "grade": 2,
+          "rationale": "판다스 데이터분석"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-09-파이썬 라이브러리를 활용한 데이터 분석-1.md",
+          "grade": 2,
+          "rationale": "라이브러리 데이터 분석"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-11-파이썬 라이브러리를 활용한 데이터분석-2.md",
+          "grade": 2,
+          "rationale": "라이브러리 데이터 분석"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-08-14-파이썬 라이브러리를 활용한 데이터분석-3.md",
+          "grade": 2,
+          "rationale": "라이브러리 데이터 분석"
+        },
+        {
+          "doc_id": "Dev/2024-12-25-DuckDB.md",
+          "grade": 1,
+          "rationale": "SQL로 데이터 분석"
+        },
+        {
+          "doc_id": "Study/SeSAC/data-analysis/2023-07-18-SeSAC-데이터 분석 기초-1일차.md",
+          "grade": 1,
+          "rationale": "데이터 분석 기초"
+        },
+        {
+          "doc_id": "Study/SeSAC/data-analysis/2023-07-19-SeSAC-데이터 분석 기초-2일차.md",
+          "grade": 1,
+          "rationale": "데이터 분석 기초"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-token-vs-session-auth",
+      "query": "로그인 상태를 토큰으로 유지할지 세션으로 유지할지",
+      "labels": [
+        {
+          "doc_id": "Dev/2025-05-02-웹 인증과 보안.md",
+          "grade": 2,
+          "rationale": "세션과 JWT 비교"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-08-31-Podly_Authentication 과정.md",
+          "grade": 2,
+          "rationale": "JWT와 소셜 로그인 구현"
+        },
+        {
+          "doc_id": "Dev/2022-09-04-_Spring_Spring Security.md",
+          "grade": 1,
+          "rationale": "스프링 인증/인가"
+        },
+        {
+          "doc_id": "Projects/Podly/2024-08-17-Podly 백엔드 Todo.md",
+          "grade": 1,
+          "rationale": "인증 시스템 계획"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-tool-protocol-hosting",
+      "query": "모델이 외부 도구를 호출하는 표준 프로토콜과 서버 호스팅",
+      "labels": [
+        {
+          "doc_id": "AI/MCP(Model Context Protocal).md",
+          "grade": 2,
+          "rationale": "MCP"
+        },
+        {
+          "doc_id": "Projects/Hostit/Hostit 개요.md",
+          "grade": 2,
+          "rationale": "MCP 호스팅 플랫폼"
+        },
+        {
+          "doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
+          "grade": 1,
+          "rationale": "MCP 기반 도구 독립"
+        },
+        {
+          "doc_id": "Projects/Hostit/Hostit README.md",
+          "grade": 1,
+          "rationale": "Hostit 사용 가이드"
+        },
+        {
+          "doc_id": "Projects/Hostit/Hostit 구조.md",
+          "grade": 1,
+          "rationale": "Hostit 구조"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-transformer-pretraining-finetuning",
+      "query": "트랜스포머 언어 모델의 사전학습과 미세조정",
+      "labels": [
+        {
+          "doc_id": "Events/2024-02-24-LLM 강의 정리.md",
+          "grade": 2,
+          "rationale": "사전학습과 파인튜닝 전략"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-11-29-Transformers 강의 정리.md",
+          "grade": 2,
+          "rationale": "Transformers 강의"
+        },
+        {
+          "doc_id": "AI/LLM이 고유명사를 틀리는 이유와 해결 방법.md",
+          "grade": 1,
+          "rationale": "파인튜닝으로 도메인 고유명사 보정"
+        },
+        {
+          "doc_id": "Events/2024-07-24-​MLOps Now - LLM in Production.md",
+          "grade": 1,
+          "rationale": "LLM 파인튜닝 운영"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-09-04-SeSAC-혼공 머신러닝+딥러닝-Ch9. 텍스트를 위한 인공 신경망.md",
+          "grade": 1,
+          "rationale": "텍스트 신경망"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-09-24-SeSAC-Natural Language Process(자연어 처리).md",
+          "grade": 1,
+          "rationale": "자연어 처리 기초"
+        },
+        {
+          "doc_id": "Study/SeSAC/2023-11-30-Transformers 실습.md",
+          "grade": 1,
+          "rationale": "Transformers 실습"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-vector-db-benchmark-english",
+      "query": "vector database latency and recall benchmark",
+      "labels": [
+        {
+          "doc_id": "AI/2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison.md",
+          "grade": 2,
+          "rationale": "벤치마크 본문"
+        },
+        {
+          "doc_id": "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md",
+          "grade": 1,
+          "rationale": "HNSW/IVFFlat 성능 특성"
+        }
+      ]
+    },
+    {
+      "query_id": "topic-vector-store-selection",
+      "query": "임베딩 저장소로 어떤 데이터베이스를 쓸지",
+      "labels": [
+        {
+          "doc_id": "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md",
+          "grade": 2,
+          "rationale": "pgvector 구조와 인덱스"
+        },
+        {
+          "doc_id": "AI/2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison.md",
+          "grade": 2,
+          "rationale": "벡터 DB 3종 성능 비교"
+        },
+        {
+          "doc_id": "AI/2025-09-14-학술 -논문-특화-파서-시스템.md",
+          "grade": 1,
+          "rationale": "Qdrant 기반 RAG 구축"
+        },
+        {
+          "doc_id": "AI/2026-04-04-블로그-검색-실험-1-실험설계.md",
+          "grade": 1,
+          "rationale": "Vector DB 검색 방법 개요"
+        },
+        {
+          "doc_id": "Dev/2024-03-28-통합 프로젝트 기술.md",
+          "grade": 1,
+          "rationale": "ChromaDB 사용 경험"
+        },
+        {
+          "doc_id": "Events/2024-07-24-​MLOps Now - LLM in Production.md",
+          "grade": 1,
+          "rationale": "Weaviate 등 운영 사례"
+        }
+      ]
+    }
+  ]
+}

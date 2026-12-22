@@ -9,7 +9,7 @@ when_to_read: >
   an owner review, or dispatching a topic evaluation publication candidate.
 tags: [runbook, rag, evaluation, qrels, retrieval, publication]
 status: stable
-updated: "2026-08-01"
+updated: "2026-12-23"
 owners: ["@syshin0116"]
 refs:
   - ../adr/0008-chatbot-is-a-rag-evaluation-testbed.md
@@ -17,6 +17,7 @@ refs:
   - ../reference/retrieval-methods.md
   - ../../eval/README.md
   - ../../eval/querysets/topic-smoke-v1.seed.json
+  - ../../eval/querysets/topic-v2.seed.json
   - ../../.github/workflows/eval-publication.yml
 template: runbook
 ---
@@ -45,6 +46,21 @@ relevant by default.
 Never hand-create the final query-set and never set either `owner-reviewed` status by
 editing JSON. `seal-topic-review` is the only transition into the reviewed state, and
 `finalize-topic-review` is the only transition from reviewed decisions to qrels.
+
+## Other topic sets
+
+`topic-v2` follows the same workflow with `topic-v2` in every file name. Its draft
+labels (`eval/querysets/topic-v2.draft-labels.json`) are suggestions written by an
+agent, not owner judgements: use them as a checklist of posts to look at, and judge
+each pooled candidate yourself. The browser tools default to `topic-smoke-v1`; set
+`TOPIC_DATASET=topic-v2` for both:
+
+```bash
+TOPIC_DATASET=topic-v2 python3 eval/tools/build_topic_review_ui.py . ~/topic-v2-review.html
+TOPIC_DATASET=topic-v2 python3 eval/tools/apply_topic_review_decisions.py ~/topic-v2-decisions.json .
+```
+
+The publication workflow still accepts only `known-item-alias-v1` and `topic-smoke-v1`.
 
 ## 1. Build the exact published mirror
 

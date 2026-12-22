@@ -9,6 +9,7 @@ in the exact form `generate-topic-review` emits.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -16,7 +17,8 @@ VALID = {"relevant", "not-relevant"}
 
 decisions_path = Path(sys.argv[1])
 worktree = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.cwd()
-review_path = worktree / "eval/querysets/topic-smoke-v1.review.json"
+dataset = os.environ.get("TOPIC_DATASET", "topic-smoke-v1")
+review_path = worktree / f"eval/querysets/{dataset}.review.json"
 
 decisions = json.loads(decisions_path.read_text(encoding="utf-8"))
 review = json.loads(review_path.read_text(encoding="utf-8"))
