@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from agent import tools
+from agent.prompts import GUEST_SYSTEM_PROMPT, SYSTEM_PROMPT
 from agent.retrieval.protocol import DocId, Hit, Retrieval
 from agent.retrieval.wiki import document_kind, wiki_source_footnotes, wiki_source_ids
 
@@ -181,3 +182,14 @@ def test_read_post_pages_through_a_wiki_page_with_many_sources(
             break
         offset = int(tail.split("offset=", 1)[1].split(" ", 1)[0])
     assert seen == text
+
+
+@pytest.mark.parametrize("prompt", [SYSTEM_PROMPT, GUEST_SYSTEM_PROMPT])
+def test_system_prompts_allow_citing_a_wiki_page_without_source_posts(
+    prompt: str,
+) -> None:
+    text = " ".join(prompt.split())
+
+    assert "cite and link the source posts" in text
+    assert "wiki page itself" in text
+    assert "not the wiki page" not in text

@@ -485,9 +485,9 @@ async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     # tool schemas, which adds exactly 186 reserved tokens; the interval moved with it.
     # read_post's `offset` argument and paging docstring add exactly 230 more, and
     # the guest prompt's search and run-budget guidance adds 288, and its [wiki]
-    # citation sentence 95.
+    # citation sentence 137.
     assert len(observed_reservations) == 1
-    assert 12_674 <= observed_reservations[0] <= 12_999
+    assert 12_716 <= observed_reservations[0] <= 13_041
     assert observed_reservations == ledger_reservations
     assert sum(observed_reservations) < 64_000
     assert snapshot.charged_tokens == 2_564
@@ -543,17 +543,16 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
     await middleware.awrap_model_call(_guest_request(read_messages), answer)
     snapshot = budget.finalize()
 
-    print("RES3", observed_reservations)
     assert len(observed_reservations) == 3
     assert all(earlier < later for earlier, later in pairwise(observed_reservations))
     # The first interval also covers the 76-77 canonical-byte tool schema
     # variance between the pinned CPython 3.12 runner and local CPython 3.13.
     # All three include the 186-token `"strict": false` tool-schema shift and the
     # 230 tokens of read_post's `offset` argument and paging docstring, plus 288 of
-    # guest prompt search and run-budget guidance, and 95 of [wiki] citation guidance.
+    # guest prompt search and run-budget guidance, and 137 of [wiki] citation guidance.
     for reservation, (minimum, maximum) in zip(
         observed_reservations,
-        ((7_049, 7_374), (12_674, 12_999), (17_924, 18_249)),
+        ((7_091, 7_416), (12_716, 13_041), (17_966, 18_291)),
         strict=True,
     ):
         assert minimum <= reservation <= maximum
@@ -571,13 +570,13 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
 # canonical bytes than local CPython 3.13, measured at 22_933/23_009 and
 # 23_282/23_358 once tool results carry a post URL. Both include the 186 tokens
 # that langchain-openai 1.8's explicit `"strict": false` tool field adds, and the
-# 230 of read_post's `offset` argument, 288 of guest prompt guidance, and 95 of
+# 230 of read_post's `offset` argument, 288 of guest prompt guidance, and 137 of
 # [wiki] citation guidance. The
 # read-post case is one 8 KiB page, so it reserves 8_192 fewer than the 16 KiB
 # read it replaced.
 @pytest.mark.parametrize(
     ("attack", "exact_input", "minimum_reservation", "maximum_reservation"),
-    [("user", 16_000, 23_249, 23_649), ("read-post", 8_000, 15_457, 15_857)],
+    [("user", 16_000, 23_291, 23_691), ("read-post", 8_000, 15_499, 15_899)],
 )
 async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
     monkeypatch: pytest.MonkeyPatch,
