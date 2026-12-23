@@ -101,7 +101,7 @@ def test_read_post_lists_wiki_sources_with_their_post_urls(
     header = page.split("---\n", 1)[0]
 
     assert "Kind: wiki overview" in header
-    assert f"[^1] AI/RAG+Groq.md {tools.SITE_BASE_URL}/blog/AI/RAG+Groq" in header
+    assert f"[^1][^6] AI/RAG+Groq.md {tools.SITE_BASE_URL}/blog/AI/RAG+Groq" in header
     assert (
         f"[^2] AI/Agent 사용 RAG+Tavily.md "
         f"{tools.SITE_BASE_URL}/blog/AI/Agent%20사용%20RAG+Tavily"
@@ -118,3 +118,66 @@ def test_read_post_header_of_a_source_post_has_no_wiki_block(
     page = tools.read_post.invoke({"path": "AI/RAG+Groq.md"})
 
     assert "Kind: wiki overview" not in page
+
+
+@pytest.mark.parametrize("body", ["본문만 있다.\n", "[^1]: https://example.com/a\n"])
+def test_read_post_without_source_posts_does_not_point_at_an_empty_list(
+    monkeypatch: pytest.MonkeyPatch, body: str
+) -> None:
+    monkeypatch.setattr(tools, "get_serving_runtime", _Runtime)
+    monkeypatch.setattr(_Runtime, "read", lambda self, doc_id: body)
+
+    header = tools.read_post.invoke({"path": "wiki/rag.md"}).split("---\n", 1)[0]
+
+    assert "source posts below" not in header
+    assert "cites no source post" in header
+    assert f"{tools.SITE_BASE_URL}/blog/wiki/rag" in header
+
+
+def test_read_post_groups_footnotes_of_the_same_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tools, "get_serving_runtime", _Runtime)
+
+    header = tools.read_post.invoke({"path": "wiki/rag.md"}).split("---\n", 1)[0]
+
+    assert "[^1][^6] AI/RAG+Groq.md " in header
+    assert header.count("AI/RAG+Groq.md") == 1
+
+
+def test_read_post_pages_through_a_wiki_page_with_many_sources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    posts = [f"AI/{'가' * 30}-{number}.md" for number in range(150)]
+    footnotes = "".join(
+        f"[^{number}]: content/{post}\n" for number, post in enumerate(posts)
+    )
+    text = "본문 줄이다.\n" * 800 + footnotes
+
+    class _LargeRuntime(_Runtime):
+        def __init__(self) -> None:
+            super().__init__()
+            self.entries += tuple(SimpleNamespace(doc_id=DocId(p)) for p in posts)
+
+        def read(self, doc_id: str) -> str:
+            return text
+
+        def body(self, doc_id: str) -> str:
+            return text
+
+    monkeypatch.setattr(tools, "get_serving_runtime", _LargeRuntime)
+
+    offset, seen, pages = 0, "", 0
+    while pages < 50:
+        page = tools.read_post.invoke({"path": "wiki/rag.md", "offset": offset})
+        assert len(page.encode("utf-8")) <= tools.READ_POST_MAX_OUTPUT_BYTES
+        header, rest = page.split("---\n", 1)
+        assert "more source posts" in header
+        chunk, marker, tail = rest.partition(tools.READ_POST_TRUNCATION_MARKER)
+        assert chunk
+        seen += chunk
+        pages += 1
+        if not marker:
+            break
+        offset = int(tail.split("offset=", 1)[1].split(" ", 1)[0])
+    assert seen == text

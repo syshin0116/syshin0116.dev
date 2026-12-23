@@ -24,6 +24,9 @@ _CANONICAL_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # and the next model call ran out of the run's input budget; 8 KiB pages let it
 # read several posts and page further only where it needs more.
 READ_POST_MAX_OUTPUT_BYTES = 8 * 1024
+# Every page of a wiki read repeats its source list, so the list takes at most half.
+_MAX_WIKI_SOURCES_BYTES = READ_POST_MAX_OUTPUT_BYTES // 2
+_MAX_LABELS_PER_SOURCE = 5
 SITE_BASE_URL = "https://syshin0116.vercel.app"
 READ_POST_TRUNCATION_MARKER = (
     f"\n\n[read_post truncated at the {READ_POST_MAX_OUTPUT_BYTES} "
@@ -125,14 +128,33 @@ def _kind_marker(doc_id: DocId) -> str:
 
 
 def _wiki_sources_header(runtime: ServingRuntime, entry: CatalogEntry) -> str:
+    """List the source posts a wiki page cites, bounded so its body still fits."""
+
     published = (candidate.doc_id for candidate in runtime.entries)
-    footnotes = wiki_source_footnotes(runtime.read(entry.doc_id), published=published)
+    labels: dict[DocId, list[str]] = {}
+    for label, doc_id in wiki_source_footnotes(
+        runtime.read(entry.doc_id), published=published
+    ):
+        labels.setdefault(doc_id, []).append(label)
+    if not labels:
+        return (
+            "Kind: wiki overview. It cites no source post; if you use it, link this "
+            f"page: {post_url(entry.doc_id)}\n"
+        )
     lines = [
         "Kind: wiki overview. Cite and link the source posts below, not this page."
     ]
-    lines.extend(
-        f"[^{label}] {doc_id} {post_url(doc_id)}" for label, doc_id in footnotes
-    )
+    size = 0
+    for listed, (doc_id, names) in enumerate(labels.items()):
+        marks = "".join(f"[^{name}]" for name in names[:_MAX_LABELS_PER_SOURCE])
+        line = f"{marks} {doc_id} {post_url(doc_id)}"
+        size += len(line.encode("utf-8")) + 1
+        if size > _MAX_WIKI_SOURCES_BYTES:
+            lines.append(
+                f"({len(labels) - listed} more source posts; search for their titles.)"
+            )
+            break
+        lines.append(line)
     return "\n".join(lines) + "\n"
 
 
