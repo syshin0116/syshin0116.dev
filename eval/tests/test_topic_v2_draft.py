@@ -7,7 +7,6 @@ from pathlib import Path
 
 from agent.retrieval.protocol import DocId
 
-from blogeval.lab.dense import DENSE_METHODS
 from blogeval.registry import registry
 from blogeval.topic_review import load_topic_seed
 
@@ -21,7 +20,7 @@ def _draft() -> dict:
     )
 
 
-def test_topic_v2_pool_covers_every_registered_dense_arm() -> None:
+def test_topic_v2_pool_covers_every_registered_dense_and_fusion_arm() -> None:
     seed = load_topic_seed(QUERYSETS / "topic-v2.seed.json")
     smoke = load_topic_seed(QUERYSETS / "topic-smoke-v1.seed.json")
 
@@ -29,9 +28,10 @@ def test_topic_v2_pool_covers_every_registered_dense_arm() -> None:
     assert 30 <= len(seed.queries) <= 50
     # A method missing from the pool is judged only on documents others found.
     assert set(seed.method_ids) == set(smoke.method_ids) | {
-        method.method_id for method in DENSE_METHODS
+        method_id
+        for method_id in registry.retrievable
+        if method_id.startswith(("dense-", "rrf-bm25-"))
     }
-    assert set(seed.method_ids) <= set(registry.retrievable)
     assert seed.candidate_limit_per_method == smoke.candidate_limit_per_method
 
 

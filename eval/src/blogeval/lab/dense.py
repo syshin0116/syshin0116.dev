@@ -173,7 +173,7 @@ KURE_V3_METHOD = DenseMethod(
         query_prefix="query: ",
         document_prefix="passage: ",
         dimension=2048,
-        # Stored as bfloat16, which Apple Silicon CPUs run far too slowly.
+        # Stored as bfloat16, which is about seven times slower on an Apple M4 Pro CPU.
         model_dtype="float32",
     ),
 )

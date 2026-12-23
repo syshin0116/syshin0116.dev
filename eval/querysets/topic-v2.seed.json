@@ -11,6 +11,10 @@
       "dense-kure-v3@exact",
       "dense-multilingual-e5-small",
       "rrf-bm25-char-ngram",
+      "rrf-bm25-dense-arctic-ko@exact",
+      "rrf-bm25-dense-bge-m3@exact",
+      "rrf-bm25-dense-kure-v1@exact",
+      "rrf-bm25-dense-kure-v3@exact",
       "rrf-bm25-dense-multilingual-e5-small"
     ]
   },
