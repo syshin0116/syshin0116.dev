@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { renderMarkdown } from "nuartz/markdown"
-import { rewriteRenderedLinks, type RenderedLinkContext } from "./rendered-links"
+import { resolveContentAsset, resolveContentNote, rewriteRenderedLinks, type RenderedLinkContext } from "./rendered-links"
 import { tagPath } from "./tag"
 
 const notes = new Map([
@@ -16,11 +16,18 @@ const context: RenderedLinkContext = {
   isPublishedMedia: contentPath => media.has(contentPath),
 }
 
+// Wires nuartz the way scripts/prebuild.ts does: wikilinks by name, standard
+// Markdown links and attachments by content path.
 async function render(markdown: string, from = context.from) {
   const { html } = await renderMarkdown(markdown, {
     baseUrl: "/blog/",
-    knownSlugs: new Set(["AI/known"]),
-    resolveLink: target => `/blog/${target === "known" ? "AI/known" : target}`,
+    filePath: `${from}.md`,
+    knownSlugs: new Set(["AI/known", ...notes.values()]),
+    resolveLink: (target, heading) => {
+      const source = target === "known" ? "AI/known" : resolveContentNote(target, from, context) ?? target
+      return context.notePath(source) + (heading ? `#${heading}` : "")
+    },
+    resolveAsset: target => resolveContentAsset(target, from, context),
     resolveTag: tag => `/blog/tags/${tagPath(tag)}`,
   })
   return rewriteRenderedLinks(html, { ...context, from })
@@ -58,11 +65,23 @@ describe("rewriteRenderedLinks", () => {
     expect(html).toContain('href="/blog/api/content/AI/assets/diagram.png#zoom"')
   })
 
-  test("site routes, external URLs and unknown paths are left alone", async () => {
-    const markdown = "[a](/projects) [b](https://example.com/x.md) [c](#local) [d](missing.md) [e](../../../outside.md)"
+  test("attachments written from the content root resolve too", async () => {
+    const html = await render("![[AI/assets/diagram.png]]", "AI/post")
+    expect(html).toContain('src="/blog/api/content/AI/assets/diagram.png"')
+  })
+
+  test("site routes and external URLs are left alone", async () => {
+    const markdown = "[a](/projects) [b](https://example.com/x.md) [c](#local)"
     const html = await render(markdown, "AI/post")
-    for (const href of ["/projects", "https://example.com/x.md", "#local", "missing.md", "../../../outside.md"]) {
+    for (const href of ["/projects", "https://example.com/x.md", "#local"]) {
       expect(html).toContain(`href="${href}"`)
     }
+  })
+
+  test("note links to missing or out-of-tree files render as text", async () => {
+    const html = await render("[d](missing.md) [e](../../../outside.md)", "AI/post")
+    expect(html).not.toContain("<a")
+    expect(html).toContain(">d</span>")
+    expect(html).toContain(">e</span>")
   })
 })

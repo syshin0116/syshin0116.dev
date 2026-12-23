@@ -37,7 +37,7 @@ import { renderMermaidDiagrams } from "../lib/mermaid-diagrams"
 import type { Frontmatter, TocEntry } from "nuartz"
 import { isAllowedMediaPath } from "../lib/media"
 import { createLinkResolver } from "../lib/note-resolver"
-import { rewriteRenderedLinks } from "../lib/rendered-links"
+import { resolveContentAsset, resolveContentNote, rewriteRenderedLinks, type RenderedLinkContext } from "../lib/rendered-links"
 import { findTagSpellingVariants, tagPath } from "../lib/tag"
 import { wikiCitationsBySource, wikiHub, type WikiCitation, type WikiNote } from "../lib/wiki"
 
@@ -167,8 +167,19 @@ async function main() {
   const knownSlugs = new Set(
     [...filesBySlug.keys()].map(slug => permalinks.publicSlug(slug))
   )
-  const resolveLink = (target: string, heading?: string, from?: string) =>
-    noteHref(permalinks.publicSlug(resolveNote(target, from) ?? normalizeNotePath(target)), heading, "/blog/")
+  const contentLinks: Omit<RenderedLinkContext, "from"> = {
+    resolveNotePath: linkResolver.resolvePath,
+    notePath: blogPath,
+    isPublishedMedia: contentPath =>
+      isAllowedMediaPath(contentPath) && existsSync(path.join(CONTENT_DIR, contentPath)),
+  }
+  const noteSource = (filePath?: string) => filePath?.replace(/\.md$/i, "") ?? ""
+  // nuartz hands standard Markdown links (`../AI/Post.md`) here as content paths.
+  const resolveLink = (target: string, heading?: string, from?: string) => {
+    const source = resolveNote(target, from) ??
+      (from ? resolveContentNote(target, noteSource(from), contentLinks) : undefined)
+    return noteHref(permalinks.publicSlug(source ?? normalizeNotePath(target)), heading, "/blog/")
+  }
 
   // 3. Render all pages in parallel
   console.log("prebuild: rendering all pages...")
@@ -180,18 +191,13 @@ async function main() {
         knownSlugs,
         filePath: file.slug + ".md",
         resolveTag: tag => `/blog/tags/${tagPath(tag)}`,
+        resolveAsset: (target, from) => resolveContentAsset(target, noteSource(from), contentLinks),
         resolveEmbed: (target, from) => {
           const source = filesBySlug.get(resolveNote(target, from) ?? "")
           return source ? { content: source.raw, filePath: source.slug + ".md" } : undefined
         },
       })
-      const html = rewriteRenderedLinks(result.html.replaceAll("/api/content/", "/blog/api/content/"), {
-        from: file.slug,
-        resolveNotePath: linkResolver.resolvePath,
-        notePath: blogPath,
-        isPublishedMedia: contentPath =>
-          isAllowedMediaPath(contentPath) && existsSync(path.join(CONTENT_DIR, contentPath)),
-      })
+      const html = rewriteRenderedLinks(result.html, { ...contentLinks, from: file.slug })
       const declaredTags = (result.frontmatter.tags as string[] | undefined) ?? []
       const tags = [...new Set([...declaredTags, ...result.inlineTags])]
       return { file, result: { ...result, html, tags } }
