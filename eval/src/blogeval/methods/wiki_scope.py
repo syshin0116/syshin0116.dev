@@ -30,13 +30,12 @@ SOURCE_ONLY_CONFIG: dict[str, object] = {
     "scope": "source-posts",
 }
 WIKI_FIRST_METHOD_ID = "bm25-wiki-first"
-WIKI_FIRST_IMPLEMENTATION_ID = "blogeval.methods.wiki_scope:create_wiki_first@1"
+WIKI_FIRST_IMPLEMENTATION_ID = "blogeval.methods.wiki_scope:create_wiki_first@2"
 WIKI_FIRST_CONFIG: dict[str, object] = {
     "base": "bm25",
-    "candidate_multiplier": 4,
+    "candidate_depth": "full-corpus",
     "expansion": "footnoted-sources-by-base-rank",
     "max_wiki_pages": 2,
-    "minimum_candidates": 50,
     "scope": "source-posts",
     "wiki_gate_rank": 5,
 }
@@ -98,10 +97,13 @@ class _ScopedRetriever:
             close()
 
     def _base_ranking(self, query: str, limit: int) -> tuple[DocId, ...]:
-        candidates = max(
-            int(self._config["minimum_candidates"]),
-            limit * int(self._config["candidate_multiplier"]),
-        )
+        if self._config.get("candidate_depth") == "full-corpus":
+            candidates = len(self._corpus.doc_ids())
+        else:
+            candidates = max(
+                int(self._config["minimum_candidates"]),
+                limit * int(self._config["candidate_multiplier"]),
+            )
         return self._base.retrieve(query, limit=candidates).doc_ids()
 
 
@@ -130,7 +132,11 @@ class SourceOnlyRetriever(_ScopedRetriever):
 
 
 class WikiFirstRetriever(_ScopedRetriever):
-    """Promote the source posts cited by top-ranked wiki pages."""
+    """Promote the source posts cited by top-ranked wiki pages.
+
+    Cited posts are ordered by their base rank, so the base ranks the whole corpus:
+    a depth tied to ``limit`` would reorder the top results when ``limit`` grows.
+    """
 
     def retrieve(self, query: str, *, limit: int = 10) -> Retrieval:
         limit = _validated_limit(query, limit)
@@ -156,12 +162,12 @@ class WikiFirstRetriever(_ScopedRetriever):
                 cited_by.setdefault(source, []).append(str(doc_id))
 
         posts = [doc_id for doc_id in ranking if document_kind(doc_id) == "post"]
-        post_rank = {doc_id: rank for rank, doc_id in enumerate(posts, start=1)}
+        base_rank = {doc_id: rank for rank, doc_id in enumerate(ranking, start=1)}
         citation_order = {doc_id: index for index, doc_id in enumerate(cited_by)}
         promoted = sorted(
             cited_by,
             key=lambda doc_id: (
-                post_rank.get(doc_id, len(posts) + 1),
+                base_rank.get(doc_id, len(ranking) + 1),
                 citation_order[doc_id],
             ),
         )
@@ -175,7 +181,7 @@ class WikiFirstRetriever(_ScopedRetriever):
                     rank=rank,
                     score=None,
                     metadata={
-                        "base_rank": post_rank.get(doc_id),
+                        "base_rank": base_rank.get(doc_id),
                         "via_wiki": cited_by.get(doc_id, []),
                     },
                 )

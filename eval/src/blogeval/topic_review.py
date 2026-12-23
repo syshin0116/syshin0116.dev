@@ -50,6 +50,8 @@ _SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _GIT_TREE_RE = re.compile(r"^[0-9a-f]{40}$")
 _REVIEW_REF_RE = re.compile(r"^git:[0-9a-f]{40}$")
 _IDENTIFIER_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Registry method names: a fusion or artifact ID, optionally "@<vector index>".
+_METHOD_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*(?:@[a-z0-9]+(?:-[a-z0-9]+)*)?$")
 _BLIND_ID_RE = re.compile(r"^topic-candidate-[0-9a-f]{24}$")
 _MAX_QUERIES = 50
 _MAX_METHODS = 16
@@ -208,6 +210,16 @@ class TopicReviewQuery:
         values.update(self.additional_relevant_doc_ids)
         return tuple(sorted(values, key=str))
 
+    @property
+    def judged_doc_ids(self) -> frozenset[DocId]:
+        """Every document the owner decided on, relevant or not."""
+
+        return frozenset(
+            candidate.doc_id
+            for candidate in self.candidates
+            if candidate.judgement is not CandidateJudgement.PENDING
+        ) | frozenset(self.additional_relevant_doc_ids)
+
 
 @dataclass(frozen=True, slots=True)
 class TopicReviewLabels:
@@ -307,6 +319,15 @@ def _identifier(value: object, *, location: str) -> str:
     return identifier
 
 
+def _method_id(value: object, *, location: str) -> str:
+    method_id = _text(value, location=location, max_bytes=_MAX_IDENTIFIER_BYTES)
+    if _METHOD_ID_RE.fullmatch(method_id) is None:
+        raise TopicReviewError(
+            f"{location} must be a registry method ID such as bm25 or dense-e5@exact"
+        )
+    return method_id
+
+
 def _checksum(value: object, *, location: str) -> str:
     checksum = _text(value, location=location, max_bytes=71)
     if _SHA256_RE.fullmatch(checksum) is None:
@@ -395,7 +416,7 @@ def _parse_seed_generation(value: object) -> tuple[int, tuple[str, ...]]:
             f"1 through {_MAX_METHODS} values"
         )
     method_ids = tuple(
-        _identifier(
+        _method_id(
             method_id,
             location=f"candidate_generation.method_ids[{index}]",
         )
@@ -455,7 +476,7 @@ def _parse_method(value: object, *, index: int) -> CandidateMethod:
     raw = _mapping(value, location=location)
     _exact_keys(raw, _METHOD_KEYS, location=location)
     return CandidateMethod(
-        method_id=_identifier(raw["method_id"], location=f"{location}.method_id"),
+        method_id=_method_id(raw["method_id"], location=f"{location}.method_id"),
         fingerprint=_checksum(
             raw["fingerprint"],
             location=f"{location}.fingerprint",

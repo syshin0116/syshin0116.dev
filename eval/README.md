@@ -139,6 +139,33 @@ then replays every canonical qrel through that implementation at the largest cut
 requires an exact ranking match. A staging directory plus an exclusive lock makes
 concurrent identical writers converge on one complete immutable result directory.
 
+### Compare two methods
+
+A gap between two leaderboard rows is not evidence on its own: this set has 101 queries
+but only 60 distinct target documents. `compare-run` verifies the run, then compares every
+method with one baseline query by query:
+
+```bash
+uv run --frozen --package syshin0116-dev-eval blogeval compare-run \
+  --index-root agent/.index \
+  --content-tree-sha "$content_tree_sha" \
+  --dataset eval/querysets/known-item-alias-v1.json \
+  --run-directory "$run_directory" \
+  --baseline bm25 --cutoff 5
+```
+
+It prints JSON and leaves the run directory unchanged. `difference` is baseline minus
+method. `p_exact_sign` is the two-sided exact sign test over the queries where the two
+differ, which for hit@k is the exact McNemar test, and `p_holm` corrects it for every row
+of that report. `ci95` bootstraps whole target documents, because aliases of one document
+succeed or fail together; the sign test still counts them separately, so trust a small p
+only when the interval also excludes zero. Choose the baseline and cutoffs before looking
+at the scores.
+
+For a topic run, add `--review <dataset>.review.json` to report `judged@k`, the share of
+each method's returned top k that the owner has judged. A method with a lower share than
+the others is being scored on documents nobody looked at.
+
 ## Opt-in first dense experiment
 
 The first dense arm is `dense-multilingual-e5-small`: an exact in-memory cosine scan of
@@ -211,13 +238,16 @@ promote either dense method to `evaluated`.
 
 ### Korean dense candidates
 
-BLOG-33 adds three 1024-dimensional candidates on the same exact-scan contract:
+BLOG-33 and BLOG-35 add four long-context candidates on the same exact-scan contract:
 `dense-arctic-ko@exact` (`dragonkue/snowflake-arctic-embed-l-v2.0-ko` at
 `55ec6e9358a56d56af759bc8372e970caf8c305f`), `dense-kure-v1@exact` (`nlpai-lab/KURE-v1`
-at `713cb98d202144a8b153da9fe023a4304a7fd097`) and `dense-bge-m3@exact` (`BAAI/bge-m3`
-at `5617a9f61b028005a4858fdac845db406aefb181`), each with a `rrf-bm25-<method>` fusion
-arm. Cache them the same way as E5 (bge-m3 ships `pytorch_model.bin` instead of
-`model.safetensors`; each snapshot is about 2.1 GB), then sweep:
+at `713cb98d202144a8b153da9fe023a4304a7fd097`), `dense-bge-m3@exact` (`BAAI/bge-m3`
+at `5617a9f61b028005a4858fdac845db406aefb181`) and `dense-kure-v3@exact`
+(`nlpai-lab/KURE-v3` at `5b0494e801cd5cc21234012df1b83cfdb42b2065`), each with a
+`rrf-bm25-<method>` fusion arm. The first three have 1024 dimensions and KURE-v3 has 2048.
+KURE-v3 is stored as bfloat16, so its configuration pins a float32 load. Cache them the
+same way as E5 (bge-m3 ships `pytorch_model.bin` instead of `model.safetensors`; each
+snapshot is about 2.1 GB), then sweep:
 
 ```bash
 uv run --frozen --package syshin0116-dev-eval --extra dense blogeval sweep \
@@ -229,10 +259,12 @@ uv run --frozen --package syshin0116-dev-eval --extra dense blogeval sweep \
   --method dense-arctic-ko@exact \
   --method dense-bge-m3@exact \
   --method dense-kure-v1@exact \
+  --method dense-kure-v3@exact \
   --method dense-multilingual-e5-small \
   --method rrf-bm25-dense-arctic-ko@exact \
   --method rrf-bm25-dense-bge-m3@exact \
   --method rrf-bm25-dense-kure-v1@exact \
+  --method rrf-bm25-dense-kure-v3@exact \
   --method rrf-bm25-dense-multilingual-e5-small
 ```
 
@@ -240,11 +272,19 @@ uv run --frozen --package syshin0116-dev-eval --extra dense blogeval sweep \
 
 The E5 backend builds an `EmbeddingArtifact` (`dense-e5`) once per retriever, and an
 `ExactScanIndex` searches it. `artifact.save(path)` writes canonical JSON with the
-artifact fingerprint; `EmbeddingArtifact.load(path, expected_fingerprint=...)` refuses a
-file whose model, chunking policy, or corpus differs, and `DenseRetriever(...,
-artifact=...)` reuses it without re-embedding. A vector database adapter implements
-`VectorIndex` (`load`, `search(vector, k, filter)`) and is passed as `index=`; it is
-registered as `<artifact>@<index>`, for example `dense-e5@qdrant`.
+artifact fingerprint and a checksum of every document ID with its vector;
+`EmbeddingArtifact.load(path, expected_fingerprint=...)` refuses a file whose model,
+chunking policy, or corpus differs or whose contents changed, and `DenseRetriever(...,
+artifact=...)` reuses it without re-embedding once its document IDs match the corpus.
+Saving replaces the file atomically. Schema v2 added the content checksum, so v1 cache
+files are ignored and built again. A vector database adapter implements `VectorIndex`
+(`load`, `search(vector, k, filter)`) and is passed as `index=`; it is registered as
+`<artifact>@<index>`, for example `dense-e5@qdrant`, and that index ID enters its
+fingerprint.
+
+Embedding the corpus takes about ten minutes or more per candidate on a laptop CPU. Set
+`BLOGEVAL_EMBEDDING_ARTIFACT_DIR` to a directory outside the repository to save each
+artifact on first use and reuse it afterwards.
 
 ## Publication boundary
 

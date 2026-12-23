@@ -16,6 +16,7 @@ from blogeval.lab.dense import (
     E5_METHOD,
     KOREAN_DENSE_CANDIDATES,
     KURE_V1_METHOD,
+    KURE_V3_METHOD,
     DenseRetriever,
     SentenceTransformerBackend,
     dense_method_for_config,
@@ -27,18 +28,19 @@ from conftest import MemoryCorpus
 from test_dense import _build_index, _dataset
 
 
-def _basis(index: int) -> tuple[float, ...]:
-    return tuple(1.0 if position == index else 0.0 for position in range(1024))
+def _basis(index: int, dimension: int = 1024) -> tuple[float, ...]:
+    return tuple(1.0 if position == index else 0.0 for position in range(dimension))
 
 
 class LongContextModel:
     max_seq_length = 8192
 
-    def __init__(self) -> None:
+    def __init__(self, dimension: int = 1024) -> None:
+        self.dimension = dimension
         self.calls: list[tuple[tuple[str, ...], dict[str, object]]] = []
 
     def get_embedding_dimension(self) -> int:
-        return 1024
+        return self.dimension
 
     def encode(self, sentences: Sequence[str], **kwargs: object) -> object:
         self.calls.append((tuple(sentences), kwargs))
@@ -46,49 +48,71 @@ class LongContextModel:
 
 
 class KeywordBackend:
+    def __init__(self, config=KURE_V1_METHOD.config) -> None:
+        self.dimension = config["embedding"]["dimension"]
+
     def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
         return tuple(
-            _basis(0) if "도커" in text else _basis(index + 1)
+            _basis(0 if "도커" in text else index + 1, self.dimension)
             for index, text in enumerate(texts)
         )
 
     def embed_query(self, text: str) -> Sequence[float]:
-        return _basis(0)
+        return _basis(0, self.dimension)
 
 
 @pytest.mark.parametrize(
-    ("method", "model_id", "revision", "query_prefix"),
+    ("method", "model_id", "revision", "prefixes", "dimension", "model_dtype"),
     [
         (
             ARCTIC_KO_METHOD,
             "dragonkue/snowflake-arctic-embed-l-v2.0-ko",
             "55ec6e9358a56d56af759bc8372e970caf8c305f",
-            "query: ",
+            ("query: ", ""),
+            1024,
+            None,
         ),
         (
             KURE_V1_METHOD,
             "nlpai-lab/KURE-v1",
             "713cb98d202144a8b153da9fe023a4304a7fd097",
-            "",
+            ("", ""),
+            1024,
+            None,
         ),
         (
             BGE_M3_METHOD,
             "BAAI/bge-m3",
             "5617a9f61b028005a4858fdac845db406aefb181",
-            "",
+            ("", ""),
+            1024,
+            None,
+        ),
+        (
+            KURE_V3_METHOD,
+            "nlpai-lab/KURE-v3",
+            "5b0494e801cd5cc21234012df1b83cfdb42b2065",
+            ("query: ", "passage: "),
+            2048,
+            "float32",
         ),
     ],
 )
 def test_candidate_pins_its_model_card_settings(
-    method, model_id: str, revision: str, query_prefix: str
+    method,
+    model_id: str,
+    revision: str,
+    prefixes: tuple[str, str],
+    dimension: int,
+    model_dtype: str | None,
 ) -> None:
     embedding = method.config["embedding"]
 
     assert method.method_id == f"{method.artifact_id}@exact"
     assert (method.model_id, method.model_revision) == (model_id, revision)
-    assert embedding["query_prefix"] == query_prefix
-    assert embedding["document_prefix"] == ""
-    assert embedding["dimension"] == 1024
+    assert (embedding["query_prefix"], embedding["document_prefix"]) == prefixes
+    assert embedding["dimension"] == dimension
+    assert embedding.get("model_dtype") == model_dtype
     assert embedding["max_sequence_length"] == 8192
     assert embedding["normalize_embeddings"] is True
     assert embedding["local_files_only"] is True
@@ -125,6 +149,25 @@ def test_backend_applies_the_arctic_query_prompt_only_to_queries() -> None:
     assert model.calls[0][1]["batch_size"] == 4
 
 
+def test_backend_loads_kure_v3_as_float32_with_both_prompts() -> None:
+    model = LongContextModel(dimension=2048)
+    loaded: list[dict[str, object]] = []
+
+    def factory(_: str, **kwargs: object) -> LongContextModel:
+        loaded.append(kwargs)
+        return model
+
+    backend = SentenceTransformerBackend(KURE_V3_METHOD.config, _model_factory=factory)
+    backend.embed_documents(("문서",))
+    backend.embed_query("검색어")
+
+    assert loaded[0]["model_kwargs"] == {"dtype": "float32"}
+    assert [call[0] for call in model.calls] == [
+        ("passage: 문서",),
+        ("query: 검색어",),
+    ]
+
+
 def test_backend_rejects_a_snapshot_with_another_maximum_length() -> None:
     model = LongContextModel()
     model.max_seq_length = 512
@@ -146,7 +189,11 @@ def test_each_candidate_has_its_own_artifact_and_fingerprint(
     memory_corpus: MemoryCorpus,
 ) -> None:
     retrievers = [
-        DenseRetriever(memory_corpus, backend=KeywordBackend(), config=method.config)
+        DenseRetriever(
+            memory_corpus,
+            backend=KeywordBackend(method.config),
+            config=method.config,
+        )
         for method in KOREAN_DENSE_CANDIDATES
     ]
 
@@ -154,8 +201,9 @@ def test_each_candidate_has_its_own_artifact_and_fingerprint(
         "dense-arctic-ko",
         "dense-kure-v1",
         "dense-bge-m3",
+        "dense-kure-v3",
     ]
-    assert len({r.fingerprint for r in retrievers}) == 3
+    assert len({r.fingerprint for r in retrievers}) == 4
     with pytest.raises(ValueError, match="different model"):
         DenseRetriever(
             memory_corpus,
@@ -167,6 +215,7 @@ def test_each_candidate_has_its_own_artifact_and_fingerprint(
 
 class CountingBackend(KeywordBackend):
     def __init__(self) -> None:
+        super().__init__()
         self.document_batches = 0
 
     def embed_documents(self, texts: Sequence[str]) -> Sequence[Sequence[float]]:
@@ -218,9 +267,7 @@ def test_runner_sweeps_candidates_and_their_rrf_with_fake_embeddings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     corpus = _build_index(tmp_path)
-    monkeypatch.setattr(
-        dense_module, "SentenceTransformerBackend", lambda config: KeywordBackend()
-    )
+    monkeypatch.setattr(dense_module, "SentenceTransformerBackend", KeywordBackend)
     method_ids = tuple(
         sorted(
             method_id
@@ -245,6 +292,36 @@ def test_runner_sweeps_candidates_and_their_rrf_with_fake_embeddings(
     assert set(methods) == set(method_ids)
     for method_id in method_ids:
         assert methods[method_id].queries[0].retrieved_doc_ids[0] == "AI/a-title.md"
+
+
+class MissesTheAnswerBackend(KeywordBackend):
+    def embed_query(self, text: str) -> Sequence[float]:
+        return _basis(4, self.dimension)
+
+
+def test_candidate_fusion_keeps_the_bm25_contribution(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = _build_index(tmp_path)
+    monkeypatch.setattr(
+        dense_module, "SentenceTransformerBackend", MissesTheAnswerBackend
+    )
+    for method in KOREAN_DENSE_CANDIDATES:
+        ids = {
+            name: registry.retrievable.create(name, corpus)
+            .retrieve("도커 컨테이너", limit=3)
+            .doc_ids()
+            for name in (
+                method.method_id,
+                dense_candidate_rrf_method_id(method.method_id),
+            )
+        }
+        assert ids[method.method_id][0] == "AI/d.md"
+        # Only BM25 knows the answer here, so a fusion without it would fail.
+        assert ids[dense_candidate_rrf_method_id(method.method_id)][0] == (
+            "AI/a-title.md"
+        )
 
 
 @pytest.mark.real_dense

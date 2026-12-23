@@ -5,6 +5,10 @@
       "bm25",
       "bm25-field-weighted",
       "char-ngram",
+      "dense-arctic-ko@exact",
+      "dense-bge-m3@exact",
+      "dense-kure-v1@exact",
+      "dense-kure-v3@exact",
       "dense-multilingual-e5-small",
       "rrf-bm25-char-ngram",
       "rrf-bm25-dense-multilingual-e5-small"

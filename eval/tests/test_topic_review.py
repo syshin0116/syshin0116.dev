@@ -47,6 +47,38 @@ def _seed():
     return parse_topic_seed(value, checksum=json_checksum(payload))
 
 
+@pytest.mark.parametrize(
+    ("method_id", "valid"),
+    [
+        ("dense-bge-m3@exact", True),
+        ("rrf-bm25-dense-bge-m3@exact", True),
+        ("dense-bge-m3@", False),
+        ("@exact", False),
+        ("dense@exact@again", False),
+        ("Dense@exact", False),
+    ],
+)
+def test_seed_accepts_registry_method_names_but_not_malformed_ones(
+    method_id: str, valid: bool
+) -> None:
+    value = _seed().as_dict()
+    value["candidate_generation"]["method_ids"] = [method_id]
+    checksum = json_checksum(canonical_json_bytes(value))
+    if valid:
+        assert parse_topic_seed(value, checksum=checksum).method_ids == (method_id,)
+    else:
+        with pytest.raises(TopicReviewError, match="method_ids"):
+            parse_topic_seed(value, checksum=checksum)
+
+
+def test_query_ids_still_reject_an_index_suffix() -> None:
+    value = _seed().as_dict()
+    value["queries"][0]["query_id"] = "topic-alpha@exact"
+
+    with pytest.raises(TopicReviewError, match="kebab-case"):
+        parse_topic_seed(value, checksum=json_checksum(canonical_json_bytes(value)))
+
+
 def _registry(*, drift: bool = False) -> RetrieverRegistry:
     registry = RetrieverRegistry()
     rankings = {

@@ -19,7 +19,9 @@ from typing import Protocol
 from agent.retrieval.fingerprint import canonical_config
 from agent.retrieval.protocol import Corpus, DocId
 
-ARTIFACT_SCHEMA = "blogeval-embedding-artifact-v1"
+from blogeval.jsonio import write_bytes_atomic
+
+ARTIFACT_SCHEMA = "blogeval-embedding-artifact-v2"
 
 type Vector = Sequence[float]
 
@@ -61,22 +63,15 @@ def unit_vector(
     return tuple(number / magnitude for number in numbers)
 
 
-def _stored_unit_vector(
-    value: Vector,
-    *,
-    dimension: int,
-    location: str,
-) -> tuple[float, ...]:
-    """Validate a saved vector without renormalizing, so scores reproduce bit for bit."""
+def _require_unit_vector(value: Vector, *, dimension: int, location: str) -> None:
+    """Reject a non-unit vector without renormalizing, so scores stay bit-exact."""
 
     normalized = unit_vector(value, dimension=dimension, location=location)
-    stored = tuple(float(item) for item in value)
     if any(
         not math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-12)
-        for left, right in zip(stored, normalized, strict=True)
+        for left, right in zip(value, normalized, strict=True)
     ):
         raise ValueError(f"{location} must be L2-normalized")
-    return stored
 
 
 def artifact_fingerprint(
@@ -100,6 +95,19 @@ def artifact_fingerprint(
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def content_checksum(
+    doc_ids: Sequence[DocId | str],
+    vectors: Sequence[Vector],
+) -> str:
+    """Checksum what the file stores: every document ID with its exact vector."""
+
+    digest = hashlib.sha256()
+    for doc_id, vector in zip(doc_ids, vectors, strict=True):
+        row = json.dumps([str(doc_id), list(vector)], ensure_ascii=False)
+        digest.update(row.encode("utf-8") + b"\n")
+    return "sha256:" + digest.hexdigest()
+
+
 @dataclass(frozen=True)
 class EmbeddingArtifact:
     """Unit document vectors in doc-id order plus the inputs that made them."""
@@ -116,11 +124,9 @@ class EmbeddingArtifact:
             raise ValueError("artifact doc_ids and vectors must have the same length")
         dimension = self.dimension
         for doc_id, vector in zip(self.doc_ids, self.vectors, strict=True):
-            if len(vector) != dimension:
-                raise ValueError(
-                    f"artifact vector {doc_id} must contain exactly "
-                    f"{dimension} dimensions"
-                )
+            _require_unit_vector(
+                vector, dimension=dimension, location=f"artifact vector {doc_id}"
+            )
 
     @property
     def dimension(self) -> int:
@@ -140,6 +146,7 @@ class EmbeddingArtifact:
             json.dumps(
                 {
                     "artifact_id": self.artifact_id,
+                    "content_checksum": content_checksum(self.doc_ids, self.vectors),
                     "corpus_fingerprint": self.corpus_fingerprint,
                     "doc_ids": [str(doc_id) for doc_id in self.doc_ids],
                     "document_representation": self.document_representation,
@@ -162,31 +169,27 @@ class EmbeddingArtifact:
         if not isinstance(value, dict) or value.get("schema") != ARTIFACT_SCHEMA:
             raise ValueError(f"embedding artifact schema must be {ARTIFACT_SCHEMA}")
         embedding = value["embedding"]
-        dimension = int(embedding["dimension"])
         artifact = cls(
             artifact_id=str(value["artifact_id"]),
             embedding=embedding,
             document_representation=str(value["document_representation"]),
             corpus_fingerprint=str(value["corpus_fingerprint"]),
             doc_ids=tuple(DocId(doc_id) for doc_id in value["doc_ids"]),
-            vectors=tuple(
-                _stored_unit_vector(
-                    vector,
-                    dimension=dimension,
-                    location=f"artifact vector {doc_id}",
-                )
-                for doc_id, vector in zip(
-                    value["doc_ids"], value["vectors"], strict=True
-                )
-            ),
+            vectors=tuple(tuple(map(float, vector)) for vector in value["vectors"]),
         )
         if artifact.fingerprint != value.get("fingerprint"):
             raise ValueError("embedding artifact fingerprint does not match its inputs")
+        if content_checksum(artifact.doc_ids, artifact.vectors) != value.get(
+            "content_checksum"
+        ):
+            raise ValueError(
+                "embedding artifact documents or vectors do not match its content "
+                "checksum"
+            )
         return artifact
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(self.to_json_bytes())
+        write_bytes_atomic(path, self.to_json_bytes())
 
     @classmethod
     def load(
@@ -255,5 +258,6 @@ __all__ = [
     "Vector",
     "artifact_fingerprint",
     "build_embedding_artifact",
+    "content_checksum",
     "unit_vector",
 ]

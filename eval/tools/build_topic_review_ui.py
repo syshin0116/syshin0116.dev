@@ -13,6 +13,8 @@ import os
 import sys
 from pathlib import Path
 
+from topic_review_identity import review_identity
+
 WORKTREE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
 DATASET = os.environ.get("TOPIC_DATASET", "topic-smoke-v1")
 REVIEW = WORKTREE / f"eval/querysets/{DATASET}.review.json"
@@ -42,7 +44,6 @@ corpus = [
         "doc_id": entry["doc_id"],
         "title": entry.get("title") or entry["doc_id"],
         "description": entry.get("description", ""),
-        "pooled": entry["doc_id"] in pooled,
     }
     for entry in sorted(catalog["documents"], key=lambda e: e["doc_id"])
 ]
@@ -65,10 +66,16 @@ queries = [
     for q in review["queries"]
 ]
 
+# Escape "<" so a post containing </script> cannot end the page's script element.
 payload = json.dumps(
-    {"queries": queries, "docs": docs, "corpus": corpus},
+    {
+        "review": review_identity(review),
+        "queries": queries,
+        "docs": docs,
+        "corpus": corpus,
+    },
     ensure_ascii=False,
-)
+).replace("<", "\\u003c")
 
 HTML = """<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -168,7 +175,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-wei
 </main>
 <script>
 const DATA = __PAYLOAD__;
-const KEY = "__DATASET__-decisions";
+const KEY = `${DATA.review.dataset_id}-decisions-${DATA.review.pool_checksum}`;
 let state = JSON.parse(localStorage.getItem(KEY) || "null");
 if (!state) {
   state = {judgements:{}, additions:{}, complete:{}};
@@ -281,8 +288,9 @@ $("complete").onchange = e => {
 function search() {
   const term = $("q").value.trim().toLowerCase();
   const added = state.additions[cur().query_id];
+  const pooled = new Set(cur().candidates.map(c => c.doc_id));
   const hits = DATA.corpus
-    .filter(d => !d.pooled && !added.includes(d.doc_id))
+    .filter(d => !pooled.has(d.doc_id) && !added.includes(d.doc_id))
     .filter(d => !term || d.title.toLowerCase().includes(term)
       || d.doc_id.toLowerCase().includes(term)
       || d.description.toLowerCase().includes(term))
@@ -316,10 +324,10 @@ $("added").onclick = e => {
 };
 
 $("export").onclick = () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const blob = new Blob([JSON.stringify({review: DATA.review, ...state}, null, 2)], {type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "topic-decisions.json";
+  a.download = `${DATA.review.dataset_id}-decisions.json`;
   a.click();
 };
 
