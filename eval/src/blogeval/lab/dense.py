@@ -42,7 +42,7 @@ EXPECTED_RUNTIME_PACKAGE_VERSIONS = {
     "numpy": ("2.5.4",),
     "sentence-transformers": ("5.6.0",),
     "torch": ("2.13.0", "2.13.0+cpu"),
-    "transformers": ("5.14.1",),
+    "transformers": ("5.25.0",),
 }
 DENSE_CONFIG: dict[str, object] = {
     "algorithm": "exact-cosine-nearest-neighbours",

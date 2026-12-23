@@ -263,7 +263,7 @@ def test_e5_backend_rejects_runtime_version_drift(
         "numpy": "2.5.4",
         "sentence-transformers": "5.6.0",
         "torch": "9.0.0",
-        "transformers": "5.14.1",
+        "transformers": "5.25.0",
     }
     monkeypatch.setattr(
         dense_module,
@@ -311,7 +311,7 @@ def test_dense_extra_locks_cpu_only_torch_and_exact_inference_stack() -> None:
     assert pyproject["project"]["optional-dependencies"]["dense"] == [
         "sentence-transformers==5.6.0",
         "torch==2.13.0",
-        "transformers==5.14.1",
+        "transformers==5.25.0",
     ]
     assert pyproject["tool"]["uv"]["sources"]["torch"] == {"index": "pytorch-cpu"}
     assert pyproject["tool"]["uv"]["index"] == [
@@ -325,7 +325,7 @@ def test_dense_extra_locks_cpu_only_torch_and_exact_inference_stack() -> None:
         "numpy": ["2.5.4"],
         "sentence-transformers": ["5.6.0"],
         "torch": ["2.13.0", "2.13.0+cpu"],
-        "transformers": ["5.14.1"],
+        "transformers": ["5.25.0"],
     }
     torch_packages = [
         package for package in lock["package"] if package["name"] == "torch"
@@ -607,7 +607,7 @@ def test_dense_top10_rankings_scores_and_fingerprint_are_unchanged() -> None:
         == "6e2d336b183bae1f363cf3e769c7b68bac5ae2e2053fe85eb5bd83599c125da5"
     )
     assert retriever.fingerprint == (
-        "sha256:79885238e6c3918a7532f8e7b1642dbe4ba2877feaffbfa498f18a76ff6f7ccb"
+        "sha256:6a59268b48ff1f0f0e3e67ed3e60d96eb9638ae02d4d02acea2ad4c71a349102"
     )
 
 
@@ -622,7 +622,7 @@ def test_registered_dense_and_rrf_top10_and_fingerprints_are_unchanged(
         lambda config: HashedBackend(),
     )
     dense_fingerprint = (
-        "sha256:df034044cc26e50becc5c878ef0d20490c4591c616834bca0da0a7fab9228c35"
+        "sha256:c765150e9e520548232b27e6aea7a4bdb212446624e11a3a694c5e5eaa206025"
     )
     expected = {
         DENSE_METHOD_ID: {
