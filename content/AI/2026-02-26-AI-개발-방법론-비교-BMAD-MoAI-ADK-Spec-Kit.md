@@ -98,7 +98,7 @@ Node.js v20 이상이 필요하고 CI/CD용 비대화형 설치도 지원한다.
 - Game Dev Studio(BMGD): 게임 개발
 - Creative Intelligence Suite(CIS): 디자인 싱킹
 
-PRD와 아키텍처 문서가 Git에 남으므로 AI가 임의로 동작을 만들어 낼 여지가 줄고, 규제 업종의 추적 자료로도 쓸 수 있다. 대신 CLI 명령, YAML 설정, 6~7개 역할의 인계 순서를 익혀야 한다. 에이전트마다 많은 컨텍스트를 넣기 때문에 초기 버전에서 월 API 비용이 $847에 달한 사례도 있었다.
+PRD와 아키텍처 문서가 Git에 남으므로 AI가 임의로 동작을 만들어 낼 여지가 줄고, 규제 업종의 추적 자료로도 쓸 수 있다. 대신 CLI 명령, YAML 설정, 6~7개 역할의 인계 순서를 익혀야 한다. 에이전트마다 많은 컨텍스트를 넣기 때문에 초기 버전에서 월 API 비용이 \$847에 달한 사례도 있었다.
 
 앞 단계의 오류를 뒤 에이전트가 잡지 못하는 경우도 있다. 에이전트들이 협력해 잘못된 인증 기능을 만들고 완료로 표시한 사례가 보고됐다. 문서가 있다고 해서 사람의 단계별 검토를 생략할 수는 없다.
 
@@ -106,7 +106,7 @@ PRD와 아키텍처 문서가 Git에 남으므로 AI가 임의로 동작을 만�
 
 ### 개발 배경
 
-MoAI-ADK를 만든 Goos Kim([goos.kim](https://goos.kim))은 2024년 초 와디즈에서 GPT 기반 서비스 "모두의 사주"를 개발하다 3주 만에 API 비용 약 $500를 썼다. 코드가 엉키고, 문서가 코드와 어긋나고, 컨텍스트 윈도우가 소진되면 작업 맥락이 사라지는 문제도 겪었다. 이후 약 6개월간 TDD, DDD, 스펙 문서 방식을 AI 에이전트에 적용해 보고 MoAI-ADK를 만들었다.
+MoAI-ADK를 만든 Goos Kim([goos.kim](https://goos.kim))은 2024년 초 와디즈에서 GPT 기반 서비스 "모두의 사주"를 개발하다 3주 만에 API 비용 약 \$500를 썼다. 코드가 엉키고, 문서가 코드와 어긋나고, 컨텍스트 윈도우가 소진되면 작업 맥락이 사라지는 문제도 겪었다. 이후 약 6개월간 TDD, DDD, 스펙 문서 방식을 AI 에이전트에 적용해 보고 MoAI-ADK를 만들었다.
 
 처음에는 73,000줄짜리 Python 프레임워크였으나 Go 34,220줄로 다시 작성해 단일 바이너리로 배포했다. 시작 시간은 약 800ms에서 5ms로 줄었다. 18개 프로그래밍 언어와 16개 Claude Code 훅 이벤트를 지원하고, Playwright를 연동해 UX까지 검증한다.
 
@@ -319,7 +319,7 @@ flowchart TB
 
 네 도구에 공통으로 나오는 불만이며 GSD에 가장 많다. 오케스트레이션과 구현의 토큰 비율이 약 4:1이라는 보고가 있고, 일반 사용보다 10배 많은 토큰을 쓴다는 [개인 경험담](https://news.ycombinator.com/item?id=47417804)도 있다.
 
-> "I burned literally a weeks worth of the $20 Claude subscription and then $20 worth of API credits on GSD v2. To get like 500 LOC... I had better experiences just guiding the thing myself."
+> "I burned literally a weeks worth of the \$20 Claude subscription and then \$20 worth of API credits on GSD v2. To get like 500 LOC... I had better experiences just guiding the thing myself."
 > - sigbottle, Hacker News
 
 > "Plan Mode had a plan and base implementation in twenty minutes. GSD ran for hours to achieve the same thing."
