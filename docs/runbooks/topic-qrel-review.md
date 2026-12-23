@@ -51,9 +51,20 @@ editing JSON. `seal-topic-review` is the only transition into the reviewed state
 
 `topic-v2` follows the same workflow with `topic-v2` in every file name. Its draft
 labels (`eval/querysets/topic-v2.draft-labels.json`) are suggestions written by an
-agent, not owner judgements: use them as a checklist of posts to look at, and judge
-each pooled candidate yourself. The browser tools default to `topic-smoke-v1`; set
-`TOPIC_DATASET=topic-v2` for both:
+agent, not owner judgements. Judge every pooled candidate before opening that file:
+reading the suggestions first pulls the judgements toward them. Afterwards, compare the
+two, look again at the posts where they differ, and note in the review PR how many
+matched and how many judgements you changed.
+
+The `topic-v2` pool also takes the top 20 of every registered dense candidate and of its
+BM25 fusion. On content tree `dd7a5e17`, the dense candidates widened the pool from 1,920
+to 2,637 query-document pairs over 46 queries, and their fusions added 64 more that no
+other method returned. Without those, the fusions would be scored on unjudged posts. The
+seed needs all of their pinned model snapshots in the local Hugging Face cache. Set
+`BLOGEVAL_EMBEDDING_ARTIFACT_DIR` before generating or validating, or each command embeds
+the corpus again.
+
+The browser tools default to `topic-smoke-v1`; set `TOPIC_DATASET=topic-v2` for both:
 
 ```bash
 TOPIC_DATASET=topic-v2 python3 eval/tools/build_topic_review_ui.py . ~/topic-v2-review.html
@@ -144,14 +155,25 @@ python3 eval/tools/build_topic_review_ui.py . ~/topic-review.html
 
 The page embeds every pooled document in full, keeps the blind IDs blind, records
 judgements in `localStorage`, and searches the whole mirror for the additions of step 3.2.
-Exporting writes a decisions file that only carries the three owner-editable fields:
+A post pooled for another query can still be added; only the current query's own
+candidates are left out of the search. Exporting downloads `<dataset>-decisions.json`,
+which carries the three owner-editable fields and the identity of the review it was built
+from:
 
 ```bash
-python3 eval/tools/apply_topic_review_decisions.py ~/topic-decisions.json .
+python3 eval/tools/apply_topic_review_decisions.py ~/topic-smoke-v1-decisions.json .
 ```
 
-The merge refuses an unknown blind ID, an illegal judgement, a manual addition that is
-already pooled, and one outside the published mirror; it leaves every checksummed field
+The identity is the dataset ID and a checksum of the candidate pool. The page keys its
+`localStorage` by it, so two datasets or a regenerated pool never share saved decisions,
+and the merge refuses an export whose identity is missing or belongs to another review.
+Judgements do not change the identity: a page that is still open can export again after a
+partial merge.
+
+The merge also refuses an unknown query or blind ID, an illegal judgement, a manual
+addition already pooled for the same query, and one outside the published mirror. An
+export that lacks decisions already saved in the manifest would clear them, so it is
+refused unless you pass `--allow-clearing`. The merge leaves every checksummed field
 byte-identical and re-serializes exactly as `generate-topic-review` does. Validate with
 step 3's command afterwards - the page is an editor, not an authority.
 

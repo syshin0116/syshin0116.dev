@@ -8,7 +8,7 @@ when_to_read: >
   or when looking for what has already been tried and what it scored.
 tags: [reference, retrieval, rag, evaluation, registry]
 status: draft
-updated: "2026-12-21"
+updated: "2026-12-23"
 owners: ["@syshin0116"]
 refs: [../adr/0008-chatbot-is-a-rag-evaluation-testbed.md, ../plans/rag-restack.md]
 template: reference
@@ -57,8 +57,8 @@ Two things gate every entry in this table, both from
 
 ## The corpus, and what it affords
 
-337 source Markdown files, of which **336 are published by Nuartz**; basename-leading
-`_` files are excluded.
+340 source Markdown files, of which **339 are published by Nuartz** (content tree
+`dd7a5e17`, 2026-12-23); basename-leading `_` files are excluded.
 The evaluation corpus follows that published set. It is Korean-language technical writing
 with heavy English loanwords and code, YAML frontmatter (title, date, tags, categories),
 and a `[[wikilink]]` graph between posts.
@@ -72,7 +72,7 @@ matter:
    [below](#aliased-wikilinks---free-known-item-ground-truth).
 2. **Mixed script.** Korean prose with English technical terms is where sparse and dense
    methods diverge most sharply, and it is under-tested in English-only benchmarks.
-3. **The link graph** - but it is thinner than it looks (**65.77%** of files are
+3. **The link graph** - but it is thinner than it looks (**65.49%** of files are
    isolated), so it supports expansion stages rather than standalone graph retrieval.
    Measured numbers are [below](#graph-and-link-structure).
 
@@ -91,7 +91,7 @@ those same links turned out to be the better prize.
 | BM25 field weighting (title/tags/body) | `implemented` | How much of retrieval quality is just "the title said so" |
 | Exact substring | `implemented` | The safe literal-match floor. If a method cannot beat it, it is not earning its cost |
 | Bounded regex | `planned` | Whether regex expressiveness adds useful recall without exposing unbounded query execution |
-| SPLADE or learned sparse | `planned` | Whether learned sparse transfers to Korean at all |
+| SPLADE or learned sparse | `planned` | Whether a Korean learned-sparse model beats Kiwi BM25 on this corpus. Korean checkpoints exist; the [research note](../research/korean-embedding-candidates.md#learned-sparse) lists them |
 
 The field-weighted arm is a BM25F comparison, not a second baseline: it reuses the
 verified fitted BM25 term IDFs and exact Kiwi/dictionary tokenizer, then changes only
@@ -109,9 +109,9 @@ publication-qualified score exists yet.
 | Method | Status | Meant to teach |
 |---|---|---|
 | `dense-multilingual-e5-small` (open multilingual embeddings) | `implemented` | The headline sparse-vs-dense comparison on Korean technical text, using one pinned provider-free arm |
-| `dense-arctic-ko@exact`, `dense-kure-v1@exact`, `dense-bge-m3@exact` (Korean-tuned 1024-d candidates) | `implemented` | Whether a Korean-tuned long-context model beats the small multilingual control on this corpus, before one becomes the fixed artifact for the vector-database comparison |
+| `dense-arctic-ko@exact`, `dense-kure-v1@exact`, `dense-kure-v3@exact` (Korean-tuned), `dense-bge-m3@exact` (multilingual) | `implemented` | Whether a long-context model, Korean-tuned or not, beats the small multilingual control on this corpus, before one becomes the fixed artifact for the vector-database comparison |
 | Dense retrieval, hosted embeddings | `planned` | Whether paying for embeddings buys anything over open models here |
-| Late interaction (ColBERT family) | `planned` | Whether token-level matching helps mixed-script content, and whether it is affordable at this scale |
+| Late interaction (ColBERT family) | `planned` | Whether token-level matching helps mixed-script content, and whether it is affordable at this scale. Needs PyLate, or sentence-transformers 6 for its [`MultiVectorEncoder`](https://github.com/huggingface/sentence-transformers/releases/tag/v6.0.0); this repository pins 5.6.0 |
 
 The first dense arm pins
 [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
@@ -120,7 +120,7 @@ to immutable revision
 Its fingerprint fixes the E5 `query: ` / `passage: ` asymmetric prefixes,
 384-dimensional normalized embeddings, 512-token truncation, CPU float32 execution,
 exact NumPy/sentence-transformers/Torch/Transformers versions, PyTorch's CPU-only wheel
-source, and an offline-only local-cache policy. The frozen 336-document corpus is embedded
+source, and an offline-only local-cache policy. The published corpus is embedded
 once into a fingerprinted embedding artifact (`dense-e5`) and searched by an exact
 in-memory cosine index; there is no vector database whose index policy could become an
 accidental second experimental variable. Torch and the model runtime remain an optional `eval/` extra and never enter the
@@ -137,20 +137,24 @@ Dense retrieval is split into an embedding artifact and a vector index
 [`vector_index.py`](../../eval/src/blogeval/lab/vector_index.py)). The artifact holds
 unit vectors in doc-id order; its fingerprint covers the embedding model and encode
 policy, the document representation (chunking policy), and the corpus fingerprint, and
-loading rejects a file whose inputs do not match. A vector index implements `load`,
+loading rejects a file whose inputs do not match. A separate checksum covers every
+document ID with its vector, so a file with swapped or missing vectors is rejected too. A vector index implements `load`,
 `search(vector, k, filter)` and reads only the artifact, so a database adapter never
 touches embedding code. Methods built this way are named `<artifact>@<index>`;
 `dense-multilingual-e5-small` is `dense-e5@exact` and keeps its registered ID and
+fingerprint. An index other than `exact` enters the method's configuration and
 fingerprint. Korean embedding candidates for the next artifacts are in
 [`korean-embedding-candidates.md`](../research/korean-embedding-candidates.md).
 
-The three Korean candidates (BLOG-33) reuse the same exact-scan contract with their own
-pinned snapshots: `dragonkue/snowflake-arctic-embed-l-v2.0-ko`, `nlpai-lab/KURE-v1` and
-`BAAI/bge-m3`, each 1024-dimensional with CLS pooling, normalization and an 8192-token
-limit read from the model's own sentence-transformers files. Only the arctic model takes a
-query prompt (`query: `); none takes a document prompt. Each has a BM25 fusion arm named
+The long-context candidates (BLOG-33, BLOG-35) reuse the same exact-scan contract with
+their own pinned snapshots, normalization and an 8192-token limit read from the model's
+own sentence-transformers files. `dragonkue/snowflake-arctic-embed-l-v2.0-ko`,
+`nlpai-lab/KURE-v1` and `BAAI/bge-m3` are 1024-dimensional with CLS pooling; of these only
+the arctic model takes a query prompt (`query: `) and none takes a document prompt.
+`nlpai-lab/KURE-v3` is 2048-dimensional with mean pooling, takes `query: ` and
+`passage: `, and is loaded as float32 because its weights are stored as bfloat16. Each has a BM25 fusion arm named
 `rrf-bm25-<artifact>@exact` on the E5 fusion parameters. The 512-token E5 control sees
-about 16% of the corpus tokens and the candidates about 90%, so a candidate win mixes
+about 16% of the corpus tokens and the 1024-dimensional candidates about 90%, so a candidate win mixes
 model quality with context length. The local known-item measurement is recorded in the
 research note, not in Results below.
 
@@ -170,17 +174,17 @@ research note, not in Results below.
 ### Graph and link structure
 
 > **Measured, and weaker than assumed.** The graph over the published corpus:
-> **115 of 336 files have any edge, 221 are isolated (65.77%)**, and non-singleton
-> components are `[48, 39, 11, 4, 3, 3, 3, 2, 2]`. The `wiki/index.md` hub is degree
-> **29**, not the ~100 an earlier pass estimated. The ambiguity-safe resolver emits
-> **213 edges** after content-relative and source-relative resolution and excludes seven
+> **117 of 339 files have any edge, 222 are isolated (65.49%)**, and non-singleton
+> components are `[48, 40, 11, 4, 3, 3, 3, 3, 2]`. The `wiki/index.md` hub is degree
+> **30**, not the ~100 an earlier pass estimated. The ambiguity-safe resolver emits
+> **201 edges** after content-relative and source-relative resolution and excludes seven
 > remaining multi-candidate occurrences instead of silently connecting the
 > lexicographically first document.
 >
 > Two consequences, both binding. **A graph method is a `Stage` over a first-stage
 > retriever, never a standalone retriever** - on two-thirds of queries it has nothing to
 > say. And **`coverage` is a mandatory reported metric** alongside recall@k, or a method
-> that declines to answer on 65.77% of the corpus looks strong on the third where it fires.
+> that declines to answer on 65.49% of the corpus looks strong on the third where it fires.
 
 | Method | Status | Meant to teach |
 |---|---|---|
@@ -188,7 +192,7 @@ research note, not in Results below.
 | Link-weighted reranking (PageRank-ish) | `planned` | Whether "well-connected" predicts "relevant". With 9 non-singleton components and a 48-node largest component, expect this to be mostly a prior on one cluster |
 | Bidirectional traversal (links + backlinks) | `planned` | Whether backlinks carry different signal from forward links |
 | Hierarchical summarisation (RAPTOR-style) | `planned` | Whether a synthesised tree beats the author's hand-made links. **Now more interesting than before**, because the hand-made graph turns out to cover only a third of the corpus |
-| GraphRAG-style entity graph | `planned` | Whether an inferred entity graph beats an explicit link graph that is 65.77% empty. A likely-positive result rather than the likely-negative one assumed earlier |
+| GraphRAG-style entity graph | `planned` | Whether an inferred entity graph beats an explicit link graph that is 65.49% empty. A likely-positive result rather than the likely-negative one assumed earlier |
 
 ### Aliased wikilinks - free known-item ground truth
 
@@ -215,7 +219,7 @@ retrieval method. All current implementations use one whole published document p
 
 | Strategy | Status | Meant to teach |
 |---|---|---|
-| Whole document | `implemented` | The current baseline over 336 published documents; hits and qrels resolve to content-relative document IDs |
+| Whole document | `implemented` | The current baseline over the published documents; hits and qrels resolve to content-relative document IDs |
 | Markdown-header-aware | `planned` | Whether the author's own structure is the right unit |
 | Fixed-size with overlap | `planned` | The generic default, as a control |
 | Semantic / embedding-based | `planned` | Whether inferred boundaries beat authored ones |
@@ -235,7 +239,7 @@ retrieval method. All current implementations use one whole published document p
 
 | Method | Status | Meant to teach |
 |---|---|---|
-| Cross-encoder reranker | `planned` | The standard second stage. Whether Korean-capable cross-encoders exist and work |
+| Cross-encoder reranker | `planned` | The standard second stage. Whether a Korean-capable cross-encoder improves the top ranks here; candidates are in the [research note](../research/korean-embedding-candidates.md#리랭커) |
 | LLM-as-reranker | `planned` | Quality ceiling versus cost floor |
 | Hosted rerank API | `planned` | Whether a hosted reranker beats a local one enough to justify per-query cost |
 
@@ -251,14 +255,32 @@ retrieval method. All current implementations use one whole published document p
 `content/wiki/` pages are curated overviews whose footnotes name source posts, and
 answers cite those source posts. These arms hold the base ranker fixed (`bm25`) and vary
 only how the wiki layer is used, so they answer the Kaneo BLOG-29 question: does a wiki-first path cite
-the right posts with fewer tokens than searching source posts directly? If wiki-first has
-lower cited recall or costs more tokens than source-only, stop expanding hubs.
+the right posts with fewer tokens than searching source posts directly?
+
+The known-item set cannot answer it yet, so there is no verdict on expanding hubs. On its
+78 post-target queries (2026-12-23, content tree `dd7a5e17`, local and unpublished),
+wiki-first and source-only disagree on four queries at hit@1 and one at hit@5:
+
+| | hit@1 | hit@5 | hit@10 | MRR@10 |
+|---|---:|---:|---:|---:|
+| `bm25-source-only` | 0.321 | 0.821 | 0.923 | 0.543 |
+| `bm25-wiki-first` | 0.346 | 0.808 | 0.923 | 0.548 |
+| wiki-first wins : losses | 3 : 1 | 0 : 1 | 0 : 0 | 3 : 2 |
+| exact sign test p | 0.63 | 1.00 | 1.00 | 1.00 |
+
+Of the 23 wiki-target queries, 11 point at pages without a published source footnote and
+cannot be scored by cited posts. On the other 12, wiki-first returns more of the cited
+posts in the top 5 (0.964 against 0.881, two wins and no loss, p 0.50), but it promotes
+exactly those footnotes, so this mostly confirms the mechanism. It opened 0.51 wiki pages
+per query, about 1,340 `o200k_base` tokens on average. That counts only the wiki text;
+the tokens an agent spends until it answers have not been measured. The topic set
+(BLOG-34) and an end-to-end token count are needed before deciding.
 
 | Method | Status | Meant to teach |
 |---|---|---|
 | `bm25` over the mixed corpus | `implemented` | The served behavior: wiki pages and posts ranked together, wiki pages marked `[wiki]` in tool output |
 | `bm25-source-only` | `implemented` | The no-wiki control: the same ranking with wiki pages removed |
-| `bm25-wiki-first` | `implemented` | Whether following the footnotes of wiki pages ranked in the top 5 (at most two pages, posts ordered by base rank) finds cited posts better than source-only, and what the extra wiki read costs |
+| `bm25-wiki-first` | `implemented` | Whether following the footnotes of wiki pages ranked in the top 5 (at most two pages with published sources, posts ordered by their rank in the full BM25 ranking) finds cited posts better than source-only, and what the extra wiki read costs |
 
 Wiki-target known-item qrels cannot be hit by the two source-scope arms, so compare them
 on source-target qrels, and on wiki-target qrels by the share of the page's footnoted
