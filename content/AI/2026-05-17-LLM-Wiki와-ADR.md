@@ -213,7 +213,7 @@ Tag entropy는 이 블로그에서도 겪었다. `content/wiki/log.md`에는 26 
 
 ### 2026년 12월 기준 달라진 점
 
-ADR은 위키 안의 `decisions/` 대신 코드와 함께 읽는 [`docs/adr/`](https://github.com/syshin0116/syshin0116.dev/tree/main/docs/adr)에 두었다. `decide` 액션은 만들지 않았고, `verify-wiki`는 CI에서 실행한다. 위키 갱신은 예약된 루틴 대신 글을 추가하는 PR에서 함께 처리한다. 위키는 index와 log를 빼고 30 페이지다.
+ADR은 위키 안의 `decisions/` 대신 코드와 함께 읽는 [`docs/adr/`](https://github.com/syshin0116/syshin0116.dev/tree/main/docs/adr)에 두었다. `decide` 액션은 만들지 않았고, `verify-wiki`는 CI에서 실행한다. 위키 갱신은 예약된 루틴 대신 글을 추가하는 PR에서 함께 처리한다. 검색 챗봇은 `index.md`를 먼저 읽는 대신 위키 페이지를 다른 글과 함께 검색한다. 검색된 위키 페이지로 출처 글을 찾고, 답변에는 출처 글을 인용한다. 위키는 index와 log를 빼고 30 페이지다.
 
 앞에서 실패 모드로 적은 ADR 누락은 실제로 생겼다. 첫 ADR을 쓴 5월 22일부터 7주 동안 새 결정이 하나도 기록되지 않았다. 그래서 7월 11일부터는 [`DECISIONS.md`](https://github.com/syshin0116/syshin0116.dev/blob/main/DECISIONS.md)에 결정과 이유, 재검토 조건을 한 줄로 먼저 적고, 오래 유지되는 결정만 ADR로 옮겼다. 12월 20일부터는 결정의 초안, 논의, 승인을 작업과 연결하려고 태스크 관리 도구인 Kaneo에 ADR을 기록하고, 기존 두 기록은 보관용으로 남겼다.
 

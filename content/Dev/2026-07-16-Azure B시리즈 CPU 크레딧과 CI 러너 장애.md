@@ -16,7 +16,7 @@ published: 2026-07-16
 modified: 2026-12-23
 ---
 
-AKS 위에서 ARC로 운영하던 GitHub Actions 셀프호스티드 러너에서, 어느 날 오후 PR CI가 30~40분씩 큐에 머물고 테스트 job이 줄줄이 `cancelled`로 실패했다. 러너, 오토스케일, 노드 상태는 모두 정상이었지만, 원인은 러너 노드풀에 쓴 Azure B시리즈(burstable) VM의 CPU 크레딧 고갈이었다. 노드당 월 $3를 더 내고 non-burstable VM으로 옮겨 해결했다. 이 글은 원인을 추적한 진단 과정과 B시리즈 크레딧의 작동 원리, VM을 바꿀 때의 실제 가격 차이를 정리한다.
+AKS 위에서 ARC로 운영하던 GitHub Actions 셀프호스티드 러너에서, 어느 날 오후 PR CI가 30~40분씩 큐에 머물고 테스트 job이 줄줄이 `cancelled`로 실패했다. 러너, 오토스케일, 노드 상태는 모두 정상이었지만, 원인은 러너 노드풀에 쓴 Azure B시리즈(burstable) VM의 CPU 크레딧 고갈이었다. 노드당 월 \$3를 더 내고 non-burstable VM으로 옮겨 해결했다. 이 글은 원인을 추적한 진단 과정과 B시리즈 크레딧의 작동 원리, VM을 바꿀 때의 실제 가격 차이를 정리한다.
 
 ## 배경: 셀프호스티드 러너 구성
 
@@ -150,18 +150,18 @@ flowchart TB
 
 반면 같은 클러스터의 앱용 노드풀(같은 B4s_v2)은 크레딧이 최대치로 꽉 차 있었다. 앱 워크로드는 부하가 낮아 크레딧이 계속 적립되는 구조라 B시리즈가 잘 맞았다. 쉬는 시간이 있어야 크레딧이 쌓이는 VM에 몇 시간 연속 풀부하 워크로드를 올린 조합이 문제였다.
 
-## 해결: 노드당 월 $3를 더 내고 non-burstable로 이전
+## 해결: 노드당 월 \$3를 더 내고 non-burstable로 이전
 
 "burstable이니까 쌌겠지, non-burstable로 바꾸면 비용이 확 뛰겠지"라고 생각했는데, [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)로 실제 가격을 조회해보니 예상과 달랐다. Korea Central, Linux, 종량제 기준:
 
 | SKU | 시간당 | B4s_v2 대비 | 비고 |
 |---|---|---|---|
-| B4s_v2 | $0.208 | - | 4vCPU/16GB, burstable |
-| D4as_v5 (AMD) | $0.212 | +2% | 4vCPU/16GB, 상시 풀성능 |
-| D4s_v5 (Intel) | $0.236 | +13% | 4vCPU/16GB, 상시 풀성능 |
-| F4s_v2 | $0.192 | -8% | 4vCPU/8GB, RAM 절반 |
+| B4s_v2 | \$0.208 | - | 4vCPU/16GB, burstable |
+| D4as_v5 (AMD) | \$0.212 | +2% | 4vCPU/16GB, 상시 풀성능 |
+| D4s_v5 (Intel) | \$0.236 | +13% | 4vCPU/16GB, 상시 풀성능 |
+| F4s_v2 | \$0.192 | -8% | 4vCPU/8GB, RAM 절반 |
 
-D4as_v5(AMD 기반)로 바꾸면 노드당 월 $3 차이로 크레딧 문제가 사라진다. 러너 노드풀은 어차피 autoscale 0~10이라 한가할 땐 0으로 줄어드니 실제 추가 비용은 더 작다. 감으로 "1.6~2배쯤 하겠지"라고 판단했다면 틀렸을 것이다.
+D4as_v5(AMD 기반)로 바꾸면 노드당 월 \$3 차이로 크레딧 문제가 사라진다. 러너 노드풀은 어차피 autoscale 0~10이라 한가할 땐 0으로 줄어드니 실제 추가 비용은 더 작다. 감으로 "1.6~2배쯤 하겠지"라고 판단했다면 틀렸을 것이다.
 
 > [!tip] AKS 노드풀의 VM 크기 변경
 > 이관 당시에는 기존 노드풀의 VM 크기를 바꿀 수 없다고 보고, 새 노드풀을 추가해 워크로드의 nodeSelector/taint 대상을 옮긴 뒤 기존 풀을 지우는 방식을 택했다. 2026년 12월 기준 [AKS 문서](https://learn.microsoft.com/en-us/azure/aks/resize-node-pool)는 `az aks nodepool update --node-vm-size`로 제자리에서 바꾸는 방법을 먼저 권장한다. 이 방법도 기존 노드를 drain하므로 실행 중인 CI job이 끊길 수 있고, CPU 아키텍처 변경 등은 지원하지 않는다.
