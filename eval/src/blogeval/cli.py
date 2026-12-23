@@ -19,6 +19,7 @@ from blogeval.committed_content import (
     content_status,
     discover_workspace_root,
 )
+from blogeval.comparison import DEFAULT_RESAMPLES, compare_run
 from blogeval.datasets import (
     DatasetError,
     generate_known_item_alias_queryset,
@@ -168,6 +169,27 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--content-tree-sha", required=True)
     verify.add_argument("--dataset", type=Path, required=True)
     verify.add_argument("--run-directory", type=Path, required=True)
+
+    compare = subparsers.add_parser(
+        "compare-run",
+        help="verify a run, then compare its methods query by query",
+        description=(
+            "Reports wins and losses against one baseline, exact sign tests with "
+            "Holm correction, and bootstrap intervals that resample target documents."
+        ),
+    )
+    compare.add_argument("--index-root", type=Path, required=True)
+    compare.add_argument("--content-tree-sha", required=True)
+    compare.add_argument("--dataset", type=Path, required=True)
+    compare.add_argument("--run-directory", type=Path, required=True)
+    compare.add_argument("--baseline", required=True)
+    compare.add_argument("--cutoff", action="append", type=int, dest="cutoffs")
+    compare.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    compare.add_argument(
+        "--review",
+        type=Path,
+        help="topic review manifest; adds judged@k, the share the owner has judged",
+    )
 
     publication = subparsers.add_parser(
         "verify-publication",
@@ -606,6 +628,42 @@ def _verify_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare_run(args: argparse.Namespace) -> int:
+    corpus = PublishedCorpus(args.index_root)
+    dataset = load_queryset(args.dataset)
+    validate_queryset_corpus(
+        dataset,
+        corpus,
+        content_tree_sha=args.content_tree_sha,
+    )
+    if args.resamples < 1:
+        raise ValueError("--resamples must be positive")
+    judged = None
+    if args.review is not None:
+        review = load_topic_review(args.review)
+        if (
+            review.dataset_id != dataset.dataset_id
+            or review.corpus.fingerprint != dataset.corpus.fingerprint
+        ):
+            raise DatasetError("topic review belongs to a different query-set")
+        judged = {query.query_id: query.judged_doc_ids for query in review.queries}
+    verified = verify_run_directory(
+        args.run_directory,
+        corpus=corpus,
+        dataset=dataset,
+    )
+    report = compare_run(
+        verified.run,
+        baseline=args.baseline,
+        cutoffs=tuple(sorted(set(args.cutoffs))) if args.cutoffs else None,
+        resamples=args.resamples,
+        judged=judged,
+    )
+    report["result_digest"] = verified.result_digest
+    print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+    return 0
+
+
 def _verify_publication(args: argparse.Namespace) -> int:
     corpus = PublishedCorpus(args.index_root)
     dataset = load_queryset(args.dataset)
@@ -696,6 +754,8 @@ def main(argv: list[str] | None = None) -> int:
             return _sweep(args)
         if args.command == "verify-run":
             return _verify_run(args)
+        if args.command == "compare-run":
+            return _compare_run(args)
         if args.command == "verify-publication":
             return _verify_publication(args)
         if args.command == "capability-openai":

@@ -20,7 +20,11 @@ type DocFilter = Callable[[DocId], bool]
 
 
 class VectorIndex(Protocol):
-    """Adapter contract: load an artifact once, then answer vector queries."""
+    """Adapter contract: load an artifact once, then answer vector queries.
+
+    ``index_id`` enters the method ID and fingerprint, so it must differ whenever
+    the engine or a setting that can change rankings differs.
+    """
 
     index_id: str
 

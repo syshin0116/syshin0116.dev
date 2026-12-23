@@ -111,7 +111,45 @@ def test_wiki_first_promotes_footnoted_sources_and_never_returns_wiki() -> None:
     )
     assert result.hits[0].metadata["via_wiki"] == ("wiki/hub.md",)
     assert result.hits[2].metadata["via_wiki"] == ()
+    # Base ranks count wiki pages too, exactly as the base method ranked them.
+    assert [hit.metadata["base_rank"] for hit in result.hits] == [5, None, 1, 4]
     assert result.as_dict() == retriever.retrieve("q", limit=10).as_dict()
+
+
+def test_wiki_first_order_does_not_depend_on_the_requested_limit() -> None:
+    fillers = [f"AI/filler-{index:03d}.md" for index in range(80)]
+    corpus = MemoryCorpus(
+        {
+            **{DocId(doc_id): "filler" for doc_id in fillers},
+            DocId("AI/first-footnote.md"): "ranked last",
+            DocId("AI/second-footnote.md"): "ranked before it",
+            DocId("wiki/hub.md"): (
+                "[^1]: content/AI/first-footnote.md\n"
+                "[^2]: content/AI/second-footnote.md\n"
+            ),
+        }
+    )
+    ranking = (
+        "wiki/hub.md",
+        *fillers,
+        "AI/second-footnote.md",
+        "AI/first-footnote.md",
+    )
+    retriever = WikiFirstRetriever(
+        corpus=corpus,
+        base=("bm25", FINGERPRINT, FixedRetriever({"q": ranking})),
+        config=WIKI_FIRST_CONFIG,
+        method_id=WIKI_FIRST_METHOD_ID,
+        implementation_id="blogeval.tests:fixture@1",
+    )
+
+    short = retriever.retrieve("q", limit=5)
+
+    assert short.doc_ids()[:2] == (
+        DocId("AI/second-footnote.md"),
+        DocId("AI/first-footnote.md"),
+    )
+    assert short.doc_ids() == retriever.retrieve("q", limit=80).doc_ids()[:5]
 
 
 def test_wiki_first_ignores_a_wiki_page_below_the_gate() -> None:

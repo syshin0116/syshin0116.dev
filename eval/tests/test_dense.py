@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -711,6 +712,77 @@ def test_artifact_round_trips_through_a_file_and_rejects_tampering(
         EmbeddingArtifact.load(path)
 
 
+@pytest.mark.parametrize("damage", ["swap-vectors", "drop-everything", "drop-one"])
+def test_artifact_load_rejects_changed_vectors_or_documents(
+    tmp_path: Path,
+    memory_corpus: MemoryCorpus,
+    damage: str,
+) -> None:
+    path = tmp_path / "dense-e5.json"
+    DenseRetriever(memory_corpus, backend=HashedBackend()).artifact.save(path)
+    value = json.loads(path.read_bytes())
+    if damage == "swap-vectors":
+        value["vectors"][0], value["vectors"][1] = (
+            value["vectors"][1],
+            value["vectors"][0],
+        )
+    else:
+        keep = 0 if damage == "drop-everything" else 2
+        value["doc_ids"] = value["doc_ids"][:keep]
+        value["vectors"] = value["vectors"][:keep]
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="content checksum"):
+        EmbeddingArtifact.load(path)
+
+
+@pytest.mark.parametrize(
+    ("scale", "message"),
+    [(2.0, "L2-normalized"), (0.0, "non-zero"), (float("nan"), "finite")],
+)
+def test_artifact_built_in_memory_rejects_vectors_that_are_not_unit_length(
+    memory_corpus: MemoryCorpus, scale: float, message: str
+) -> None:
+    built = DenseRetriever(memory_corpus, backend=HashedBackend()).artifact
+    scaled = tuple(tuple(value * scale for value in row) for row in built.vectors)
+
+    with pytest.raises(ValueError, match=message):
+        dataclasses.replace(built, vectors=scaled)
+
+
+def test_dense_retriever_rejects_an_artifact_missing_corpus_documents(
+    memory_corpus: MemoryCorpus,
+) -> None:
+    built = DenseRetriever(memory_corpus, backend=HashedBackend()).artifact
+    partial = dataclasses.replace(
+        built, doc_ids=built.doc_ids[:-1], vectors=built.vectors[:-1]
+    )
+
+    assert partial.fingerprint == built.fingerprint
+    with pytest.raises(ValueError, match="documents differ"):
+        DenseRetriever(memory_corpus, backend=HashedBackend(), artifact=partial)
+
+
+def test_artifact_save_leaves_the_old_file_when_the_write_fails(
+    tmp_path: Path,
+    memory_corpus: MemoryCorpus,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "dense-e5.json"
+    path.write_text("previous", encoding="utf-8")
+    artifact = DenseRetriever(memory_corpus, backend=HashedBackend()).artifact
+
+    def fail(*_: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "fsync", fail)
+    with pytest.raises(OSError, match="disk full"):
+        artifact.save(path)
+
+    assert path.read_text(encoding="utf-8") == "previous"
+    assert [item.name for item in tmp_path.iterdir()] == ["dense-e5.json"]
+
+
 def test_dense_retriever_reuses_a_saved_artifact_without_embedding_documents(
     tmp_path: Path,
     memory_corpus: MemoryCorpus,
@@ -767,6 +839,11 @@ def test_a_new_vector_index_plugs_in_without_touching_embedding_code(
     assert swapped.retrieve("도커").doc_ids() == tuple(
         reversed(exact.retrieve("도커").doc_ids())
     )
+    # Another index is another method: it must not share the exact scan's identity.
+    assert swapped.method_id == "dense-e5@reversed"
+    assert swapped.fingerprint != exact.fingerprint
+    assert swapped.identity_config["index"] == "reversed"
+    assert exact.identity_config == DENSE_CONFIG
 
 
 def test_exact_scan_index_applies_the_document_filter(

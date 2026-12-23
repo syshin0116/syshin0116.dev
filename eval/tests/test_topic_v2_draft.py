@@ -7,6 +7,8 @@ from pathlib import Path
 
 from agent.retrieval.protocol import DocId
 
+from blogeval.lab.dense import DENSE_METHODS
+from blogeval.registry import registry
 from blogeval.topic_review import load_topic_seed
 
 QUERYSETS = Path(__file__).parents[1] / "querysets"
@@ -19,13 +21,17 @@ def _draft() -> dict:
     )
 
 
-def test_topic_v2_seed_reuses_the_smoke_candidate_policy() -> None:
+def test_topic_v2_pool_covers_every_registered_dense_arm() -> None:
     seed = load_topic_seed(QUERYSETS / "topic-v2.seed.json")
     smoke = load_topic_seed(QUERYSETS / "topic-smoke-v1.seed.json")
 
     assert seed.dataset_id == "topic-v2"
     assert 30 <= len(seed.queries) <= 50
-    assert seed.method_ids == smoke.method_ids
+    # A method missing from the pool is judged only on documents others found.
+    assert set(seed.method_ids) == set(smoke.method_ids) | {
+        method.method_id for method in DENSE_METHODS
+    }
+    assert set(seed.method_ids) <= set(registry.retrievable)
     assert seed.candidate_limit_per_method == smoke.candidate_limit_per_method
 
 
@@ -44,7 +50,12 @@ def test_draft_labels_are_marked_unreviewed_and_never_owner_gold() -> None:
 
     assert draft["schema"] == "blogeval-topic-draft-labels-v1"
     assert draft["label_status"] == "agent-draft-unreviewed"
-    assert not (QUERYSETS / "topic-v2.json").exists()
+    # Once the owner finalizes the set, its gold must come from the sealed review.
+    gold = QUERYSETS / "topic-v2.json"
+    if gold.exists():
+        labels = json.loads(gold.read_text(encoding="utf-8"))["labels"]
+        assert labels["status"] == "owner-reviewed"
+        assert (QUERYSETS / "topic-v2.review.json").exists()
 
 
 def test_draft_labels_point_at_existing_source_posts_with_valid_grades() -> None:

@@ -79,25 +79,30 @@ def _candidate_config(
     revision: str,
     query_prefix: str,
     document_prefix: str,
+    dimension: int = 1024,
+    model_dtype: str | None = None,
 ) -> dict[str, object]:
-    """A 1024-dimension XLM-R-large candidate on the same exact-scan contract.
+    """A long-context candidate on the same exact-scan contract.
 
     Each value follows the model's own sentence-transformers files at the pinned
-    revision: CLS pooling with a Normalize module, 8192-token maximum length, and
-    the prompts its card documents. The batch is smaller than E5's because the
-    sequences are up to 16 times longer.
+    revision: its pooling and Normalize modules, 8192-token maximum length, and the
+    prompts its card documents. The batch is smaller than E5's because the
+    sequences are up to 16 times longer. ``model_dtype`` is set only for a
+    checkpoint whose stored dtype is not float32.
     """
 
     embedding = json.loads(json.dumps(DENSE_CONFIG["embedding"]))
     embedding.update(
         batch_size=4,
-        dimension=1024,
+        dimension=dimension,
         document_prefix=document_prefix,
         max_sequence_length=8192,
         model_id=model_id,
         query_prefix=query_prefix,
         revision=revision,
     )
+    if model_dtype is not None:
+        embedding["model_dtype"] = model_dtype
     return {**json.loads(json.dumps(DENSE_CONFIG)), "embedding": embedding}
 
 
@@ -158,11 +163,26 @@ BGE_M3_METHOD = DenseMethod(
         document_prefix="",
     ),
 )
+KURE_V3_METHOD = DenseMethod(
+    method_id="dense-kure-v3@exact",
+    artifact_id="dense-kure-v3",
+    implementation_id="blogeval.lab.dense:create_candidate@1",
+    config=_candidate_config(
+        model_id="nlpai-lab/KURE-v3",
+        revision="5b0494e801cd5cc21234012df1b83cfdb42b2065",
+        query_prefix="query: ",
+        document_prefix="passage: ",
+        dimension=2048,
+        # Stored as bfloat16, which Apple Silicon CPUs run far too slowly.
+        model_dtype="float32",
+    ),
+)
 DENSE_METHODS: tuple[DenseMethod, ...] = (
     E5_METHOD,
     ARCTIC_KO_METHOD,
     KURE_V1_METHOD,
     BGE_M3_METHOD,
+    KURE_V3_METHOD,
 )
 KOREAN_DENSE_CANDIDATES: tuple[DenseMethod, ...] = DENSE_METHODS[1:]
 
@@ -246,6 +266,9 @@ class SentenceTransformerBackend:
             ) from None
         embedding = _embedding_config(config)
         factory = _model_factory or _load_sentence_transformer_factory()
+        load_options: dict[str, object] = {}
+        if "model_dtype" in embedding:
+            load_options["model_kwargs"] = {"dtype": str(embedding["model_dtype"])}
         try:
             model = factory(
                 str(embedding["model_id"]),
@@ -253,6 +276,7 @@ class SentenceTransformerBackend:
                 local_files_only=bool(embedding["local_files_only"]),
                 revision=str(embedding["revision"]),
                 trust_remote_code=bool(embedding["trust_remote_code"]),
+                **load_options,
             )
         except Exception as exc:
             raise DenseModelUnavailableError(
@@ -360,16 +384,28 @@ class DenseRetriever:
                 document_representation=document_representation,
             )
             if cached is not None:
-                cached.parent.mkdir(parents=True, exist_ok=True)
                 artifact.save(cached)
         if artifact.fingerprint != expected:
             raise ValueError(
                 "embedding artifact was built from a different model, chunking "
                 "policy, or corpus than this method"
             )
+        if artifact.doc_ids != tuple(sorted(corpus.doc_ids(), key=str)):
+            raise ValueError("embedding artifact documents differ from the corpus")
         self._artifact = artifact
         self._index = index or ExactScanIndex()
         self._index.load(artifact)
+        self._method_id = method.method_id
+        if self._index.index_id != ExactScanIndex.index_id:
+            # Another index can rank differently, so it is a different method.
+            self._method_id = f"{method.artifact_id}@{self._index.index_id}"
+            self._config.update(
+                algorithm="cosine-nearest-neighbours", index=self._index.index_id
+            )
+
+    @property
+    def method_id(self) -> str:
+        return self._method_id
 
     @property
     def artifact(self) -> EmbeddingArtifact:
@@ -382,7 +418,7 @@ class DenseRetriever:
     @property
     def fingerprint(self) -> str:
         return retriever_fingerprint(
-            method_id=self._method.method_id,
+            method_id=self._method_id,
             implementation_id=self._method.implementation_id,
             config=self._config,
             corpus_fingerprint=self._corpus.fingerprint,
@@ -445,6 +481,7 @@ __all__ = [
     "E5_METHOD",
     "KOREAN_DENSE_CANDIDATES",
     "KURE_V1_METHOD",
+    "KURE_V3_METHOD",
     "DenseMethod",
     "DenseModelUnavailableError",
     "DenseRetriever",
