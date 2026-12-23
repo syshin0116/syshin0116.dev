@@ -141,8 +141,8 @@ concurrent identical writers converge on one complete immutable result directory
 
 ### Compare two methods
 
-A gap between two leaderboard rows is not evidence on its own: this set has 101 queries
-but only 60 distinct target documents. `compare-run` verifies the run, then compares every
+A gap between two leaderboard rows is not evidence on its own: the set is small, and many
+of its queries are aliases of the same target document. `compare-run` verifies the run, then compares every
 method with one baseline query by query:
 
 ```bash
