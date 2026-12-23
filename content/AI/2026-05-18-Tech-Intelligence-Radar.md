@@ -14,100 +14,21 @@ tags:
   - hackathon
 draft: false
 enableToc: true
-description: 레포, 논문, 뉴스, 블로그, 소셜 신호와 공모전/해커톤/설명회 같은 기회 정보를 자동으로 수집하고 계속 업데이트되는 지식으로 관리하기 위한 기술 정보 레이더 설계안.
-summary: "기술 변화가 가속화되면서 사람이 모든 레포, 논문, 뉴스, changelog와 기회성 이벤트를 직접 따라가기는 어렵다. 이 글은 GitHub, 논문, 뉴스, 블로그, 소셜 신호, 공모전/해커톤/설명회를 별도 intelligence feed로 수집하고, 변화 감지와 재평가를 통해 필요한 내용만 지식으로 승격하는 구조를 설명한다."
+description: 레포, 논문, 뉴스, 블로그, 소셜 신호와 공모전, 해커톤, 설명회 정보를 자동으로 수집하고, 기존 지식의 변화까지 재평가하는 기술 정보 레이더 설계안.
+summary: "사람이 모든 레포, 논문, 뉴스, changelog와 이벤트를 직접 따라가기는 어렵다. 이 글은 여러 source의 신호를 별도 intelligence feed로 수집하고, 이전 상태와 비교해 의미 있는 변화와 낡은 정보를 고른 뒤, 필요한 항목만 지식으로 승격하는 구조를 제안한다. SQLite 스키마, 점수 기준, digest 형식, 시작 순서를 포함한다."
 published: 2026-05-18
-modified: 2026-05-20
+modified: 2026-12-23
 ---
 
-이 글은 새로 나온 기술 정보와 이미 알고 있던 정보의 변화를 함께 추적하는 기술 정보 레이더를 설계한다. 레포, changelog, 논문, 뉴스, 커뮤니티 같은 여러 source에서 signal을 모아 이전 상태와 비교하고, 의미 있는 변화와 stale 정보를 골라 digest로 전달한 뒤, 필요한 항목만 지식으로 승격하는 구조다. 저장소로 SQLite를 고른 이유, 스키마와 scoring, digest 형식, 시작 로드맵까지 다룬다.
+기술 정보를 따라가려면 새로 나온 것을 찾는 일과 이미 알고 있던 것의 변화를 추적하는 일을 함께 해야 한다. 이 글은 두 일을 맡는 기술 정보 레이더(Technical Intelligence Radar)의 설계안이다. 여러 source의 신호를 SQLite에 시점별로 쌓고, 이전 상태와 비교해 의미 있는 변화만 digest로 전달하고, 검증된 항목만 장기 지식으로 승격한다.
 
-## 문제: 정보가 많아진 게 아니라, 변화 속도가 빨라졌다
-
-요즘 기술 정보를 따라가는 일이 어려운 이유는 단순히 “볼 것이 많아서”가 아니다. 더 큰 문제는 **좋은 정보의 상태가 계속 바뀐다**는 점이다.
-
-새로운 레포가 매일 나오고, 논문은 arXiv와 Hugging Face Papers에 계속 올라오고, GeekNews나 Hacker News에는 새로운 도구와 사례가 쌓인다. 그런데 여기에 더해 이미 알고 있던 레포, 모델, 프레임워크, 방법론도 계속 변한다.
-
-예를 들어 GPT-3.5는 한때 가장 인상적인 범용 모델 중 하나였고, 많은 제품과 워크플로우의 기준점이었다. 하지만 지금 같은 속도의 AI 생태계에서는 “한때 최고였던 것”이 금방 기본값이 되거나, 더 이상 선택지의 중심이 아니게 된다. 레포도 마찬가지다. 작년에 좋아 보였던 프레임워크가 지금은 유지보수가 느릴 수 있고, 반대로 예전에는 실험적이던 프로젝트가 최근 changelog와 production 사례를 통해 도입 후보가 될 수 있다.
-
-그래서 필요한 것은 단순한 북마크나 링크 모음이 아니다. 필요한 것은 다음 질문에 계속 답하는 시스템이다.
-
-- 새로 나온 것 중 볼 만한 것은 무엇인가?
-- 이미 알고 있던 것 중 의미 있게 변한 것은 무엇인가?
-- 예전에 중요했던 정보가 지금도 유효한가?
-- 사용자에게 공유할 만한 정보는 무엇인가?
-- 장기 지식으로 승격해야 할 것은 무엇인가?
-- 반대로 stale knowledge로 내려야 할 것은 무엇인가?
-
-나는 이 구조를 **기술 정보 레이더(Technical Intelligence Radar)**라고 부르고 싶다.
+스키마, 점수 가중치, digest 형식은 모두 제안이다. digest 예시의 항목은 형식을 보여주는 용도다.
 
 > 관련 위키 노트: [[tech-intelligence-radar]]
 
----
+## 기존 지식의 변화를 놓치는 문제
 
-## 레포만의 문제가 아니다
-
-처음에는 GitHub 레포 watchlist를 떠올리기 쉽다. 하지만 실제로는 레포만 보면 부족하다. 기술 판단에 영향을 주는 정보는 여러 종류다.
-
-| 정보 종류 | 예시 | 봐야 하는 이유 |
-|---|---|---|
-| 레포 | GitHub projects, frameworks, libraries | 실제 구현체와 adoption 가능성 확인 |
-| Changelog / release note | breaking change, migration guide, new examples | 기존 도구가 어떻게 성숙하거나 망가지는지 확인 |
-| 논문 | arXiv, HF Papers, Papers with Code | 새로운 아이디어와 벤치마크 흐름 파악 |
-| 뉴스/커뮤니티 | GeekNews, HN, Reddit, Discord | 실무자 반응과 초기 adoption signal 확인 |
-| 블로그/RSS | maintainer blog, company engineering blog | 도구의 의도, roadmap, 실제 운영 사례 확인 |
-| 공모전/해커톤/설명회 | AI hackathon, 공공데이터 공모전, 웨비나, 지원사업 공고 | 기술이 적용되는 문제 영역과 당장 실행 가능한 기회 확인 |
-| 소셜 | Threads, LinkedIn, X | 실무자의 짧은 사용 후기, 논쟁, 확산 속도 확인 |
-| 내부 실험 | spike note, PR, ADR, 회고 | 나 또는 팀에게 실제로 유효했는지 확인 |
-
-즉 이 시스템은 “레포 트래커”가 아니라 **기술 정보 트래커**에 가깝다. GitHub는 중요한 source 중 하나일 뿐이다.
-
----
-
-## 전체 구조
-
-기술 정보 레이더는 크게 네 단계로 나눌 수 있다.
-
-1. 여러 source에서 signal을 모은다.
-2. source 종류와 상관없이 공통 형태로 정규화한다.
-3. 이전 상태와 비교해 의미 있는 변화와 stale 정보를 찾는다.
-4. 사용자에게 digest와 action queue로 제공하고, 필요한 항목만 지식으로 승격한다.
-
-![[assets/tech-intelligence-radar-architecture.svg]]
-
-핵심은 “더 많이 보여주기”가 아니다. 사람이 직접 모든 정보를 찾아내기 어려워졌기 때문에, 시스템이 먼저 넓게 보고 의미 있는 변화만 좁혀줘야 한다.
-
----
-
-## Intelligence feed와 Knowledge base를 분리해야 한다
-
-이 시스템은 당연히 지식화와 연결된다. 하지만 모든 정보를 바로 지식 위키에 넣으면 안 된다. 정보의 수명이 다르기 때문이다.
-
-| Layer | 역할 | 수명 | 예시 |
-|---|---|---:|---|
-| Raw signals | 외부에서 들어온 원본 신호 | 짧음 | HN 글, 새 release, 논문 링크, LinkedIn post, 해커톤 공고 |
-| Intelligence feed | 사용자에게 보여줄 요약/추천 | 짧음~중간 | 오늘의 alert, 주간 digest, 이번 주 spike 후보, D-day 이벤트 |
-| Action queue | 실제 판단과 실험으로 이어지는 목록 | 중간 | spike, adopt 검토, reference note, 지원/참석 검토 |
-| Knowledge base | 검증된 장기 지식 | 김 | pattern, comparison, playbook, ADR, 실험 결과, 반복되는 시장/정책 신호 |
-
-대부분의 signal은 digest에서 소비되고 사라져도 된다. 특히 공모전, 해커톤, 설명회, 웨비나 같은 기회성 정보는 매일 보는 alert에는 포함하되, 원문 전체를 장기 지식으로 넣지는 않는 편이 좋다. 이런 정보는 deadline과 action이 핵심이기 때문에 intelligence feed와 action queue에서 처리하고, 지식으로 승격하는 기준은 훨씬 엄격해야 한다.
-
-- 여러 source에서 반복적으로 등장한다.
-- 실제 spike/adopt/reference 결과가 생겼다.
-- 내부 프로젝트의 설계, 도구 선택, 운영 방식에 영향을 줬다.
-- 나중에 다시 설명하거나 의사결정 근거로 써야 한다.
-- 단순 뉴스가 아니라 reusable pattern, comparison, playbook이 됐다.
-- 기존 지식을 업데이트하거나 폐기해야 할 근거가 된다.
-
-여기서 중요한 챌린지는 “지식을 만드는 것”보다 **이미 만들어진 지식을 계속 업데이트하는 것**이다. GPT-3.5가 한때는 훌륭한 기준점이었지만 지금은 그렇지 않은 것처럼, 기술 지식에는 유효기간과 재평가 주기가 필요하다.
-
----
-
-## 핵심 챌린지: Knowledge decay
-
-기술 지식은 시간이 지나면 낡는다. 더 정확히 말하면, 처음에는 맞았던 지식이 환경 변화 때문에 덜 맞게 된다.
-
-예를 들면 다음과 같다.
+새 레포와 논문은 매일 나오고, GeekNews나 Hacker News에도 새로운 도구와 사례가 쌓인다. 여기에 더해 이미 알고 있던 레포, 모델, 프레임워크, 방법론도 계속 변한다. 북마크나 링크 모음에는 이 변화가 반영되지 않아서, 처음에는 맞았던 판단이 환경이 바뀌며 틀리게 된다.
 
 | 예전에는 맞았던 판단 | 시간이 지나며 생기는 문제 |
 |---|---|
@@ -117,63 +38,89 @@ modified: 2026-05-20
 | “이 라이브러리는 star가 많다” | 유지보수가 멈추면 adoption risk가 커짐 |
 | “이 방법론은 SOTA다” | benchmark가 갱신되면 더 이상 SOTA가 아님 |
 
-그래서 기술 정보 레이더에는 `created_at`보다 `last_verified_at`, `valid_until`, `superseded_by`, `confidence` 같은 필드가 중요하다. 지식은 저장하는 순간 끝나는 것이 아니라, 시간이 지나며 계속 재검증되어야 한다.
+따라서 저장한 지식에는 `created_at`뿐 아니라 `last_verified_at`, `valid_until`, `superseded_by`, `confidence` 같은 필드를 두고 주기적으로 다시 검증해야 한다.
 
 ---
 
-## 무엇을 수집할 것인가
+## 전체 구조
 
-Source별로 수집 방식과 의미가 다르다. 여기서 중요한 원칙은 **링크를 항상 원본 신호와 함께 저장한다**는 점이다. 요약만 남기면 나중에 왜 그렇게 판단했는지 되짚을 수 없고, 사용자가 “이건 왜 중요하다고 봤어?”라고 피드백할 때 근거를 확인하기 어렵다.
+레이더는 신호를 모아 공통 형태로 정규화하고, 이전 상태와 비교한 결과를 digest와 조치 목록으로 만든다. 그림에서 마지막 화살표는 장기 지식도 다시 비교 대상이 된다는 뜻이다.
+
+```mermaid
+flowchart TB
+  A["신호 수집<br/>레포, 논문, 뉴스, 이벤트"] --> B["정규화와 snapshot 저장"]
+  B --> C["이전 상태와 비교"]
+  C --> D["Intelligence feed<br/>요약과 추천"]
+  D --> E["Action queue<br/>실험, 도입 검토, 참석"]
+  E -->|검증된 항목만| F["Knowledge base"]
+  F -->|주기적 재검증| C
+```
+
+### 정보의 수명에 따른 저장 위치
+
+정보마다 수명이 다르므로 수집한 내용을 바로 지식 위키에 넣지 않는다.
+
+| Layer | 역할 | 수명 | 예시 |
+|---|---|---:|---|
+| Raw signals | 외부에서 들어온 원본 신호 | 짧음 | HN 글, 새 release, 논문 링크, LinkedIn post, 해커톤 공고 |
+| Intelligence feed | 사용자에게 보여줄 요약/추천 | 짧음~중간 | 오늘의 alert, 주간 digest, 이번 주 spike 후보, D-day 이벤트 |
+| Action queue | 실제 판단과 실험으로 이어지는 목록 | 중간 | spike, adopt 검토, reference note, 지원/참석 검토 |
+| Knowledge base | 검증된 장기 지식 | 김 | pattern, comparison, playbook, ADR, 실험 결과, 반복되는 시장/정책 신호 |
+
+대부분의 신호는 digest에서 소비되고 사라져도 된다. 공모전, 해커톤, 설명회, 웨비나는 마감일과 참여 여부가 중요하므로 feed와 action queue에서 처리하고, 원문 전체를 장기 지식으로 넣지 않는다.
+
+### 지식으로 승격하는 조건
+
+다음 조건 중 하나를 만족하는 항목을 knowledge base 후보로 올린다.
+
+| 승격 조건 | 예시 |
+|---|---|
+| 반복 등장 | 여러 주 동안 같은 프레임워크가 계속 언급됨 |
+| 실험 완료 | spike 결과 실제 장단점이 확인됨 |
+| 의사결정 영향 | 도입/보류/대체 결정에 영향을 줌 |
+| 비교 가치 | 여러 도구를 비교하는 기준이 됨 |
+| 이벤트에서 반복 확인된 신호 | 공모전 주제나 설명회 내용이 반복되는 시장 수요/정책 방향을 보여줌 |
+| 기존 지식 갱신 | 예전 판단이 더 이상 맞지 않음 |
+
+지식 위키에는 링크와 함께 현재 판단, 판단 근거, 마지막 검증일, confidence, 다시 볼 시점, 이 판단을 대체할 수 있는 조건을 적는다.
+
+---
+
+## 수집할 source와 정보
+
+GitHub 레포만 보면 실무자의 반응이나 논문, 적용 기회를 놓친다. source마다 수집할 정보와 해석하는 방법도 다르다.
 
 | Source | 수집할 것 | 의미 |
 |---|---|---|
-| GitHub repo | repo URL, stars, forks, commit, issue/PR, license, topics | 프로젝트의 현재 상태 |
+| GitHub repo | repo URL, stars, forks, commit, issue/PR, license, topics | 프로젝트의 현재 상태와 도입 가능성 |
 | GitHub release/changelog | release/changelog URL, release body, breaking change, migration guide, security fix | 기존 도구의 변화 방향 |
 | GitHub Trending | repo URL, language/topic, star delta | 새 후보 발견 |
 | arXiv / HF Papers | paper URL, 제목, abstract, authors, topic, implementation link | 새로운 아이디어와 benchmark 흐름 |
-| GeekNews / HN | 원문 URL, discussion URL, 댓글 수, upvote, 토론 맥락 | 실무자 관심과 adoption signal |
-| Blogs/RSS | post URL, maintainer/company posts | roadmap, 의도, 사례 |
-| Events/Opportunities | event URL, deadline, organizer, eligibility, benefit | deadline이 있는 실행 기회와 시장 수요 신호 |
-| Threads/LinkedIn/X | post URL, author, 짧은 사용 후기, 논쟁, 확산 | 빠른 신호. 단, noise 큼 |
-| 내부 기록 | PR/ADR/spike note URL, 결론, 후속 액션 | 내 맥락에서 검증된 지식 |
+| GeekNews / HN / Reddit / Discord | 원문 URL, discussion URL, 댓글 수, upvote, 토론 맥락 | 실무자 관심과 초기 adoption signal |
+| Blogs/RSS | post URL, maintainer/company posts | roadmap, 의도, 운영 사례 |
+| Events/Opportunities | event URL, deadline, organizer, eligibility, benefit | 마감이 있는 실행 기회와 시장 수요 신호 |
+| Threads/LinkedIn/X | post URL, author, 짧은 사용 후기, 논쟁, 확산 | 빠르지만 noise가 큰 신호 |
+| 내부 기록 | PR/ADR/spike note/회고 URL, 결론, 후속 액션 | 나 또는 팀의 환경에서 검증된 지식 |
 
-수집 데이터에는 최소한 `title`, `url`, `source`, `first_seen_at`, `last_seen_at`, `raw_excerpt`, `summary`, `why_it_matters`, `next_action`이 있어야 한다. `summary`는 최종 산출물이 아니라 피드백을 받기 위한 압축 표현이다. 그래서 digest에서는 모든 항목을 똑같이 나열하지 말고, 중요한 항목과 나머지 항목을 나눠 보여줘야 한다.
+수집 데이터에는 최소한 `title`, `url`, `source`, `first_seen_at`, `last_seen_at`, `raw_excerpt`, `summary`, `why_it_matters`, `next_action`이 있어야 한다. 요약만 남기면 나중에 판단 근거를 확인할 수 없으므로 원문 링크를 항상 함께 저장한다.
 
-```markdown
-## 중요하게 볼 것
-1. owner/repo — release에 migration guide와 breaking change가 같이 포함됨
-   - 링크: https://github.com/owner/repo/releases/tag/v1.0.0
-   - 왜 중요함: 기존 사용자는 업그레이드 리스크가 있고, 새 사용자는 API 안정화 신호로 볼 수 있음
-   - 추천: 1시간 spike
+### API와 호출 제한
 
-## 나머지 수집 항목
-- Paper A — 새 benchmark 제안. 구현체는 아직 없음. 링크: ...
-- Blog B — maintainer roadmap 언급. 당장 액션은 없음. 링크: ...
-- Event C — 접수 마감 D-14. 관심 낮음. 링크: ...
-```
+수집 주기는 source의 호출 제한에 맞춘다.
 
-이렇게 해야 사용자가 “이건 중요하지 않다”, “이 source는 계속 봐야 한다”, “이런 건 spike 후보로 올려달라”처럼 지속적으로 피드백할 수 있다. 피드백은 다음 digest의 scoring과 source 우선순위에 반영한다.
+| Source | 수집 경로 | 호출 제한 |
+|---|---|---|
+| GitHub | [REST API](https://docs.github.com/en/rest), [Releases API](https://docs.github.com/en/rest/releases) | [인증 없이 시간당 60회, 개인 토큰으로 5,000회](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) |
+| arXiv | [arXiv API](https://info.arxiv.org/help/api/user-manual.html) | [3초에 1회 이하, 동시 연결 1개](https://info.arxiv.org/help/api/tou.html) |
+| Hacker News | [공식 API](https://github.com/HackerNews/API), [Algolia Search API](https://hn.algolia.com/api) | 각 문서 확인 |
 
-GitHub REST API는 repository, release, activity/events를 가져오는 공식 endpoint를 제공한다. arXiv도 API를 통해 논문 metadata를 가져올 수 있고, Hacker News는 공식 API와 Algolia Search API가 있다. SQLite는 이런 snapshot과 diff를 저장하기 위한 작은 로컬 DB로 적합하다.
-
-참고:
-
-- GitHub REST API: https://docs.github.com/en/rest
-- GitHub Releases API: https://docs.github.com/en/rest/releases
-- arXiv API: https://info.arxiv.org/help/api/user-manual.html
-- Hacker News API: https://github.com/HackerNews/API
-- HN Algolia API: https://hn.algolia.com/api
-- SQLite: https://sqlite.org/about.html
+GitHub 레포를 매일 확인할 때는 이전 응답의 `etag`를 `if-none-match` 헤더로 보낸다. 바뀐 내용이 없어 `304`가 돌아오면, 인증된 요청은 기본 호출 한도에서 [차감되지 않는다](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api).
 
 ---
 
-## 왜 SQLite인가
+## SQLite를 고른 이유
 
-처음에는 YAML 파일이나 Markdown table로도 시작할 수 있다. 하지만 이 문제는 시간이 지나면 “목록 관리”가 아니라 “변화 이력 관리”가 된다. 그래서 SQLite가 좋은 기본값이다.
-
-SQLite 공식 설명처럼 SQLite는 self-contained, serverless, zero-configuration, transactional SQL database engine이다. 즉 별도 서버를 띄우지 않고 파일 하나로 시작할 수 있으면서도 SQL query와 transaction을 쓸 수 있다.
-
-이 프로젝트에서 SQLite를 고르는 이유는 다음과 같다.
+수집 결과에서는 현재 값보다 시간에 따른 변화가 중요하다. [SQLite](https://sqlite.org/about.html)는 self-contained, serverless, zero-configuration, transactional SQL database engine이어서, 별도 서버 없이 파일 하나로 시작하면서 SQL query와 transaction을 쓸 수 있다.
 
 | 요구사항 | YAML/Markdown | SQLite |
 |---|---|---|
@@ -185,7 +132,7 @@ SQLite 공식 설명처럼 SQLite는 self-contained, serverless, zero-configurat
 | daily/weekly digest 생성 | 가능하지만 누적될수록 불편 | 좋음 |
 | 나중에 dashboard/API로 확장 | 어려움 | 쉬움 |
 
-YAML은 설정 파일에는 좋다. 예를 들어 “내가 추적하고 싶은 source 목록”은 YAML이 적합하다.
+추적할 source 목록 같은 설정은 사람이 읽고 고치기 쉬운 YAML에 둔다.
 
 ```yaml
 sources:
@@ -200,24 +147,15 @@ sources:
     - https://news.hada.io/rss
 ```
 
-하지만 수집된 데이터 자체는 SQLite에 넣는 편이 낫다. 왜냐하면 중요한 것은 현재 값 하나가 아니라 **시간에 따른 변화**이기 때문이다.
+### 스키마의 분리 기준
 
----
+같은 대상도 관측값은 매일 바뀌고, 그 값을 해석한 판단은 또 다른 주기로 바뀐다. 예를 들어 LangGraph라는 item은 하나지만 오늘의 star 수와 다음 달 changelog는 서로 다른 기록이고, "우리 프로젝트에 쓸 만하다"는 해석이다. 그래서 테이블을 다음과 같이 나눈다.
 
-## 스키마는 왜 이렇게 나눠야 하는가
-
-처음 보여준 YAML이 헷갈릴 수 있다. 더 중요한 것은 “필드가 무엇이냐”가 아니라 **왜 그런 구조가 필요한가**다.
-
-이 시스템에는 적어도 네 종류의 데이터가 있다.
-
-1. source: 어디서 온 정보인가?
-2. item: 무엇에 대한 정보인가? 레포, 논문, 뉴스, 블로그 글 등
-3. observation: 특정 시점에 관측한 값은 무엇인가?
-4. assessment: 사람이 또는 LLM이 해석한 의미와 다음 액션은 무엇인가?
-
-이 네 가지를 섞어두면 나중에 업데이트가 어려워진다. 예를 들어 “LangGraph”라는 item은 하나지만, 관측값은 매일 바뀐다. 오늘의 star 수, 이번 주 release, 다음 달 changelog는 모두 다른 observation이다. 반면 “우리 프로젝트에 쓸 만하다”는 assessment는 관측값이 아니라 해석이다.
-
-그래서 SQLite 스키마는 이런 방향이 좋다.
+- `sources`: 정보의 출처와 수집 주기
+- `items`: 레포, 논문, 뉴스 글, 해커톤 같은 추적 대상
+- `observations`: star 수, 댓글 수, 최신 release처럼 특정 시점에 관측한 값
+- `change_events`: release, 논문 업데이트, 새 공모전 공지 같은 변화 사건
+- `assessments`: 유효성, 다음 행동, 지식 승격 여부를 판단한 결과
 
 ```sql
 -- 어디서 온 정보인가
@@ -282,46 +220,68 @@ CREATE TABLE assessments (
 );
 ```
 
-이렇게 나누는 이유는 단순하다.
+이 구조에서는 모델이나 프레임워크의 status를 `adopted`에서 `stale` 또는 `superseded`로 바꾸고 이유를 `rationale`에 남길 수 있다. 앞에서 말한 `last_verified_at`은 item별로 가장 최근의 `assessed_at`에서 구한다. 최근 30일의 star 증가량은 다음 query로 구한다.
 
-- `items`는 “대상”이다. LangGraph, 특정 논문, 특정 뉴스 글, 특정 해커톤 같은 것.
-- `observations`는 “시간에 따른 숫자/상태”다. star 수, 댓글 수, 최신 release 같은 것.
-- `change_events`는 “변화 사건”이다. release, changelog, 논문 업데이트, 큰 뉴스 언급, 새 공모전/설명회 공지 같은 것.
-- `assessments`는 “해석”이다. 지금도 유효한가, 써볼 것인가, 지식으로 승격할 것인가.
+```sql
+WITH recent AS (
+  SELECT item_id,
+         CAST(metric_value AS INTEGER) AS stars,
+         ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY observed_at) AS from_first,
+         ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY observed_at DESC) AS from_last
+  FROM observations
+  WHERE metric_name = 'stars'
+    AND observed_at >= date('now', '-30 days')
+)
+SELECT i.canonical_id,
+       MAX(CASE WHEN from_last = 1 THEN stars END)
+         - MAX(CASE WHEN from_first = 1 THEN stars END) AS star_delta
+FROM recent AS r
+JOIN items AS i ON i.id = r.item_id
+GROUP BY i.id
+ORDER BY star_delta DESC;
+```
 
-이 분리를 해두면 “예전에는 맞았지만 지금은 아닌 지식”을 다룰 수 있다. 예를 들어 어떤 모델이나 프레임워크의 status를 `adopted`에서 `stale` 또는 `superseded`로 바꿀 수 있고, 그 이유를 `rationale`에 남길 수 있다.
-
----
-
-## Scoring은 순위를 정하려는 게 아니라 업데이트 대상을 고르려는 것
-
-점수화는 “무엇이 최고인가”를 정하려는 목적이 아니다. 더 중요한 목적은 **무엇을 다시 봐야 하는가**를 고르는 것이다.
-
-![[assets/tech-intelligence-radar-scoring.svg]]
-
-추천하는 판단 축은 다음과 같다.
-
-| Dimension | 질문 |
-|---|---|
-| Relevance | 내 관심사나 프로젝트와 연결되는가? |
-| Novelty | 새로 나온 변화인가, 단순 반복인가? |
-| Momentum | 관심과 활동이 증가하고 있는가? |
-| Maturity delta | 문서, 예제, release, benchmark가 좋아지고 있는가? |
-| Trust | maintainer, 기관, 논문, 실제 사용 사례가 신뢰할 만한가? |
-| Decay risk | 예전 지식을 업데이트해야 할 정도로 변화가 큰가? |
-| Actionability | 지금 spike/adopt/reference/apply/attend 중 하나로 이어질 수 있는가? |
-
-특히 `decay risk`가 중요하다. 기술 정보 레이더는 새로운 것을 찾는 시스템이기도 하지만, **기존 지식의 유효성을 재검증하는 시스템**이기도 하다.
+이 query는 30일 구간 안의 첫 관측값과 마지막 관측값을 뺀다. 수집을 시작한 지 30일이 안 된 레포는 실제 관측 기간의 증가량만 나온다.
 
 ---
 
-## Digest는 “많이 읽게”가 아니라 “판단하게” 만들어야 한다
+## 다시 볼 항목을 고르는 점수 기준
 
-매일 긴 리포트를 보내면 실패한다. 매일은 긴급 변화만, 매주는 의사결정만 보여주는 것이 좋다.
+점수는 다시 볼 항목을 고르는 데 쓴다. 가중치는 다음 값에서 시작하고 digest 피드백을 보며 조정한다.
 
-![[assets/tech-intelligence-radar-digest.svg]]
+| 기준 | 시작 가중치 | 판단 내용 |
+|---|---:|---|
+| Relevance | 30% | 내 관심사나 프로젝트와의 연결 |
+| Maturity delta | 25% | 문서, 예제, release, benchmark의 개선 |
+| Momentum | 15% | star 증가 속도, 언급량 등 관심과 활동의 증가 |
+| Trust | 15% | maintainer, 기관, 논문, 라이선스, 실제 사용 사례의 신뢰도 |
+| Cost/Risk | 15% | 설치, API, migration 부담 |
+| Novelty | 별도 확인 | 단순 반복이 아닌 새로운 변화 |
+| Decay risk | 별도 확인 | 기존 지식을 업데이트해야 할 만큼 큰 변화 |
+| Actionability | 별도 확인 | spike, adopt, reference, apply, attend로 이어질 가능성 |
+
+새 레포는 Momentum을, 이미 추적하던 레포는 changelog와 Maturity delta를 더 크게 반영한다. star가 급증했다는 이유만으로 spike 대상으로 올리지 않고, changelog에 예제, migration guide, 보안 수정이나 breaking change가 있는지 함께 본다. Decay risk는 새 후보를 찾는 다른 기준과 달리 기존 지식의 재검증 대상을 고르는 기준이다.
+
+---
+
+## 판단에 필요한 정보만 담는 digest
+
+매일 긴 리포트를 보내면 읽지 않게 된다. 급한 변화와 마감이 가까운 일정은 daily alert로 짧게 알리고, 나머지는 weekly digest에서 결정한다. 사람이 고른 조치는 다시 저장해 다음 주 점수에 반영한다.
+
+```mermaid
+flowchart TB
+  A["감지한 변화"] --> B{"긴급한 변화나<br/>임박한 마감"}
+  B -->|있음| C["Daily alert"]
+  B -->|없음| D["Weekly digest"]
+  C --> E["사람이 조치 선택"]
+  D --> E
+  E --> F["상태와 다음 행동 저장"]
+  F -->|다음 점수에 반영| A
+```
 
 ### Daily alert
+
+보안 수정과 breaking change를 맨 위에 두고, 의미 있는 변화와 마감이 가까운 일정은 짧게 덧붙인다.
 
 ```markdown
 # Daily Technical Radar
@@ -343,6 +303,8 @@ CREATE TABLE assessments (
 
 ### Weekly digest
 
+기존 추적 대상의 변화, 새 후보, 이번 주에 할 일 1~3개를 보여준다.
+
 ```markdown
 # Weekly Technical Intelligence
 
@@ -361,47 +323,34 @@ CREATE TABLE assessments (
 - [ ] 해커톤/공모전 D-day 항목 중 지원할 것과 무시할 것 결정
 ```
 
----
+### 근거와 피드백
 
-## 지식으로 승격하는 순간
+항목마다 원문 링크, 중요하다고 본 이유, 추천 조치를 함께 적는다. 중요도가 낮은 항목도 아래에 남겨야 사용자가 분류를 고쳐줄 수 있다.
 
-모든 signal이 지식이 되는 것은 아니다. 하지만 다음 조건을 만족하면 knowledge base로 승격해야 한다.
+```markdown
+## 중요하게 볼 것
+1. owner/repo — release에 migration guide와 breaking change가 같이 포함됨
+   - 링크: https://github.com/owner/repo/releases/tag/v1.0.0
+   - 왜 중요함: 기존 사용자는 업그레이드 리스크가 있고, 새 사용자는 API 안정화 신호로 볼 수 있음
+   - 추천: 1시간 spike
 
-| 승격 조건 | 예시 |
-|---|---|
-| 반복 등장 | 여러 주 동안 같은 프레임워크가 계속 언급됨 |
-| 실험 완료 | spike 결과 실제 장단점이 확인됨 |
-| 의사결정 영향 | 도입/보류/대체 결정에 영향을 줌 |
-| 비교 가치 | 여러 도구를 비교하는 기준이 됨 |
-| 이벤트에서 나온 durable signal | 공모전 주제나 설명회 내용이 반복되는 시장 수요/정책 방향을 보여줌 |
-| 기존 지식 갱신 | 예전 판단이 더 이상 맞지 않음 |
+## 나머지 수집 항목
+- Paper A — 새 benchmark 제안. 구현체는 아직 없음. 링크: ...
+- Blog B — maintainer roadmap 언급. 당장 액션은 없음. 링크: ...
+- Event C — 접수 마감 D-14. 관심 낮음. 링크: ...
+```
 
-이때 지식 위키에는 단순 링크가 아니라 다음 내용이 들어가야 한다.
-
-- 현재 판단
-- 판단 근거
-- 마지막 검증일
-- confidence
-- 언제 다시 볼지
-- 무엇에 의해 supersede될 수 있는지
-
-지식은 저장보다 업데이트가 어렵다. 그래서 처음부터 `last_verified_at`, `valid_until`, `superseded_by` 같은 개념을 넣어야 한다.
+"이건 중요하지 않다", "이 source는 계속 봐야 한다", "이런 건 spike 후보로 올려달라" 같은 피드백은 다음 digest의 점수와 source 우선순위에 반영한다.
 
 ---
 
-## 시작 로드맵
+## 시작 순서
 
-처음부터 4주짜리 프로젝트처럼 크게 설계하면 오히려 손이 안 간다. 이 레이더는 “완성된 시스템을 한 번에 만든다”보다 **작게 수집하고, 실제로 읽어보고, 피드백으로 필터를 고치는 방식**으로 시작하는 편이 낫다.
+처음부터 4주짜리 프로젝트로 크게 설계하면 오히려 손이 안 간다. 작게 수집해 직접 읽어보고, 피드백으로 필터를 고치는 방식이 낫다.
 
-### 1. 먼저 링크 inbox를 만든다
+### 1. 링크 inbox 만들기
 
-처음 할 일은 자동화가 아니라 저장 위치를 정하는 것이다.
-
-- GitHub repo, release, changelog, paper, blog, HN/GeekNews 글, 이벤트 페이지 URL을 모두 같은 inbox에 넣는다.
-- 링크만 넣지 말고 `왜 저장했는지`를 한 줄로 적는다.
-- 처음에는 “좋은 정보”만 넣으려고 하지 않는다. 나중에 버릴 수 있어야 필터가 좋아진다.
-
-예시:
+GitHub repo, release, changelog, paper, blog, HN/GeekNews 글, 이벤트 페이지 URL을 모두 같은 inbox에 넣고 저장한 이유를 한 줄로 적는다. 처음에는 좋은 정보만 고르려고 하지 않는다. 버린 항목이 있어야 필터 기준을 고칠 수 있다.
 
 ```yaml
 - title: "owner/repo v1.0 release"
@@ -411,40 +360,17 @@ CREATE TABLE assessments (
   first_seen_at: 2026-05-18
 ```
 
-### 2. 하루에 한 번 중요한 것만 따로 뽑는다
+### 2. 하루에 한 번 중요한 항목 고르기
 
-수집된 링크를 전부 읽게 만들면 실패한다. 매일 볼 화면은 짧아야 한다.
+수집한 링크를 전부 읽으려 하지 말고, 앞의 digest 형식에 맞춰 중요한 항목과 나머지를 나눈다. 이 단계의 피드백으로 source의 신뢰도, 낮출 키워드, spike 후보의 기준을 정한다.
 
-```markdown
-## 오늘 중요하게 볼 것
-1. owner/repo
-   - 링크: ...
-   - 이유: security fix + breaking change
-   - 추천: 기존 사용 여부 확인
+### 3. 링크가 쌓이면 SQLite로 옮기기
 
-## 나머지 수집 항목
-- Paper A — 구현체 없음. 일단 monitor. 링크: ...
-- Blog B — roadmap 참고용. 링크: ...
-- Event C — D-21. 관심 낮음. 링크: ...
-```
+링크가 20~30개를 넘어가면 Markdown/YAML만으로는 이전 상태와 비교하기 어려워진다. 이때 inbox에서 반복되는 필드를 확인해 앞의 테이블로 옮긴다.
 
-핵심은 “나머지”도 완전히 숨기지 않는 것이다. 그래야 사용자가 중요도 판단을 고쳐줄 수 있다. 계속 피드백을 받으면 어떤 source를 더 믿을지, 어떤 키워드를 낮출지, 어떤 항목을 spike 후보로 올릴지 점점 좋아진다.
+### 4. Digest를 action queue와 연결하기
 
-### 3. SQLite는 링크가 쌓이기 시작하면 붙인다
-
-링크가 20~30개를 넘어가면 Markdown/YAML만으로는 이전 상태와 비교하기 어려워진다. 그때 SQLite로 옮긴다.
-
-- `sources`: 어디서 왔는가
-- `items`: 무엇에 대한 정보인가
-- `observations`: 특정 시점에 본 값은 무엇인가
-- `change_events`: release, changelog, 새 논문, 이벤트 공지 같은 변화
-- `assessments`: 그래서 지금 무엇을 할 것인가
-
-이 순서가 자연스럽다. DB를 먼저 설계하는 것이 아니라, 실제 inbox에서 반복되는 필드가 보이면 테이블로 굳힌다.
-
-### 4. Digest를 action queue와 연결한다
-
-마지막으로 digest가 단순 요약에서 끝나지 않게 만든다. 각 중요 항목은 다음 중 하나로 끝나야 한다.
+중요 항목마다 다음 중 하나의 조치를 정한다.
 
 - `spike`: 직접 1~3시간 써본다.
 - `adopt`: 도입 계획이나 ADR로 넘긴다.
@@ -454,27 +380,4 @@ CREATE TABLE assessments (
 - `ignore`: 왜 버리는지 짧게 남긴다.
 - `promote_to_knowledge`: 반복적으로 중요해진 항목만 위키로 승격한다.
 
-처음 버전의 목표는 “자동화된 완벽한 레이더”가 아니다. 목표는 **링크와 근거를 잃지 않으면서, 중요한 것과 나머지를 구분해 보여주고, 사용자의 피드백으로 다음 digest가 더 좋아지는 루프**를 만드는 것이다.
-
----
-
-## 마무리
-
-지금 필요한 것은 “좋은 레포 목록”이 아니다. 레포, 논문, 뉴스, 블로그, 소셜, 공모전/해커톤/설명회, 내부 실험까지 포함해서 **계속 변하는 기술 정보와 실행 기회를 추적하고 재평가하는 시스템**이다.
-
-이 시스템의 목적은 더 많은 정보를 쌓는 것이 아니라 다음 질문에 답하는 것이다.
-
-1. 새로 봐야 할 것은 무엇인가?
-2. 기존에 알던 것 중 무엇이 변했는가?
-3. 예전 지식 중 무엇이 낡았는가?
-4. 이번 주에 실험하거나 공유하거나 지원/참석할 것은 무엇인가?
-5. 장기 지식으로 승격하거나 업데이트할 것은 무엇인가?
-
-기술 변화가 빨라질수록 중요한 것은 한 번의 정리가 아니라 **계속 업데이트되는 판단 구조**다.
-
-```text
-external signals → intelligence feed → action queue → knowledge promotion/update
-                         ↘ event reminder / apply-attend decision
-```
-
-이렇게 나누면 정보 과부하를 줄이면서도, 필요한 지식은 계속 살아 있게 만들 수 있다.
+첫 버전에서는 링크와 근거를 잃지 않고, 중요한 항목과 나머지를 구분하고, 사용자의 피드백을 다음 digest에 반영하는 데까지만 만든다.

@@ -18,92 +18,44 @@ tags:
   - keda
 draft: false
 enableToc: true
-description: 챗은 빨라야 하고 long-running 작업은 끊겨도 이어져야 한다. 두 요구를 한 시스템에서 어떻게 reconcile하는가 - 흔한 dual-path 구현의 한계부터 LangGraph Platform / OpenAI Responses / Vercel AI SDK / Cloudflare Agents의 패턴, 그리고 정반대로 가는 OpenAI Realtime까지.
-summary: "LLM 에이전트 플랫폼은 두 가지 상반된 요구를 동시에 만족해야 한다. 짧은 챗은 200ms 안에 첫 토큰이 나와야 하고, 분 단위로 도는 long-running 작업은 사용자가 탭을 닫고 돌아와도 이어 봐야 한다. 업계는 워크로드별로 4개 패턴이 갈려있고, 단일 표준은 없다. FastAPI + LangGraph + ARQ + Redis 스택에서 multi-minute agent 워크로드에 맞는 패턴을 어떻게 고를지 정리한다."
+description: 짧은 챗의 빠른 첫 토큰과 긴 작업의 재접속을 한 시스템에서 만족시키는 방법을 정리한다. LangGraph Platform, OpenAI Responses, Cloudflare Agents, Vercel AI SDK, OpenAI Realtime의 구조를 비교하고 FastAPI, LangGraph, Redis 스택에서 쓸 구조와 Kubernetes 운영 기준을 제안한다.
+summary: "LLM 에이전트 플랫폼에서 짧은 챗은 200ms 안에 첫 토큰이 나와야 하고, 분 단위 작업은 사용자가 탭을 닫았다 돌아와도 이어 볼 수 있어야 한다. 재접속이 필요한 run은 worker에서 실행하고 이벤트를 cursor로 읽는 로그에 남기는 구조를 권한다. 끊기면 다시 물어도 되는 챗은 inline SSE로 두어도 된다."
 published: 2026-04-29
-modified: 2026-05-10
+modified: 2026-12-23
 ---
 
-LLM 에이전트 플랫폼은 200ms 안에 첫 토큰이 나와야 하는 짧은 챗과, 수 분이 걸리면서도 사용자가 탭을 닫았다 돌아오면 진행 상황이 이어져야 하는 long-running 작업을 같은 인프라에서 다뤄야 한다. 이 글은 두 요구를 함께 만족시키는 스트리밍·durability 구조를 LangGraph Platform, OpenAI Responses background, Inngest+Mastra, Cloudflare Agents 같은 production 사례와 비교하고, 워크로드별 권고와 K8s 운영 방법까지 정리한다.
+LLM 에이전트 플랫폼은 성격이 다른 두 작업을 함께 다룬다. 짧은 챗은 200ms 안에 첫 토큰이 나와야 하고, RFP 문서 파싱이나 multi-step agent처럼 수 분이 걸리는 작업은 사용자가 탭을 닫았다 돌아와도 진행 상황이 이어져야 한다.
 
-## TL;DR
+재접속이 필요한 run은 모두 백그라운드 worker에서 실행하고, 발생한 이벤트를 run마다 하나씩 둔 로그에 순서대로 남기는 구조를 권한다. 클라이언트는 마지막으로 받은 위치(cursor)를 보내 그다음 이벤트부터 받는다. 챗이 끊겼을 때 다시 물어도 되는 서비스라면 챗은 웹 프로세스에서 바로 스트리밍해도 된다.
 
-- "단일 업계 표준"은 없다. 워크로드별로 4개 패턴(worker pool / actor-as-handler / inline-stateless / 장기 WebSocket)이 갈려있고, 동시에 OpenAI Realtime처럼 정반대 방향으로 가는 흐름도 있다
-- **multi-minute agent platform 진영**에서 LangGraph Platform / OpenAI Responses background / Inngest+Mastra는 **worker 통합 + central durable log + cursor resume**으로 수렴. Cloudflare Agents는 **actor-as-handler + actor-local persistence (DO + SQLite)**로 같은 문제를 다른 방식으로 푼다.
-- 흔한 dual-path 구현(inline SSE 챗 + worker + Redis pub/sub + List buffer)은 이 패턴의 약화된 재구현이며, durable cursor-addressable log를 깔끔하게 만들면 다 풀린다
-- TTF 페널티는 추정 ~10–30ms (LLM TTF 200–800ms 대비 3–5%), **챗/heavy 큐만 분리하면** 챗 UX는 거의 그대로 (실측 benchmark는 별도 필요)
-- OSS 진영은 자체 구현(ARQ + Redis Streams) 외에 **Aegra**(Apache-2.0)가 LangGraph Platform OSS port로 같은 패턴을 이미 구현했다. 새로 짜는 입장에선 둘 중 선택
-- 운영(K8s) 관점에선 **KEDA Redis Lists scaler로 worker backlog 기반 autoscale + Control/Data/Integration plane 격리 + run 상태 전이 표준(terminal exactly-once)**이 필수 보강 사항
+## 워크로드별 선택 기준
 
-## 들어가며
+| 워크로드 | 권하는 구조 | 감수할 점 |
+|---|---|---|
+| 끊기면 다시 묻는 단발성 Q&A | 챗은 웹 프로세스에서 inline SSE, 긴 작업만 worker | 실행 경로 두 개를 유지 |
+| 여러 탭과 기기에서 이어 보는 챗 + 분 단위 agent | 모든 run을 worker로 보내고 이벤트 로그에서 재전송 | 첫 토큰이 약 10–30ms 늦어짐(추정), 챗과 긴 작업의 큐 분리 필수 |
+| voice, 지연에 민감한 tool loop | 장기 WebSocket 연결 | 연결 상태를 서버 메모리에 보관 |
+| edge runtime, 세션 단위 강한 일관성 | 세션별 actor와 actor 내부 저장소 | Cloudflare Durable Objects 같은 실행 환경 필요 |
 
-LLM 에이전트 플랫폼을 만들다 보면 결국 두 종류의 작업을 같은 인프라에서 다뤄야 한다.
+아래 내용은 두 번째 행, 즉 챗과 분 단위 agent를 함께 운영하고 챗도 이어 볼 수 있어야 하는 경우를 기준으로 한다.
 
-- **짧은 챗**: 사용자가 질문하면 200ms 안에 첫 토큰이 나와야 한다. 끝나면 끝.
-- **Long-running 작업**: RFP 문서 파싱, multi-step agent 실행 등 수 분이 걸리는 작업. 사용자가 탭을 닫고 다른 화면에 갔다가 돌아와도 진행 상황이 이어져야 한다.
+## 실행 경로를 둘로 나눈 구조의 문제
 
-직관적으로는 **두 경로가 다른 게 자연스럽다.** 챗은 SSE로 직속 스트리밍, 긴 작업은 백그라운드 큐. 많은 스택이 그렇게 시작한다.
+FastAPI, LangGraph, ARQ, Redis, PostgreSQL을 쓰는 스택은 대개 챗과 긴 작업의 실행 경로를 나누는 데서 시작한다. 이벤트를 Redis에 남기는 쪽은 worker 경로뿐이라, 챗은 탭을 닫으면 run을 잃는다.
 
-```graphviz
-digraph current_architecture {
-  rankdir=LR;
-  bgcolor="transparent";
-  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#f5f5f5"];
-  edge [fontname="Helvetica", fontsize=10];
-
-  subgraph cluster_chat {
-    label="경로 A: inline SSE 챗";
-    style=dashed;
-    color="#888";
-    fontname="Helvetica";
-
-    chat_user [label="사용자\n(챗)"];
-    chat_api [label="FastAPI\ninline SSE"];
-    chat_graph [label="graph.astream()", fillcolor="#e0e8ff"];
-    chat_end [label="탭 닫으면\nrun 잃음", shape=note, fillcolor="#ffe0e0"];
-
-    chat_user -> chat_api -> chat_graph -> chat_end;
-  }
-
-  subgraph cluster_long {
-    label="경로 B: ARQ background";
-    style=dashed;
-    color="#888";
-    fontname="Helvetica";
-
-    long_user [label="사용자\n(긴 작업)"];
-    arq [label="ARQ enqueue", fillcolor="#fff0e0"];
-    worker [label="Worker"];
-    redis [label="Redis pub/sub\n+ List buffer\n(TTL 300s)", shape=cylinder, fillcolor="#e0f0ff"];
-    join [label="join_stream\n으로 재합류", shape=note, fillcolor="#e0ffe0"];
-
-    long_user -> arq -> worker -> redis -> join;
-  }
-}
+```mermaid
+flowchart TB
+  U[클라이언트] -->|챗| A[웹 프로세스에서<br/>graph 실행]
+  A -->|SSE| X[연결이 끊기면<br/>run 중단]
+  U -->|긴 작업| Q[ARQ 큐]
+  Q --> W[Worker에서<br/>graph 실행]
+  W -->|이벤트 저장| R[(Redis)]
+  R -->|join_stream| Y[다시 접속해<br/>이어 보기]
 ```
 
-그런데 이 분기를 두고 작업하다 보면 자연스럽게 의문이 든다.
+### 챗: 웹 프로세스에서 바로 스트리밍
 
-> 그냥 다 백그라운드 경로로 보내면 안 되나? 그러면 챗도 탭 갔다 와도 스트리밍 이어보일 텐데.
-
-이 글은 그 의문에서 출발해서 **production 시스템들이 어떤 답을 냈는지**까지 따라간 기록이다.
-
----
-
-## 흔한 dual-path 구현
-
-전형적인 LLM 에이전트 스택 (FastAPI + LangGraph + ARQ + Redis + PostgreSQL)에서 위의 두 요구를 분리하면 자연스럽게 두 가지 실행 경로가 생긴다.
-
-### 경로 A: inline SSE 챗
-
-```python
-@router.post("/threads/{thread_id}/runs/stream")
-async def stream_run(...):
-    run_id, event_gen = await run_manager.stream_run(...)
-    return EventSourceResponse(event_gen)
-```
-
-내부에서 `graph.astream()`을 web 프로세스에서 직접 돌리고, 청크가 나올 때마다 SSE로 yield한다.
+`graph.astream()`을 웹 프로세스에서 직접 돌리고, 청크가 나올 때마다 SSE로 보낸다.
 
 ```python
 async for chunk in graph.astream(graph_input, config=lg_config, ...):
@@ -112,21 +64,11 @@ async for chunk in graph.astream(graph_input, config=lg_config, ...):
     yield format_stream_event(modes[0], chunk)
 ```
 
-특징:
-- 큐 안 거침 - web 프로세스가 직접 graph 실행
-- 이벤트는 **어디에도 영속되지 않음**
-- SSE 끊기면 `GeneratorExit` → run = `interrupted` → 끝
+큐를 거치지 않아 빠르지만 이벤트가 어디에도 저장되지 않는다. SSE 연결이 끊기면 `GeneratorExit`가 발생하고 run은 `interrupted` 상태로 끝난다.
 
-### 경로 B: ARQ background
+### 긴 작업: ARQ worker와 Redis 버퍼
 
-```python
-async def create_run(...):
-    run_record = await self.db.runs.create(..., status="pending")
-    await self.arq_pool.enqueue_job("execute_run", run_id, ...)
-    return run_record
-```
-
-워커가 잡아서 `graph.astream()`을 돌리고, 청크마다 Redis에 publish + buffer 적재.
+웹 프로세스는 run을 `pending`으로 기록하고 ARQ에 넣은 뒤 바로 응답한다. worker는 청크마다 Redis pub/sub으로 발행하고 List 버퍼에도 넣는다.
 
 ```python
 # (worker 측 가상 코드)
@@ -134,7 +76,7 @@ await redis.publish(f"run:{run_id}:events", json.dumps(event))
 await redis.rpush(f"run:{run_id}:buffer", json.dumps(event))
 ```
 
-클라이언트는 `join_stream()`으로 합류:
+클라이언트는 `join_stream()`으로 합류한다.
 
 ```python
 async def join_stream(self, thread_id, run_id):
@@ -152,114 +94,32 @@ async def join_stream(self, thread_id, run_id):
             yield json.loads(msg["data"])
 ```
 
-특징:
-- 워커가 실행, web은 SSE forwarder
-- 이벤트가 Redis에 영속 (TTL 300s)
-- 어떤 클라이언트든 `join_stream`으로 합류 가능
-- 탭 닫고 돌아와도 OK
+이벤트가 Redis에 남아 있는 동안(TTL 300s)은 어떤 클라이언트든 다시 합류할 수 있다.
 
----
+### 챗에도 같은 버퍼를 붙일 때 생기는 문제
 
-## 단순한 질문: "왜 다 create로 안 하지?"
+이 구조를 두고 작업하다 보면 "그냥 다 백그라운드 경로로 보내면 안 되나?"라는 의문이 든다. 그 변경이 부담스러워 inline 챗도 같은 Redis 버퍼에 발행하도록 고치면 재접속은 되지만 다음 문제가 남는다.
 
-답: 그래도 된다. **그게 사실 표준이다.** 다만 그 결정에는 진짜 비용이 있다.
+| 문제 | 원인 |
+|---|---|
+| 중복 구현 | `stream_run`(web)과 `execute_run`(worker)에 같은 발행 로직이 있어, 한쪽 포맷만 바뀌면 어긋난다 |
+| 중복 수신 | `join_stream`은 `subscribe → lrange → listen` 순서다. subscribe와 lrange 사이에 발행된 이벤트는 버퍼와 pub/sub 양쪽에서 온다 |
+| cursor 없음 | `lrange 0 -1`은 버퍼 전체를 돌려준다. "50번 이후만" 요청할 수 없어 재접속할 때마다 처음부터 받는다 |
+| 메모리 증가 | List에 trim 정책이 없다. `_BUFFER_TTL = 300` 상수가 있어도 `EXPIRE`를 호출하지 않으면 적용되지 않는다 |
+| 발행과 저장의 불일치 | `publish`와 `rpush`가 별개 명령이라 사이에서 실패하면 한쪽에만 남는다 |
 
-### 비용 1: TTF (Time To First Token) 홉
+## Redis Streams로 이벤트 로그 만들기
 
-inline 경로는 HTTP request → graph 직행. worker 경로는:
-
-```graphviz
-digraph ttf_breakdown {
-  rankdir=TB;
-  bgcolor="transparent";
-  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#f5f5f5"];
-  edge [fontname="Helvetica", fontsize=10];
-
-  http   [label="HTTP request"];
-  db     [label="DB insert run\n(5–10ms)"];
-  enq    [label="ARQ enqueue (LPUSH)\n(2–5ms)", fillcolor="#fff0e0"];
-  pickup [label="Worker BLPOP wakeup\n(1–5ms)", fillcolor="#fff0e0"];
-  setup  [label="Worker graph 셋업\n(5–20ms)"];
-  llm    [label="LLM 첫 토큰\n(200–800ms)\n← 지배적", fillcolor="#fff0a0"];
-  xadd   [label="XADD\n(1–2ms)", fillcolor="#e0f0ff"];
-  xread  [label="SSE forwarder XREAD\n(1–5ms)", fillcolor="#e0f0ff"];
-  client [label="클라이언트 도달", fillcolor="#e0ffe0"];
-
-  http -> db -> enq -> pickup -> setup -> llm -> xadd -> xread -> client;
-}
-```
-
-순 추가 비용은 **~10–30ms**. LLM TTF가 200–800ms로 지배적이라 상대값으로는 **3–5%**. 사람이 인지하기 어려운 영역.
-
-### 비용 2: 워커 starvation
-
-진짜 위험은 홉 자체가 아니다. 워커가 분 단위 작업에 잡혀있으면 **챗 TTF = 그 시간만큼**. 이게 inline 경로가 가진 진짜 advantage - 이런 상황이 구조적으로 발생할 수 없다.
-
-worker 일원화가 작동하려면 **무조건 큐 분리**가 필요하다.
-
-```
-chat_fast queue  → max_jobs 50–100 (LLM은 I/O bound, 워커당 동시성 충분)
-heavy queue      → max_jobs 낮음, dedicated worker
-```
-
-큐 분리 안 하면 worker 일원화는 inline보다 **전 영역에서 더 나쁘다.**
-
----
-
-## 첫 번째 답: dual-publish 땜빵
-
-worker 일원화가 너무 큰 변경이라면, 가장 작은 패치는 inline `stream_run`도 같은 Redis 버퍼에 publish하게 만드는 것.
-
-```python
-async for chunk in graph.astream(...):
-    event = format_stream_event(modes[0], chunk)
-    await self.redis.publish(f"run:{run_id}:events", json.dumps(event))
-    await self.redis.rpush(f"run:{run_id}:buffer", json.dumps(event))
-    yield event
-```
-
-이렇게 하면 inline 챗도 `join_stream`으로 재합류 가능해진다. 탭 닫고 돌아와도 OK.
-
-근데 자세히 보면 **다섯 가지 문제**가 깔려있다.
-
-### 문제 1: drift 위험
-
-`stream_run`(web)과 `execute_run`(worker)에 같은 publish 로직이 두 번 작성된다. 한쪽 포맷터가 바뀌면 다른 쪽도 같이 바꿔야 함. 시간이 지나면 반드시 어긋난다.
-
-### 문제 2: dup race
-
-`join_stream`의 순서는 `subscribe → lrange → listen`이다. 그런데 subscribe 이후 lrange 이전에 publish된 이벤트는 **buffer와 pub/sub 양쪽에 들어있다.** 클라이언트가 같은 청크를 두 번 받음.
-
-### 문제 3: cursor 없음
-
-`lrange 0 -1`은 buffer를 통째로 dump한다. "내가 #50까지 봤으니 그 이후만 줘"가 안 됨. 재연결 시 항상 전체 replay.
-
-### 문제 4: MAXLEN 없음
-
-Chat 토큰 스트림은 수천 청크가 가능한데 List에 trim 정책이 없으면 메모리 무한 증가. `_BUFFER_TTL = 300` 상수가 있어도 `EXPIRE` 호출이 없으면 적용 안 됨.
-
-### 문제 5: atomic 아님
-
-`publish` + `rpush`는 2 ops다. 사이에서 fail하면 inconsistent. publish는 됐는데 buffer에 안 남거나, buffer에 남았는데 listener에는 도달 안 하거나.
-
----
-
-## 두 번째 답: Redis Streams
-
-위 다섯 가지가 사실 **Redis Streams를 약화된 의미로 재구현하다 생긴 문제**다.
+중복 구현을 제외한 네 문제는 pub/sub과 List를 조합해 이벤트 로그를 흉내 내면서 생긴다. [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/)는 저장, 실시간 전달, cursor를 한 자료구조에서 제공하므로, producer 하나가 쓰고 짧게 붙는 여러 consumer가 중간부터 읽는 이 용도에 맞는다.
 
 | | Pub/Sub + List | Streams |
 |---|---|---|
-| 영속성 | List는 살지만 fire-and-forget | 명시적 trim까지 |
-| Late join replay | 수동 (lrange) | `XREAD` from any ID |
-| Cursor | 없음 | entry ID가 native cursor |
-| MAXLEN | 수동 LTRIM | `XADD MAXLEN ~ N` |
-| Worker crash 후 미배달 event 복구 | List는 살지만 ack 없음 | consumer group(`XREADGROUP`+`XACK`) 패턴일 때만 `XPENDING`/`XCLAIM`으로 복구. 아래 예시처럼 `XREAD` 단순 사용은 log persistence/replay만 제공 |
-| Atomic publish+persist | 2 ops | 1 op |
-
-[Redis 공식 docs](https://redis.io/docs/latest/develop/data-types/streams/) 기준 우리 패턴 - *"한 producer + 다수의 짧은 consumer + late join with replay"* - 은 **Streams 교과서적 fit**이다.
-
-코드 변경은 이 정도:
+| 영속성 | List에는 남지만 pub/sub 메시지는 사라짐 | trim하거나 만료될 때까지 유지 |
+| 늦은 합류 | `lrange`로 직접 구현 | 원하는 ID부터 `XREAD` |
+| Cursor | 없음 | entry ID |
+| 길이 제한 | `LTRIM` 직접 호출 | `XADD MAXLEN ~ N` |
+| 발행과 저장 | 명령 2개 | 명령 1개 |
+| Worker crash 후 미배달 이벤트 | List에는 남지만 ack 없음 | consumer group(`XREADGROUP`+`XACK`)을 쓸 때만 `XPENDING`/`XCLAIM`으로 복구. 아래처럼 `XREAD`만 쓰면 저장과 재전송만 제공 |
 
 ```python
 # Worker (publish)
@@ -285,293 +145,156 @@ while True:
             last_id = entry_id
 ```
 
-dup race, MAXLEN, cursor, atomic 다섯 문제가 한 번에 사라진다.
+`Last-Event-ID` 헤더는 브라우저의 `EventSource`가 [자동으로 재연결할 때](https://html.spec.whatwg.org/multipage/server-sent-events.html) 보낸다. 탭을 닫았다 새로 연 경우에는 이 값이 없으므로, 클라이언트가 마지막 ID를 저장해 두었다가 쿼리 파라미터로 넘기거나 처음부터 다시 받아야 한다.
 
----
+`MAXLEN`이나 TTL로 이미 지워진 구간은 `XREAD`로 복구할 수 없다. 보관 범위를 넘겨 돌아온 사용자에게는 DB에 저장한 최종 결과를 보여준다.
 
-## 세 번째 답: 전부 worker로
+Streams로 바꿔도 실행 경로가 둘이면 발행 로직의 중복 구현은 남는다. 이 문제는 모든 run을 worker로 보내야 없어진다.
 
-Streams로 갈아타도 `stream_run`(inline)과 `execute_run`(worker) 두 경로는 여전히 따로 존재한다. 둘 다 graph를 돌리고 둘 다 Stream에 publish해야 함. drift는 줄지만 **두 실행 경로** 자체가 본질적인 비용이다.
+## 모든 run을 worker로 보낼 때의 비용
 
-진짜 최종 형태는 inline 경로를 통째로 없애고 **모든 run이 worker를 통과**하게 하는 것.
+### 첫 토큰 지연
+
+worker 경로에는 큐와 이벤트 로그를 거치는 단계가 더해진다. 아래 값은 모두 추정치다.
+
+| 단계 | 추정 시간 |
+|---|---:|
+| DB에 run 기록 | 5–10ms |
+| 큐에 넣기 | 2–5ms |
+| worker가 꺼내기(`BLPOP` 기준) | 1–5ms |
+| worker에서 graph 준비 | 5–20ms |
+| LLM 첫 토큰 | 200–800ms |
+| `XADD` | 1–2ms |
+| SSE 서버의 `XREAD` | 1–5ms |
+
+LLM을 뺀 단계를 모두 더하면 15–47ms지만, run 기록과 graph 준비는 inline 경로에도 있다. 순수하게 늘어나는 시간은 약 10–30ms로 추정한다. LLM 첫 토큰이 200–800ms라면 대체로 3–5%이고, 첫 토큰이 200ms로 빠르면서 추가 시간이 30ms인 불리한 조합에서는 15%다.
+
+이 추정은 worker가 놀고 있고, DB와 Redis가 같은 AZ에 있고, 큐가 새 작업을 바로 알려 준다는 가정에서만 성립한다. 직접 잰 값이 아니므로 도입 전에 자기 스택에서 실측해야 한다.
+
+ARQ는 세 번째 가정에 맞지 않는다. ARQ는 `BLPOP`으로 기다리지 않고 [sorted set을 `poll_delay` 간격으로 조회하며, 기본값이 0.5초](https://github.com/python-arq/arq/blob/main/arq/worker.py)다. 기본 설정에서는 큐에서 꺼내는 데만 최대 약 500ms가 더 걸릴 수 있으므로 챗 큐의 `poll_delay`를 줄여야 한다.
+
+### 긴 작업이 worker를 점유하는 문제
+
+지연보다 위험한 상황은 분 단위 작업이 worker를 모두 차지하는 경우다. 이때 챗의 첫 토큰은 앞 작업이 끝날 때까지 나오지 않는다. inline 경로에는 없던 문제다. 큐를 나누지 않은 채 worker로 통합하면 inline보다 나빠진다.
 
 ```
-POST /threads/{thread_id}/runs
-  → ARQ enqueue, 즉시 run_id 반환
-
-GET /threads/{thread_id}/runs/{run_id}/stream?last_event_id=...
-  → SSE. 내부:
-     XREAD BLOCK 0 STREAMS run:{run_id} <last_id>
+chat_fast queue  → max_jobs 50–100 (LLM은 I/O bound, 워커당 동시성 충분)
+heavy queue      → max_jobs 낮음, dedicated worker
 ```
 
-### 잠깐, 일반 챗까지 다 worker로?
+### 챗까지 worker로 보낼 조건
 
-이 권고는 "단순한 3초 Q&A"도 ARQ enqueue → BLPOP → worker → XADD → SSE forwarder를 통과한다는 뜻이다. 매 챗마다 +10–30ms 추가. 이게 **정말 필요한지는 product requirement에 달려있다.**
+3초면 끝나는 Q&A까지 큐를 거치게 할지는 제품 요구사항에 달려 있다.
 
-| 챗 resumability 요구 | 적절한 형태 |
+| 챗의 재접속 요구 | 적절한 구조 |
 |---|---|
-| ChatGPT/Claude.ai 같은 multi-tab/multi-device 동기화 필요 | **all-worker.** 챗도 큐 통과. TTF +10–30ms는 그 기능의 가격. |
-| 단발성 Q&A, 끊기면 다시 묻는 UX | **hybrid 정당.** inline 챗 + worker(긴 작업). 두 경로 유지. ARQ 경로의 dup race/cursor/MAXLEN만 Streams로 해결. |
+| ChatGPT/Claude.ai처럼 여러 탭과 기기에서 동기화 | 모든 run을 worker로 통합 |
+| 단발성 Q&A, 끊기면 다시 묻는 UX | inline 챗과 worker를 함께 유지. worker 경로의 이벤트 로그만 Streams로 교체 |
 
-**즉 all-worker는 "챗이 resumable해야 한다"가 product requirement일 때만 의미 있다.** 단발성 챗 위주 워크로드면 dual-path도 정당한 선택이고, 두 경로의 drift는 코드 리뷰/공유 helper로 관리할 만한 비용이다.
+두 번째 경우 두 경로의 중복은 공유 helper와 코드 리뷰로 관리할 만한 비용이다. 챗 재접속이 PRD에 있다면 PoC 단계에서 통합을 결정하는 편이 낫다. 실행 경로가 코드에 굳어진 뒤에 합치면 훨씬 비싸다.
 
-(이 글의 권고는 챗도 resumable한 케이스를 가정. 그렇지 않으면 hybrid가 맞음.)
+## Production 시스템의 네 가지 패턴
 
-근데 정말 all-worker가 표준일까? 그래서 다른 곳들이 뭘 하는지 봤다.
+공개된 시스템들은 워크로드에 따라 서로 다른 구조를 쓴다. 한 패턴이 다른 패턴을 대체하지는 않는다.
 
----
-
-## OSS 옵션: Aegra
-
-이 글의 권고 패턴(worker 통합 + per-run durable cursor log)을 **자체 구현하지 않고** OSS 패키지로 받는 옵션이 있다. [Aegra](https://github.com/ibbybuilds/aegra) (Apache-2.0, 2024~)는 LangGraph SDK contract를 OSS로 구현한다. **2026-05-10 확인 기준 v0.9.14, ~880 stars, 월 5~7 patch release 페이스** (시점에 따라 변동 가능, 도입 직전 PyPI/GitHub 직접 확인 권장).
-
-| | LangGraph Platform | Aegra |
+| 패턴 | 대표 시스템 | 적합한 워크로드 |
 |---|---|---|
-| 라이선스 | Elastic License 2.0 (OSS 비호환) | Apache-2.0 |
-| 큐 모델 | Redis Lists + BLPOP + Pub/Sub | 동일 |
-| Worker 모델 | async task (closed-source `langgraph_storage.queue`) | LocalExecutor (in-memory) / WorkerExecutor (Redis BLPOP) |
-| 배포 | LangSmith managed | self-hosted (PyPI / Docker) |
-| Studio 호환 | yes | yes |
-| 결정적 차이 | 클라우드 의존 | 단일 컨테이너로 시작 |
+| 1. Worker pool + 중앙 이벤트 로그 | LangGraph Platform, OpenAI Responses background, Inngest+Mastra | 분 단위 multi-step agent |
+| 2. Actor가 실행과 저장을 함께 담당 | Cloudflare Agents (DO + SQLite) | edge runtime, 세션 단위 강한 일관성 |
+| 3. 상태 없는 inline, 저장은 호출자 책임 | Anthropic Messages, Modal, Replicate, Baseten, Vercel AI SDK 기본 | 단발 inference, 짧은 응답 |
+| 4. 상태를 유지하는 장기 WebSocket | OpenAI Realtime, OpenAI Responses WebSocket 모드, voice agent | sub-200ms turn-taking, 지연에 민감한 tool loop |
 
-**자체 구현(ARQ + Redis Streams) vs Aegra 선택은 trade-off**:
+### 패턴 1: LangGraph Platform
 
-- **Aegra**: 빠른 시작. internals owner는 Aegra. cron/MCP/A2A 같은 부재 기능은 upstream issue([#316](https://github.com/ibbybuilds/aegra/issues/316), [#261](https://github.com/ibbybuilds/aegra/issues/261))로 양도.
-- **ARQ + Redis Streams 직접**: 우리가 owner. broker 자유, 도메인 특화 패턴 가능. 코드량 ~1500줄 자체 유지 (lease+reaper+SSE forwarder+streaming buffer).
-
-일반 chat + multi-minute agent 워크로드면 Aegra가 ROI 우위. 2026-04 이전엔 OSS LangGraph Platform 부재(이슈 [langchain-ai/langgraph#6709](https://github.com/langchain-ai/langgraph/issues/6709))로 ARQ 자체 구현이 사실상 유일했지만, Aegra 출시 이후엔 선택지가 둘이 됨. multi-broker(NATS/Kafka) 강제 또는 Aegra 미지원 영역(예: 도메인 특화 cron 정책)이 강하게 필요할 때만 ARQ 쪽으로.
-
-TTF에도 영향: Aegra의 LocalExecutor 모드(in-memory queue)는 Redis 안 거치므로 추가 비용 ~1-3ms. WorkerExecutor 모드(Redis BLPOP, multi-instance용)는 자체 구현 ARQ 수준의 ~10-30ms. 즉 단일 컨테이너 시작 시엔 hop 비용 자체가 없는 것이 Aegra의 부수 이득.
-
----
-
-## Production 표준 리서치
-
-### LangGraph Platform
-
-가장 직접적인 레퍼런스. LangChain 본인들이 [공식 changelog](https://changelog.langchain.com/announcements/reliable-streaming-and-efficient-state-management-in-langgraph)에서 선언했다.
+챗과 백그라운드의 실행 경로를 나눴다가 통합한 직접적인 사례다. LangChain은 [changelog](https://changelog.langchain.com/announcements/reliable-streaming-and-efficient-state-management-in-langgraph)에 이렇게 적었다.
 
 > Streaming runs are now powered by the job queue used for background runs.
 
-**두 경로를 통일했다.** 흔한 dual-path split을 그들도 거쳐갔고, worker 일원화로 갔다.
-
-여기서 흥미로운 사실 - **LangGraph Platform은 Redis Streams를 안 쓴다.** [neuralware의 분석](https://neuralware.github.io/posts/langgraph-redis/index.html)이 명시한다:
+LangGraph Platform은 Redis Streams를 쓰지 않는다. [neuralware의 분석](https://neuralware.github.io/posts/langgraph-redis/index.html)에 따르면 List를 큐로, Pub/Sub을 출력 전달과 취소 신호로 쓴다.
 
 > Redis Lists act as FIFO queues for agent task scheduling, while Redis String and Pub/Sub are used for bi-directional signaling (output streaming/cancellations).
 
-즉:
-- **큐**: Redis Lists (`BLPOP tasks:queue 0`)
-- **이벤트 스트림**: Redis Pub/Sub
-- **체크포인트**: Postgres (`langgraph-checkpoint-postgres`)
-- **워커**: async Python task, 워커당 기본 10잡 동시 (`N_JOBS_PER_WORKER`)
-- **큐 라이브러리**: third-party 안 씀. 자체 구현 `langgraph_storage.queue`. `langgraph-api` 패키지는 **Elastic License 2.0** (source-available, OSS 호환 X). OSS 진영의 Apache-2.0 대안은 [Aegra](https://github.com/ibbybuilds/aegra)로, 같은 LangGraph SDK contract를 구현하면서 PyPI publish (자세한 비교는 위 [OSS 옵션: Aegra](#oss-옵션-aegra))
+체크포인트는 Postgres(`langgraph-checkpoint-postgres`)에 저장하고, 비동기 Python task로 도는 worker가 기본 10개 작업을 동시에 처리한다(`N_JOBS_PER_WORKER`). 큐는 자체 구현인 `langgraph_storage.queue`이고, 이를 포함한 `langgraph-api` 패키지는 Elastic License 2.0이라 소스는 볼 수 있어도 OSS로 분류되지 않는다.
 
-따라서 "production이 Streams로 수렴"은 **틀린 말**. LangGraph 본진도 Pub/Sub + List 조합이다. 진짜로 수렴하는 건 더 추상적인 *"durable cursor-addressable per-run log"* 이고, Streams는 그 한 구현일 뿐. SQLite-in-actor (Cloudflare), NATS JetStream, Postgres outbox + LISTEN/NOTIFY, 그리고 LangGraph의 Pub/Sub+List 모두 같은 추상의 다른 구현체.
-
-[공식 streaming docs](https://docs.langchain.com/langgraph-platform/streaming)에 resume surface도 명시된다.
+재접속은 어느 엔드포인트를 쓰느냐에 따라 보장이 다르다. [streaming 문서](https://docs.langchain.com/langgraph-platform/streaming)에 따르면 run 단위 `join_stream`은 합류 전 출력을 돌려주지 않는다.
 
 > When you use `.join_stream`, output is not buffered, so any output produced before joining will not be received.
 
-**run-level join은 best-effort.** 실제 durable resume의 진짜 surface는 thread-level이다.
+놓친 이벤트까지 받으려면 thread 단위 스트림에 `Last-Event-ID`를 보낸다.
 
 > If the connection drops, pass the ID of the last event you received to resume without missing events. Pass `"-"` to replay from the beginning.
 
-**Last-Event-ID 패턴** - opaque event ID cursor.
+### 패턴 1: OpenAI Responses background
 
-### OpenAI Responses API
+기존 Assistants API에는 진행 중인 스트림에 다시 합류하는 엔드포인트가 없어 [커뮤니티의 요청](https://community.openai.com/t/how-to-resume-streaming-in-python-after-submitting-function-call-outputs-in-openai-assistants-api/1119902)이 이어졌다. Responses API의 [background mode](https://platform.openai.com/docs/guides/background)는 이를 다음과 같이 지원한다.
 
-OpenAI의 진화도 흥미롭다. 기존 Assistants API는 join-stream 엔드포인트가 없어서 [커뮤니티가 계속 항의](https://community.openai.com/t/how-to-resume-streaming-in-python-after-submitting-function-call-outputs-in-openai-assistants-api/1119902).
+- 처음 요청할 때 `background: true`와 `stream: true`를 함께 지정해야 나중에 스트림을 이어받을 수 있다.
+- 이벤트마다 증가하는 정수 `sequence_number`가 붙는다.
+- 끊기면 같은 `response_id`에 `starting_after=<last_sequence_number>`를 보내 그 뒤부터 받는다.
+- 임시 보관 기간은 약 10분이다. 자체 구현에서는 Postgres event table 등으로 더 길게 잡을 수 있다.
 
-답이 **Responses API + Background mode**다. [공식 가이드](https://platform.openai.com/docs/guides/background)에 따르면:
+글을 처음 쓴 시점에는 `store=true`가 필수였다. 2026년 12월 기준 문서는 `store=false`에서도 background mode가 응답을 [약 10분간 임시 저장](https://developers.openai.com/api/docs/guides/your-data)한다고 설명한다.
 
-- `background: true, stream: true` 둘 다 켜야 resume 가능 (caveat: *"you can only resume streaming if the original request included `stream=true`"*)
-- 매 이벤트에 monotonic `sequence_number`
-- 끊기면 같은 `response_id`로 재연결 + `starting_after=<last_sequence_number>` → 서버가 그 cursor부터 replay
-- `store=true` 필수 (Responses background는 stateful)
-- **retention 약 10분**, 그 이상 지나면 replay 불가
+### 패턴 1: Inngest와 Temporal의 역할 구분
 
-LangGraph의 `Last-Event-ID`와 **동형 패턴**이지만 OpenAI 쪽이 더 명시적 (정수 cursor + 보관기간 명시). 단 10분 retention은 우리가 자체 구현하면 정책에 따라 더 길게 잡을 수 있는 영역 (Postgres event table TTL).
+[Inngest Realtime](https://www.inngest.com/docs/features/realtime)은 발행 방식을 둘로 나눈다. `step.realtime.publish()`는 결과를 저장해 재시도 때 다시 쓰므로 상태와 결정에 맞고, 저장하지 않는 `publish()`는 비용이 낮아 토큰과 진행률에 맞는다. Mastra는 Replit Agent가 Mastra의 durable execution과 Inngest를 도입해 [성공률을 80%에서 96%로 높였다](https://mastra.ai/blog/replitagent3)고 소개한다. 공급사가 발표한 수치이며 독립 벤치마크는 아니다.
 
-### Anthropic Messages API
+Temporal도 workflow 이력과 토큰 스트림을 구분해 써야 한다. ["Durable by Design"](https://medium.com/@dorangao/durable-by-design-temporal-outside-langgraph-inside-0931478bc033)은 Temporal Event History에 토큰을 모두 기록하는 방식을 안티패턴으로 꼽는다. 이 글의 구조에서는 ARQ가 작업 실행을, Streams가 이벤트 전달을 맡는다.
 
-[Messages streaming spec](https://platform.claude.com/docs/en/api/messages-streaming)에는 reconnect/resume이 **없다.** 끊기면 끝. Anthropic은 durability를 application 레이어로 넘긴다. 즉 *호출자가* 버퍼링해야 한다. Modal, Replicate, Baseten, Vercel AI SDK 기본 `streamText`도 같은 입장 - inline only, durability는 caller's problem.
+### 패턴 2: Cloudflare Agents
 
-### Counter-trend: OpenAI Realtime / Responses WebSocket
+Cloudflare는 세션마다 배정된 actor(Durable Object)가 LLM을 호출하고 자기 SQLite에 청크를 저장한다. 중앙 이벤트 버스가 없다. [RFC #1257](https://github.com/cloudflare/agents/issues/1257)은 저장 방식을 이렇게 설명하며, 재접속한 클라이언트에 청크를 다시 보내는 기능은 [`AIChatAgent`](https://developers.cloudflare.com/agents/api-reference/chat-agents/)에 들어갔다.
 
-여기까지가 한 방향이라면, 정반대 방향도 동시에 굴러가고 있다. [OpenAI Realtime API](https://openai.com/index/speeding-up-agentic-workflows-with-websockets/)와 [2026-04 공식 발표](https://openai.com/index/speeding-up-agentic-workflows-with-websockets/) 기준 **Responses API의 WebSocket 모드**는 큐를 *반대로* 치워버린다:
+> Every chunk streamed to the client is also written to SQLite (`cf_ai_chat_stream_chunks`).
 
-- 영구 WebSocket 연결
-- 서버 메모리에 in-memory state 캐싱
-- *"asynchronously block in the sampling loop"*, 즉 sampling loop 안에서 직접 대기
+Durable Object가 재시작되면 저장된 청크는 복구되지만 끊긴 inference는 다시 호출해야 한다. RFC는 AI Gateway가 응답을 버퍼링해 이 재호출을 없애는 방안을 다룬다. [장애별 보장 범위](#장애별-보장-범위)에서 다시 다룬다.
 
-처음엔 voice/realtime sub-200ms turn-taking 워크로드 한정으로 시작했지만, **현재는 Codex류 multi-step tool loop의 latency 최적화로도 확장**됐다. provider stream → tool result → 다시 provider stream을 한 WebSocket 안에서 처리해 round-trip 줄임. 즉 패턴 4(stateful long-lived connection)는 voice뿐 아니라 **tool-heavy agent loop**도 포함하는 방향으로 넓어지는 중. ElevenLabs, Cartesia 같은 voice agent + Codex의 일부 흐름이 같은 진영.
+### 패턴 3: Anthropic Messages와 Vercel AI SDK
 
-**즉 업계는 한 방향으로 수렴 안 한다.** multi-minute agent 워크로드는 worker+log 쪽으로, latency-critical (voice/tight tool loop)은 WebSocket 쪽으로, raw inference vendor는 inline 쪽으로 갈라진다.
+[Anthropic의 Messages 스트리밍](https://platform.claude.com/docs/en/api/messages-streaming)에는 진행 중인 스트림에 다시 붙는 기능이 없다. Modal, Replicate, Baseten, Vercel AI SDK의 기본 `streamText`도 마찬가지로, 버퍼링은 호출자가 맡는다.
 
-### Vercel AI SDK - `resumable-stream`
-
-가장 코드-레벨 가까운 레퍼런스. [vercel/resumable-stream](https://github.com/vercel/resumable-stream) README는 정확하다.
+Vercel의 [resumable-stream](https://github.com/vercel/resumable-stream)은 여기에 재접속을 더한다. Redis Pub/Sub과 producer 메모리 버퍼를 쓰며 Redis 비용이 작다.
 
 > The producer will always complete the stream, even if the reader of the original stream goes away.
 
 > a single `INCR` and `SUBSCRIBE` per stream.
 
-Redis Pub/Sub + producer 측 in-memory buffer. **Producer-alive 제약**이 있어서 워커 죽으면 복구 불가. Upstash는 [Streams로 확장](https://upstash.com/blog/realtime-ai-sdk)해서 producer 죽음도 견디게 함.
+producer가 살아 있어야 하므로 탭 이동에는 충분하지만 프로세스가 죽으면 복구할 수 없다. Upstash는 [Streams 기반 구현](https://upstash.com/blog/realtime-ai-sdk)으로 이 제약을 풀었다.
 
-핵심 인사이트: **탭 이동 resume**에는 pub/sub + 메모리 버퍼로 충분. **워커 크래시까지 견디려면 Streams 필요.**
+### 패턴 4: OpenAI Realtime과 Responses WebSocket
 
-### Cloudflare Agents: RFC에서 product로
+OpenAI의 [WebSocket 모드](https://openai.com/index/speeding-up-agentic-workflows-with-websockets/)는 큐를 두지 않는다. 연결을 유지한 채 상태를 서버 메모리에 캐싱하고, sampling loop 안에서 tool 결과를 직접 기다린다(*"asynchronously block in the sampling loop"*). voice에서 시작한 이 방식은 Codex처럼 tool 호출이 잦은 agent loop의 왕복 시간을 줄이는 데도 쓰인다. ElevenLabs, Cartesia 같은 voice agent도 같은 계열이다.
 
-처음엔 [RFC #1257](https://github.com/cloudflare/agents/issues/1257)에서 같은 문제를 다뤘고, 지금은 [`AIChatAgent` 공식 docs](https://developers.cloudflare.com/agents/api-reference/chat-agents/)에 chunk SQLite buffer + reconnect replay가 **product 기능으로 들어왔다**.
+### 패턴 1에서 공통으로 확인되는 설계
 
-> Every chunk streamed to the client is also written to SQLite (`cf_ai_chat_stream_chunks`).
+분 단위 agent를 다루는 시스템들은 다음 네 가지가 같다.
 
-여기서 중요한 점은, Cloudflare가 **central event bus가 아니라 actor-local SQLite**에 청크를 쓴다는 것이다. 즉 worker pool + 중앙 로그 패턴이 아니라 **actor-as-handler + co-located persistence** 패턴이다.
+- 모든 run이 worker를 거친다.
+- run이나 thread마다 cursor로 읽는 이벤트 로그가 있다. 보관 시간은 보통 5–15분이다.
+- 재접속은 run 또는 thread ID와 cursor로 한다. cursor는 SSE `Last-Event-ID`, OpenAI의 정수 `sequence_number`, LangGraph의 opaque ID처럼 형식만 다르다.
+- workflow 상태와 토큰 스트림을 다른 저장 방식으로 다룬다. 상태와 결정은 오래 보관하고 토큰은 짧게 보관한다.
 
-미해결로 인정한 부분도 있다. DO 재시작 후 fiber recovery만으론 부족하고 **inference 재호출이 필요**. 이걸 풀려고 AI Gateway를 *durable response buffer*로 만들겠다는 게 RFC의 방향. 즉 **inference 앞에 durable buffer**를 두는 게 미래.
+## 권장 구조와 구현 선택
 
-이 RFC의 **client-side resume vs server-side resume that doesn't re-bill tokens** 구분이 이 글 전체에서 가장 유용한 framing이다. 위 [durability 레벨 표](#durability-레벨-어느-장애까지-견디는가)도 이 구분 위에서 만들어짐.
+모든 run을 worker에서 실행하고, 실행 요청과 스트림 구독을 별도 엔드포인트로 나눈다. 챗과 긴 작업은 큐와 worker를 따로 쓰되 같은 형식의 이벤트 로그에 쓴다. SSE 서버는 로그를 읽어 전달하기만 하므로 연결이 끊겨도 run은 계속된다.
 
-### Inngest - 두 publish 모드
-
-[Realtime docs](https://www.inngest.com/docs/features/realtime)는 두 모드를 명시 분리한다.
-
-- `step.realtime.publish()` - durable, retry에서 memoize, **state/decision용**
-- `publish()` - non-durable, 저비용, **token/progress용**
-
-같은 이벤트 버스에서 두 모드. Replit Agent는 [성공률 80→96%](https://mastra.ai/blog/replitagent3)로 끌어올린 게 *Mastra의 durable execution + Inngest* 도입 덕분이라고 보고한다 (vendor-reported 수치, 독립 벤치마크 아님).
-
-### Temporal - durability ≠ event streaming
-
-["Durable by Design: Temporal Outside, LangGraph Inside"](https://medium.com/@dorangao/durable-by-design-temporal-outside-langgraph-inside-0931478bc033)는 Temporal Event History에 토큰을 모두 흘리는 건 안티패턴이라고 못 박는다. **워크플로우 영속성과 토큰 스트림은 별개 primitive**다 - 둘이 같은 Redis 안에 살더라도.
-
-우리 매핑: ARQ = workflow durability, Streams = event stream. **분리 유지가 맞다.**
-
----
-
-## 4개 패턴과 워크로드 매핑
-
-업계는 단일 표준이 아니라 **워크로드별로 4개 패턴**으로 갈린다.
-
-| 패턴 | 대표 시스템 | 적합한 워크로드 |
-|---|---|---|
-| **1. Worker pool + central durable log** | LangGraph Platform, OpenAI Responses background, Inngest+Mastra | 분 단위 multi-step agent |
-| **2. Actor-as-handler + co-located persistence** | Cloudflare Agents (DO + SQLite) | edge runtime, 세션 단위 강한 일관성 |
-| **3. Inline stateless + caller-side durability** | Anthropic Messages, Modal, Replicate, Baseten, Vercel AI SDK 기본 | 단발 inference, 짧은 응답 |
-| **4. Stateful long-lived WebSocket** | OpenAI Realtime, OpenAI Responses WebSocket 모드, voice agents | sub-200ms turn-taking realtime |
-
-각 패턴은 자기 영역에서 표준이지, 한 패턴이 다른 패턴을 대체하지 않는다.
-
-## multi-minute agent 진영 안에서의 5가지 공통점
-
-패턴 1에 속하는 시스템들(LangGraph Platform, OpenAI Responses background, Inngest+Mastra)을 가로지르면 5가지 공통점이 보인다. Cloudflare Agents는 패턴 2(actor-as-handler)이지만 *durable per-run log* 추상은 공유하므로 일부 항목에서 같이 인용한다.
-
-### 1. 단일 실행 경로 (worker queue 통과)
-
-LangGraph Platform 통일, OpenAI Responses background 통일, Inngest는 정의상 worker. **이 진영에서** inline streaming은 사라지는 추세. (Cloudflare는 "actor가 곧 worker"라 사실상 같은 자리에 있음 - 단 worker pool이 아니라 actor 패턴이라 분류상 패턴 2.)
-
-### 2. Per-run durable event log (cursor-addressable)
-
-진짜 추상적 합의는 *"durable cursor-addressable per-run log"*. 구현체는 여러 가지:
-- **Redis Pub/Sub + List/Queue** (LangGraph Platform이 실제로 쓰는 것)
-- **Redis Streams** (XADD/XREAD)
-- **SQLite-in-actor** (Cloudflare DO)
-- **NATS JetStream** - agent runtime 진영에서 채택 사례 늘어나는 중
-- **Postgres outbox + LISTEN/NOTIFY** - Postgres 이미 운영 중인 팀에 유리
-- **Kafka** - 고볼륨 event sourcing
-
-TTL은 보통 5–15분 (run 종료 후 재합류 가능 시간).
-
-### 3. Two publish modes (durable vs ephemeral)
-
-Inngest가 명시화 (`step.realtime.publish` vs `publish`). 다른 곳들은 암묵적. **state/decision은 durable, token stream은 ephemeral**로 구분.
-
-### 4. Resume = run/thread + cursor
-
-SSE Last-Event-ID, OpenAI `sequence_number` (monotonic int), LangGraph thread last_event_id (opaque), Vercel streamId. cursor 형식은 다르지만 **고수준 의미는 isomorphic.**
-
-### 5. Workflow durability ≠ event streaming
-
-ARQ/Temporal/Inngest 같은 워크플로우 primitive에 토큰을 흘리지 않는다. **두 primitive를 분리**해서 각자의 강점에 충실하게 쓴다.
-
-### TTF queue hop의 비용
-
-worker 일원화의 추가 비용은 추정 **~10–30ms** (LLM TTF 200–800ms 대비 3–5%). 단 이 수치는:
-- 워커가 idle하다는 가정
-- ARQ의 `poll_delay` 적정 튜닝 가정 (기본 ~500ms는 너무 김)
-- DB/Redis가 같은 AZ 가정
-
-**실측 benchmark는 자기 스택에서 측정 권장.** 워커 starvation 시 수초로 튀므로 이 가정이 깨지면 framing 자체가 바뀜.
-
----
-
-## 최종 권고 (multi-minute agent 워크로드 기준)
-
-이 글의 권고는 **패턴 1 (worker pool + central durable log)** 이 적합한 경우, 즉 chat + 분 단위 RFP 파싱 같은 multi-minute agent 워크로드에 한정됨. realtime/voice이면 패턴 4, raw inference면 패턴 3을 봐야 함.
-
-**Collapse to one execution path (always-worker) + per-run durable cursor-addressable log + two-endpoint design.**
-
-이벤트 로그 구현체는 선택지 있음:
-- **Redis Pub/Sub + List** (LangGraph Platform이 실제로 쓰는 것 - 가장 검증됨)
-- **Redis Streams** (XADD/XREAD - 단일 primitive, MAXLEN/cursor 무료)
-- **Postgres outbox + LISTEN/NOTIFY** (이미 PG 운영 중이고 Redis 줄이고 싶은 경우)
-- **NATS JetStream** (multi-AZ/durable 강하게 필요한 경우)
-
-OSS로 이 패턴을 갖추는 두 옵션:
-
-- **(a) [Aegra](https://github.com/ibbybuilds/aegra)**: LangGraph Platform OSS port. 위 패턴을 이미 구현. `pip install aegra-api`, Docker single container, `aegra.json`으로 graphs/http.app/auth 등록. 큐 모델은 LangGraph Platform과 동일(Redis Lists + BLPOP + Pub/Sub). cron만 [Aegra#316](https://github.com/ibbybuilds/aegra/issues/316) PR 진행 중.
-- **(b) ARQ + Redis Streams 직접**: 우리가 owner. broker 자유, 도메인 특화 가능. lease+reaper+SSE forwarder를 직접 구현 (~1500줄).
-
-아래는 (b) 예시. (a)는 Aegra 공식 docs 참조. LangGraph가 Pub/Sub+List를 쓰는 건 더 검증된 선택지라는 시그널이지만, (b)로 새로 짜는 입장에선 Streams가 cursor/MAXLEN/atomic을 무료로 줘서 재구현 부담을 줄임.
-
-```graphviz
-digraph recommended_architecture {
-  rankdir=LR;
-  bgcolor="transparent";
-  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#f5f5f5"];
-  edge [fontname="Helvetica", fontsize=10];
-
-  client [label="Client"];
-  api    [label="FastAPI\nPOST /runs\nGET /runs/{id}/stream"];
-
-  subgraph cluster_queues {
-    label="ARQ (큐 분리)";
-    style=dashed;
-    color="#888";
-    fontname="Helvetica";
-
-    chat_q  [label="chat_fast", shape=cylinder, fillcolor="#fff0e0"];
-    heavy_q [label="heavy", shape=cylinder, fillcolor="#fff0e0"];
-  }
-
-  subgraph cluster_workers {
-    label="Worker pool";
-    style=dashed;
-    color="#888";
-    fontname="Helvetica";
-
-    chat_w  [label="Chat Worker\n(max_jobs 50–100)"];
-    heavy_w [label="Heavy Worker\n(low concurrency)"];
-  }
-
-  stream [label="Redis Stream\nrun:{run_id}\nMAXLEN ~ 5000\nTTL 600s", shape=cylinder, fillcolor="#e0f0ff"];
-
-  client  -> api      [label="POST / GET"];
-  api     -> chat_q   [label="enqueue"];
-  api     -> heavy_q  [label="enqueue"];
-  chat_q  -> chat_w   [label="BLPOP"];
-  heavy_q -> heavy_w  [label="BLPOP"];
-  chat_w  -> stream   [label="XADD"];
-  heavy_w -> stream   [label="XADD"];
-  stream  -> api      [label="XREAD BLOCK\n(cursor)", style=bold];
-  api     -> client   [label="SSE", style=dashed];
-}
+```mermaid
+flowchart TB
+  C[클라이언트] -->|POST /runs| A[FastAPI]
+  A -->|챗| Q1[chat_fast 큐]
+  A -->|긴 작업| Q2[heavy 큐]
+  Q1 --> W1[챗 worker]
+  Q2 --> W2[긴 작업 worker]
+  W1 -->|XADD| S[(run별<br/>Redis Stream)]
+  W2 -->|XADD| S
+  S -->|XREAD| E[SSE 엔드포인트]
+  E -->|cursor 이후 이벤트| D[클라이언트 화면]
 ```
 
 ```
 POST /threads/{thread_id}/runs
   → ARQ enqueue, 즉시 run_id 반환
-  → 스트림 attach 안 함 (OpenAI Responses background와 동일)
+  → 스트림 attach 안 함
 
 GET /threads/{thread_id}/runs/{run_id}/stream?last_event_id=...
   → SSE. 내부:
@@ -585,70 +308,68 @@ Worker:
   EXPIRE run:{run_id} 600
 ```
 
-### 얻는 것
+graph 실행, 이벤트 발행, 취소, 종료 상태 처리와 multitask strategy, langfuse scope 같은 분기가 한 곳에만 남는다. 웹 프로세스와 worker는 따로 확장할 수 있고, 문제가 생긴 run은 만료 전이면 `XRANGE run:{id} - +`로 이벤트 이력을 조회할 수 있다.
 
-#### 코드/아키텍처 단순화
+### 이벤트 로그 저장소
 
-- **두 실행 경로가 하나로 collapse** - inline 챗과 worker 백그라운드를 따로 구현할 필요 없음. graph 실행/이벤트 publish/cancel 처리/terminal status 같은 로직이 한 곳에만 존재
-- **중복 분기 제거** - multitask strategy, langfuse scope, request-scoped context 캡처 같은 분기가 진입점 하나로 collapse
-- **dual-publish 땜빵 불필요** - inline 경로가 사라지므로 같은 publish 로직을 두 곳에 둘 필요가 없음
-- **web 프로세스 dimensioning 단순화** - web은 SSE forwarder만, LLM 동시성은 worker pool로 분리 조절
+| 저장소 | 선택 조건 |
+|---|---|
+| Redis Pub/Sub + List | LangGraph Platform과 Aegra가 쓰는 조합. cursor와 중복 처리는 직접 구현 |
+| Redis Streams | 새로 구현하면서 cursor와 길이 제한을 기본 기능으로 쓰려는 경우 |
+| Postgres outbox + LISTEN/NOTIFY | 이미 Postgres를 운영하고 Redis 의존을 줄이려는 경우 |
+| NATS JetStream | multi-AZ와 강한 영속성이 필요한 경우 |
+| Kafka | 고볼륨 event sourcing이 필요한 경우 |
 
-#### 운영/안정성
+### Aegra와 직접 구현
 
-- **챗 resumability 무료** - 탭 닫고 돌아와도 `last_event_id` 들고 GET stream → 이어붙음
-- **이미 publish된 event는 살아있음**: Stream entries는 trim 전까지 영속. web 프로세스 죽어도 이미 XADD된 청크는 다른 SSE 구독자에 도달. ARQ retry로 worker 재시작 자체는 OK
-- **단, "워커 크래시 시 토큰 손실 없음"은 아님**: Cloudflare RFC #1257이 명시한 구분이 중요하다. *client-side resume* (이미 발행된 event 재합류)은 쉽지만, *server-side resume that doesn't re-bill tokens* (provider stream 중간에 끊긴 inference를 토큰 재과금 없이 이어붙임)은 어려움 → **inference 앞단에 durable buffer (AI Gateway 같은 것) 필요**. log persistence ≠ inference continuation.
-- **bounded memory** - `XADD MAXLEN ~ 5000`으로 토큰 수천 청크 챗에서도 메모리 확정
-- **debugging 무료** - `XRANGE run:{id} - +` 한 줄로 run 이벤트 history 재생
+[Aegra](https://github.com/ibbybuilds/aegra)는 LangGraph SDK와 호환되는 API를 Apache-2.0으로 구현한 서버다. 2026-04 이전에는 LangGraph Platform을 대신할 OSS가 없어([langchain-ai/langgraph#6709](https://github.com/langchain-ai/langgraph/issues/6709)) ARQ로 직접 구현하는 방법이 사실상 유일했다.
 
-#### 이벤트 버스 정합성
+| | LangGraph Platform | Aegra | ARQ + Redis Streams 직접 구현 |
+|---|---|---|---|
+| 라이선스 | Elastic License 2.0 | Apache-2.0 | 직접 소유 |
+| 큐 | Redis List + `BLPOP` | 개발용 in-memory, 운영용 Redis List + `BLPOP` | Redis sorted set을 주기적으로 조회 |
+| 이벤트 전달 | Pub/Sub | [Pub/Sub + run별 List](https://docs.aegra.dev/guides/worker-architecture) | Streams |
+| 배포 | LangSmith managed | self-hosted (PyPI / Docker) | self-hosted |
+| Studio 호환 | 지원 | 지원 | 별도 구현 |
+| 직접 유지할 부분 | 적음 | 설정과 업그레이드 | lease, reaper, SSE 전달, 버퍼 약 1500줄(추정) |
 
-- **dup race 사라짐** - `XREAD` cursor가 atomic, replay와 live 사이 중복 구조적으로 불가능
-- **atomic publish** - `XADD` 1 op (현재 `publish` + `rpush` 2 ops, 사이 fail 시 inconsistent)
-- **cursor-based resume 무료** - entry ID가 native cursor, `Last-Event-ID` 그대로 사용
+일반 챗과 분 단위 agent라면 Aegra를 먼저 검토하는 편이 낫다. in-memory 큐를 쓰는 LocalExecutor는 추가 지연이 약 1–3ms로 추정되지만 단일 인스턴스용이고 crash 복구가 없다. 운영용 WorkerExecutor의 추가 지연은 약 10–30ms로 추정한다. NATS나 Kafka를 써야 하거나 Aegra가 지원하지 않는 도메인 정책이 꼭 필요하면 직접 구현한다.
 
-#### 스케일링
+글을 처음 쓴 2026-05-10에 Aegra는 v0.9.14, 약 880 stars였고 cron은 [#316](https://github.com/ibbybuilds/aegra/issues/316)에서 개발 중이었다. 2026년 12월 기준 v0.14.0이며 cron과 MCP를 기본 지원하고, A2A와 MCP adapter 이슈([#261](https://github.com/ibbybuilds/aegra/issues/261))는 열려 있다. 반면 ARQ는 [유지보수 전용 상태](https://github.com/python-arq/arq/issues/510)라 심각한 보안 문제 외의 수정은 기대하기 어렵다. 새로 직접 구현한다면 이 점을 큐 라이브러리 선택에 반영해야 한다.
 
-- **챗/heavy 큐 분리로 starvation 차단** - 짧은 챗이 분 단위 작업 뒤에 줄 서는 일이 구조적으로 불가능
-- **web/worker independent scaling** - 챗 트래픽 스파이크는 web 팟만, LLM-bound work는 worker만 별도 스케일
+## 장애별 보장 범위
 
-### 유지할 듀얼리즘
+이벤트 로그가 있어도 모든 장애를 견디지는 못한다. 이미 발행한 이벤트를 다시 받는 일과, 중간에 끊긴 inference를 토큰 재과금 없이 이어 가는 일은 다른 문제다. 필요한 보장을 아래 표에서 먼저 고르고 저장소를 정하는 편이 낫다.
 
-**워커 풀만 분리**한다. ARQ queue 두 개:
+| 장애 | Pub/Sub + 메모리 버퍼 | Redis Streams (`XREAD`) | Postgres event table | Cloudflare DO + SQLite | OpenAI Responses background |
+|---|---|---|---|---|---|
+| 클라이언트 재접속 | 일부(producer가 살아 있을 때) | 가능 | 가능 | 가능 | 가능(`starting_after`) |
+| 웹/API pod 재시작 | 불가 | 가능 | 가능 | 가능(SQLite에서 복원) | 가능 |
+| 실행 중 worker crash | 불가 | 일부(발행된 이벤트만 보존) | 일부(발행된 이벤트만 보존) | 일부(inference 재호출 필요) | 일부(OpenAI가 재시도 결정) |
+| provider 스트림 끊김 | 불가 | 불가(재호출 필요) | 불가 | 불가 | 일부(내부 재시도) |
+| 재과금 없는 inference 재개 | 불가 | 불가 | 불가 | 불가(RFC #1257의 대상) | 일부(OpenAI 내부에서 처리) |
+| Redis 전체 손실 | 불가 | 불가 | 가능 | 해당 없음 | 가능 |
+| Postgres 손실 | 해당 없음 | 가능 | 불가 | 해당 없음 | 해당 없음 |
+| 보관 기간 | 즉시 소멸 | `MAXLEN`/TTL로 지정 | 정책에 따라 수일–수개월 | actor 생애주기 | 약 10분 |
 
-- `chat_fast`: 짧은 챗, max_jobs 높음, 워커 동시성 50–100
-- `heavy`: 분 단위 작업 (문서 파싱, multi-step agent 등), max_jobs 낮음, dedicated worker
+### 재과금 없는 inference 재개
 
-LangGraph Platform이 priority lane이라 부르는 것과 동일.
+provider가 이미 생성하고 과금한 토큰을 잃지 않으려면 실행 프로세스와 provider 사이에 응답을 저장하는 계층이 있어야 한다.
 
-### ARQ ↔ LangGraph 관계 (헷갈리기 쉬움)
-
-LangGraph Platform은 ARQ를 안 쓰고 자체 구현 큐(`langgraph_storage.queue`, closed-source wheel만 PyPI 공개)를 쓴다. 다만 그 자체 구현이 하는 일은 **Redis Lists + BLPOP + async Python task** - 즉 ARQ가 OSS로 하는 것과 동일한 패턴이다. 따라서 OSS 스택에서 ARQ 선택은 LangGraph 패턴에서 벗어나는 게 아니라 **closed-source 부분을 OSS로 같은 의미로 대체**하는 것.
-
-| | LangGraph 자체 구현 | ARQ |
+| 접근 | 사용처 | 한계 |
 |---|---|---|
-| 큐 primitive | Redis Lists | Redis Lists |
-| Pickup | `BLPOP` | `BLPOP` |
-| 워커 모델 | async Python task | async event loop |
-| 워커당 동시성 | 기본 10 (`N_JOBS_PER_WORKER`) | 설정 가능 |
-| 라이브러리 | closed-source | OSS |
+| 발행된 이벤트 재전송 | LangGraph, OpenAI background, Cloudflare AIChatAgent, Vercel resumable-stream | provider 스트림이 끊긴 뒤의 토큰은 복구하지 못함 |
+| provider 내부 재시도 | OpenAI background mode | 해당 provider에 종속, self-host 불가 |
+| inference 앞단의 응답 버퍼 | Cloudflare AI Gateway, 자체 proxy | 토큰 단위 저장과 cursor 구현 비용이 큼 |
+| 체크포인트에서 다시 호출 | Temporal, ARQ retry | 토큰이 다시 과금됨 |
 
-### TTF 영향
+Cloudflare는 응답 버퍼를 별도 Worker로 구현한 [실험적 프로토타입](https://github.com/cloudflare/agents/pull/1262)을 공개했다. 2026년 12월 기준 AI Gateway의 재개 기능은 [문서에 API가 있지만 정식 출시 전](https://github.com/cloudflare/ai/blob/main/docs/concepts/resume.md)이다. 일반 애플리케이션은 이벤트 재전송까지만 직접 구현하고, 재과금 없는 재개는 OpenAI background나 게이트웨이에 맡기는 편이 현실적이다.
 
-순 추가 비용 추정 ~10–30ms (~3–5%). LLM TTF에 묻혀서 체감 안 됨. **단 챗 큐 분리 + 워커 동시성 적정 설정 + ARQ `poll_delay` 튜닝이 필수 전제.** 실측 benchmark는 자기 스택에서 측정 권장.
+## Kubernetes 운영에서 정할 것
 
----
+### 대기 작업 수로 worker 늘리기
 
-## 운영 관점: K8s + KEDA로 패턴 1 구현
-
-위 권고 패턴 1(worker pool + durable log)을 운영 환경에 깔려면 컨테이너 분리만으로 부족하다. 여러 public deployment 사례([LangSmith standalone deployment](https://docs.langchain.com/langsmith/deploy-standalone-server), [LangSmith Kubernetes topology](https://docs.langchain.com/langsmith/kubernetes), [Inngest worker docs](https://www.inngest.com/docs/features/realtime), Cloudflare DO 패턴)를 가로지르면 공통적으로 다음 셋이 보강된다: **워커 autoscale, plane 격리, run 상태 전이 표준**. K8s 환경 기준 정리.
-
-### Worker autoscale: KEDA Redis-list trigger
-
-worker 일원화의 핵심 가정은 "큐가 차면 워커가 늘어난다". CPU/메모리 기반 HPA는 LLM I/O-bound 워크로드엔 부적합하고, **backlog(pending run 수) 기준이 더 정확**하다.
-
-[KEDA](https://keda.sh/) 2.19+ Redis Lists scaler가 표준 구현:
+LLM 호출은 대부분 I/O 대기라 CPU나 메모리 사용률로는 worker 부족을 알기 어렵다. 대기 중인 run 수를 기준으로 삼는다. [KEDA](https://keda.sh/)의 [Redis Lists scaler](https://keda.sh/docs/2.19/scalers/redis-lists/)를 쓰면 다음과 같다.
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -657,9 +378,13 @@ spec:
   scaleTargetRef:
     name: langgraph-worker
   pollingInterval: 10          # 10초마다 backlog 측정
-  cooldownPeriod: 120          # scale-in 보수적 (in-flight run 보호)
   minReplicaCount: 2
   maxReplicaCount: 50
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 600   # scale-in 보수적 (in-flight run 보호)
   triggers:
     - type: redis
       metadata:
@@ -667,146 +392,81 @@ spec:
         listLength: "20"        # avg 20 jobs/worker 초과 시 추가
 ```
 
-운영 노하우:
+- 늘릴 때는 빠르게, 줄일 때는 천천히 한다. `cooldownPeriod`는 [replica를 0으로 줄일 때만](https://keda.sh/docs/2.19/reference/scaledobject-spec/) 적용되므로, `minReplicaCount`가 2인 이 예시에서는 HPA의 `stabilizationWindowSeconds`로 축소를 늦춘다. 600초는 예시값이며 run 길이에 맞춰 정한다.
+- `maxReplicaCount`는 Postgres connection pool과 LLM provider, 검색, 내부 시스템의 rate limit을 기준으로 정한다. worker만 늘리면 이쪽이 먼저 막힌다.
+- `preStop` hook에서 실행 중인 run을 체크포인트까지 진행한 뒤 종료한다.
+- `chat_fast`와 `heavy`에 ScaledObject를 하나씩 두고, `heavy`의 `maxReplicaCount`는 낮게 잡는다.
+- `listName`은 큐의 실제 키로 바꾼다. ARQ의 기본 키는 `arq:queue`다. ARQ 큐는 sorted set이지만 KEDA scaler가 [자료형을 확인해 `ZCARD`로 센다](https://github.com/kedacore/keda/blob/main/pkg/scalers/redis_scaler.go). ARQ는 작업이 끝날 때 큐에서 지우므로 이 값에는 실행 중인 작업도 포함된다.
 
-- **scale-out 빠르게, scale-in 보수적으로**: `cooldownPeriod` 길게. 장시간 run이 갑자기 죽지 않도록.
-- **maxReplicaCount는 downstream 한도 기준**: Worker만 늘려도 Postgres connection pool 또는 외부 API rate limit (LLM provider/검색/내부 시스템) 이 먼저 막힘.
-- **`preStop` hook + graceful shutdown**: pod 종료 시 in-flight run을 checkpoint까지 진행 후 종료.
-- **chat_fast vs heavy 큐 분리는 ScaledObject 2개로**: heavy queue worker는 `maxReplicaCount` 낮게.
+### 장애가 번지지 않게 영역 나누기
 
-ARQ도 같은 패턴(KEDA가 `arq:queue:default` 같은 list 모니터). Aegra의 BLPOP queue도 마찬가지로, `listName`만 Aegra 실제 키 prefix로 바꾸면 동일하게 scale 가능.
+[LangSmith의 배포 구조](https://docs.langchain.com/langsmith/data-plane)([Kubernetes 구성](https://docs.langchain.com/langsmith/kubernetes))는 LangChain이 호스팅하는 control plane과 고객 클러스터의 data plane을 나눈다. 여기에 외부 연동을 따로 떼면 세 영역이 된다.
 
-### Plane 분리: 장애 격리
-
-[LangSmith Deployments topology](https://docs.langchain.com/langsmith/data-plane) 같은 실제 LangGraph 운영 reference를 보면 control/data 분리가 명시적이다. 일반화하면 3 plane:
-
-| Plane | 포함 | 장애 영향 |
+| 영역 | 포함 | 장애 영향 |
 |---|---|---|
-| **Control Plane** | GitOps(ArgoCD), Helm, Vault, Policy/RBAC, Tool Registry | 신규 배포 지연. 기존 run은 영향 X (이상적) |
-| **Data Plane** | UI, BFF, Agent API, Worker, Redis, Postgres | 사용자 run 생성/실행/streaming 직접 영향 |
-| **Integration Plane** | MCP Proxy, Egress Gateway, 외부 API/내부 시스템 어댑터, LLM Gateway | 특정 도메인 tool 실패. circuit breaker로 격리 |
+| Control Plane | GitOps(ArgoCD), Helm, Vault, Policy/RBAC, Tool Registry | 신규 배포 지연. 기존 run은 계속 실행되어야 함 |
+| Data Plane | UI, BFF, Agent API, Worker, Redis, Postgres | run 생성, 실행, 스트리밍에 직접 영향 |
+| Integration Plane | MCP Proxy, Egress Gateway, 외부 API/내부 시스템 어댑터, LLM Gateway | 특정 tool 실패. circuit breaker로 격리 |
 
-**원칙**: Control Plane 장애가 Data Plane 전체 장애로 번지지 않게. ArgoCD가 죽어도 기존 Pod는 계속 실행. Vault 장애 시엔 mount된 secret TTL 내 graceful degradation. LangSmith Deployments가 control plane(LangChain 호스팅) / data plane(고객 cluster) 분리로 같은 원칙을 적용한다. control plane이 끊겨도 data plane의 in-flight run은 계속.
+이벤트 로그와 체크포인트는 Data Plane에 두어 ArgoCD가 죽어도 실행 중인 run과 스트리밍이 이어지게 한다. Vault 장애 때는 이미 mount된 secret의 TTL 동안 버틴다.
 
-durable cursor log 자체는 Data Plane(Postgres + Redis)에 있으므로 **Control Plane 장애에도 in-flight run의 streaming은 살아남는다.** 이게 plane 분리의 운영적 가치.
+### Run 상태와 종료 규칙
 
-### Run 상태 전이 표준
+재접속한 클라이언트가 같은 결과를 보려면 run 상태의 전이가 정해져 있어야 한다. 종료 상태로 들어가는 전이는 한 번만 일어난다.
 
-durable cursor-addressable log는 결국 **run lifecycle이 안정 상태 전이를 가져야** 의미 있다. 표준 transition:
-
+```mermaid
+flowchart TB
+  Q[queued] --> R[running]
+  R -->|승인 필요| A[waiting_approval]
+  A -->|승인| R
+  R -->|일시 오류| T[retrying]
+  T -->|재시도| R
+  R -->|취소 요청| C[cancelling]
+  R -->|succeeded| E[종료]
+  A -->|rejected| E
+  T -->|failed| E
+  C -->|cancelled| E
 ```
-queued ─→ running ─┬─→ succeeded
-                   ├─→ waiting_approval ─→ running ─→ ...
-                   │                     └─→ rejected
-                   ├─→ retrying ─→ running OR failed
-                   └─→ cancelling ─→ cancelled
-```
 
-| 상태 | 의미 | 인프라 요구 |
+| 상태 | 의미 | 필요한 처리 |
 |---|---|---|
-| `queued` | DB에 run 저장 + Redis wake-up signal | Redis 장애 시 reconcile (DB scan으로 재신호) |
-| `running` | Worker가 graph 실행 중 | preStop graceful, checkpoint 주기 |
-| `waiting_approval` | HITL 승인 대기 | 장기 가능 → DB checkpoint 필수 |
-| `retrying` | transient 에러 재시도 | retry budget, exponential backoff, idempotency key |
-| `cancelling` | 중단 처리 중 | Redis cancellation signal + cooperative cancel |
-| terminal (`succeeded`/`failed`/`rejected`/`cancelled`) | 종료 | terminal transition은 단 한 번만 |
+| `queued` | DB에 run 저장 + Redis 신호 발송 | Redis 장애 뒤 DB를 조회해 신호 재발송 |
+| `running` | worker가 graph 실행 중 | `preStop` 종료 처리, 체크포인트 주기 |
+| `waiting_approval` | 사람의 승인 대기 | 오래 걸릴 수 있으므로 DB 체크포인트 필수 |
+| `retrying` | 일시 오류 재시도 | 재시도 한도, exponential backoff, idempotency key |
+| `cancelling` | 중단 처리 중 | Redis 취소 신호와 graph의 협조적 취소 |
+| `succeeded`/`failed`/`rejected`/`cancelled` | 종료 | 다른 상태로 전이 금지 |
 
-**Terminal exactly-once**: run이 한 번 `succeeded` 되면 `failed`로 못 감. DB row constraint로 강제하고, retry는 새 run 생성으로 처리. 이게 "durable log"의 정합성을 보장.
+한 번 `succeeded`가 된 run은 `failed`로 바뀔 수 없다. DB row constraint로 막고, 종료된 run을 다시 실행할 때는 새 run을 만든다.
 
-### 데이터 소유 매트릭스
+### 데이터별 원본 저장소
 
-운영에서 가장 헷갈리는 건 "어느 데이터가 어디의 source of truth인가". 정리:
+Redis에는 신호와 캐시, 짧게 보관할 이벤트만 둔다. 사용자 대화 원문, tool과 외부 API 결과, 최종 산출물의 원본을 Redis에 두지 않는다. Redis를 모두 잃어도 Postgres만으로 실행 중이던 run을 복구할 수 있어야 한다.
 
-| 데이터 | Source of truth | Cache / Relay | 원칙 |
+| 데이터 | 원본 저장소 | 캐시/전달 | 원칙 |
 |---|---|---|---|
 | Thread metadata | Postgres | API memory cache | DB 단일 소유 |
-| Run lifecycle | Postgres | Redis wake-up signal | DB가 truth, Redis는 신호 |
-| Checkpoint | Postgres | 없음 | DB만 |
-| Streaming event (live) | Redis Stream | — | replay 요구 강하면 DB event table 추가 |
-| Streaming event (long replay) | Postgres event table OR Object Storage | Redis 일부 | 정책 결정 |
-| Approval decision | Postgres | UI cache | 감사 대상 |
-| Tool call audit | Postgres OR 감사 저장소 | — | 보존 정책 |
-| Artifact / attachment | Object Storage(S3/MinIO) | CDN | DB에는 URI + checksum |
-| Trace / metric / log | LangSmith / OTEL / Loki | — | PII 마스킹 |
+| Run lifecycle | Postgres | Redis 신호 | DB 상태가 기준 |
+| Checkpoint | Postgres | 없음 | DB에만 저장 |
+| 실시간 이벤트 | Redis Stream | 없음 | 긴 재전송이 필요하면 DB event table 추가 |
+| 장기 보관 이벤트 | Postgres event table 또는 Object Storage | Redis 일부 | 보관 정책 결정 |
+| 승인 결정 | Postgres | UI cache | 감사 대상 |
+| Tool call 감사 기록 | Postgres 또는 감사 저장소 | 없음 | 보존 정책 |
+| 산출물, 첨부 파일 | Object Storage(S3/MinIO) | CDN | DB에는 URI + checksum |
+| Trace, metric, log | LangSmith / OTEL / Loki | 없음 | PII 마스킹 |
 
-**Redis 금지 영역**: 사용자 대화 원문, tool/외부 API 결과, 최종 산출물의 source of truth. Redis는 ephemeral 신호 + 캐시 전용. Redis 전체가 날아가도 Postgres만으로 in-flight run을 복구할 수 있어야 함.
+### 이벤트 형식
 
-### Durability 레벨: 어느 장애까지 견디는가
+UI와 다른 시스템이 같은 로그를 읽으려면 이벤트 종류를 미리 정해야 한다. LangGraph, OpenAI Responses, Inngest, Cloudflare의 이벤트를 묶으면 다음과 같다. 예를 들어 OpenAI의 `response.output_text.delta`와 LangGraph의 `messages/partial`은 `token.delta`에 가깝다.
 
-"durability"는 한 단어지만 실제 운영에서는 **여러 장애 시나리오로 쪼개진다**. 각 구현체가 어디까지 견디는지 같이 비교하면 트레이드오프가 더 선명해진다.
-
-| 장애 시나리오 | Pub/Sub + memory buffer | Redis Streams (`XREAD`) | Postgres event table | Cloudflare DO + SQLite | OpenAI Responses background |
-|---|---|---|---|---|---|
-| Client reconnect replay | △ (producer 살아있을 때만) | ✅ cursor로 임의 시점 | ✅ row offset | ✅ chunk row | ✅ `sequence_number`/`starting_after` |
-| Web/API pod 재시작 | ❌ (in-memory 휘발) | ✅ Stream 영속 | ✅ DB 영속 | ✅ DO restart 후 SQLite restore | ✅ store=true 시 |
-| Worker crash (mid-run) | ❌ | △ XADD된 event는 살지만 in-flight token 손실 | △ 같음 | △ DO 재시작 후 fiber recovery만으론 부족 (RFC #1257) | △ OpenAI가 retry 결정 |
-| Provider stream disconnect | ❌ | ❌ (inference 재호출 필요) | ❌ | ❌ | △ background mode가 자체 retry |
-| **No re-bill continuation** (토큰 재과금 없이 이어붙임) | ❌ | ❌ | ❌ | ❌ (RFC #1257이 풀려는 미해결 영역) | △ (OpenAI 내부에서 처리, vendor lock-in) |
-| Redis 전체 손실 | ❌ | ❌ | ✅ DB로 복구 | n/a | ✅ |
-| Postgres 손실 | n/a | ✅ Streams는 살음 | ❌ | n/a | n/a |
-| TTL/retention | 즉시 | 명시적 `MAXLEN`/`TTL` | 정책 결정 (수일~수개월) | actor 생애주기 | **~10분 (OpenAI 기본)** |
-
-**핵심 인사이트** (Cloudflare RFC #1257 framing):
-- **Client-side resume** (이미 발행된 event 다시 받기): Redis Streams / Postgres event table / DO SQLite 모두 풀 수 있음. 어렵지 않음.
-- **Server-side resume that doesn't re-bill** (provider stream 중간에 끊긴 inference를 토큰 재과금 없이 이어붙임): **아무도 OSS로 완벽히 못 풀고 있음**. Cloudflare가 AI Gateway를 *durable response buffer*로 만들겠다고 RFC에서 선언한 게 바로 이 영역. OpenAI background는 vendor 안에서만 해결.
-
-→ 이 표가 말하는 본질: "**durable**" 한 단어로 묶지 말고 **장애 시나리오별로 가격이 다른 보장**이라고 봐야 함. 우리 워크로드가 어느 칸까지 필요한지 골라야 함.
-
-### Streaming event 표준
-
-durable log를 다른 시스템에서 안정적으로 소비하려면 event type을 미리 표준화해야 한다. [LangGraph Platform streaming docs](https://docs.langchain.com/langgraph-platform/streaming), [OpenAI Responses streaming](https://platform.openai.com/docs/guides/background), [Inngest realtime](https://www.inngest.com/docs/features/realtime), Cloudflare DO chunk schema를 가로지르면 이름은 달라도 9가지 카테고리로 수렴:
-
-| Event | 발생 주체 | UI 의미 | 저장 |
+| 이벤트 | 발생 주체 | UI 의미 | 저장 |
 |---|---|---|---|
 | `run.started` | API | run 시작 | DB |
 | `node.started` / `node.completed` | Worker | graph 진행 단계 | trace + optional DB |
-| `token.delta` | Worker | 답변 streaming | Redis relay |
+| `token.delta` | Worker | 답변 스트리밍 | Redis |
 | `tool.requested` / `tool.completed` | Worker / MCP | tool 호출 | 감사 DB |
-| `approval.required` / `approval.decided` | Worker / API | HITL gate | DB |
+| `approval.required` / `approval.decided` | Worker / API | 사람의 승인 | DB |
 | `run.completed` / `run.failed` | Worker / API | 종료 | DB |
-
-**재연결 원칙**: UI가 stream을 놓치면 `run_id` + `Last-Event-ID`로 재연결. Redis Pub/Sub만으론 과거 replay 안 됨. replay 요구가 강하면 최근 event를 별도 영속 layer(Postgres event table 또는 Object Storage log chunk)로 보존. LangGraph Platform 공식 docs는 **thread stream resume을 `Last-Event-ID`로 공식 지원**한다고 명시하지만 [내부 구현은 비공개](https://docs.langchain.com/langgraph-platform/streaming). OSS로 재현 시 Postgres event table이 가장 흔한 선택지, Cloudflare Agents는 같은 추상을 actor-local SQLite로 푼다 ([Cloudflare AIChatAgent docs](https://developers.cloudflare.com/agents/api-reference/chat-agents/)).
-
-이 9개 카테고리는 vendor마다 이름이 달라도 **고수준 의미는 isomorphic**. 예: OpenAI Responses의 `response.output_text.delta` ≈ `token.delta`, LangGraph의 `messages/partial` + `messages/complete` ≈ `token.delta` + `node.completed`.
-
----
-
-## 마치며
-
-처음 의문은 단순했다 - *"왜 다 create로 안 하지?"*
-
-답을 따라가다 보니 두 가지를 알게 됐다.
-
-첫째, **단일 업계 표준은 없다.** 워크로드별로 4개 패턴(worker pool / actor-as-handler / inline-stateless / 장기 WebSocket)이 갈려있고, 각자 자기 영역에서 표준이다. OpenAI 자체도 multi-minute agent에는 worker+log로 가면서 voice/realtime에는 WebSocket으로 정반대 방향을 동시에 밀고 있다.
-
-둘째, 그 안에서 **multi-minute agent platform 진영**에 속하는 시스템들의 답은 비교적 명확하다. LangGraph Platform / OpenAI Responses background / Inngest+Mastra는 **(1) worker 통합 실행 경로 (2) per-run durable cursor-addressable 이벤트 로그 (3) cursor resume (4) 큐 분리**로 수렴. Cloudflare Agents는 actor-as-handler 패턴이라 토폴로지는 다르지만 *durable per-run log* 추상은 공유한다. 같은 문제를 다른 구현체로 푼다. 이 진영의 워크로드를 다룬다면 이 형태가 합리적 시작점이다.
-
-흔한 dual-path + pub/sub + List 구조는 이 진영이 진화 과정에서 일부 폐기한 모양이다 (LangGraph Platform은 여전히 Pub/Sub+List를 쓰지만 worker는 통합했고, dual path는 없앴다). dual-publish로 챗에 영속성을 더하는 땜빵은 이 진화의 중간 단계를 연명시키는 것일 뿐이고, 진짜 답은 **이벤트 로그를 한 번 깔끔하게 깔고 worker로 통합하는 것**이다 - 구현체는 Pub/Sub+List든 Streams든 자유롭게.
-
-PoC 단계에서 이 결정을 내리는 게 낫다. 실행 경로가 코드에 굳어진 다음에 통일하는 건 훨씬 비싸다.
-
-다만 모든 챗까지 worker로 보낼 가치가 있는지는 product 단에서 판단할 일이다. **챗 resumability가 PRD에 들어가 있다면 all-worker가 답이고, 그렇지 않다면 dual-path 유지하면서 ARQ 경로만 Streams로 정리하는 게 더 실용적**일 수 있다. 이 글의 권고는 전자 가정 - 후자라면 hybrid 옵션을 채택해도 부끄러울 게 없다.
-
----
-
-## 부록: durability 영역의 미해결 문제, no-rebill server-side resume
-
-여러 시스템을 가로지르면서 **아직 OSS로 완벽히 풀린 데가 없는 문제**가 하나 있다.
-
-**문제**: 사용자가 long-running inference 중간에 끊겼다가 돌아왔을 때, 이미 LLM provider가 *생성하고 과금한* 토큰을 잃지 않고 이어붙이려면 어떻게 해야 하는가?
-
-| 접근 | 누가 | 한계 |
-|---|---|---|
-| Client-side replay (이미 발행된 event 다시 받기) | LangGraph, OpenAI background, Cloudflare AIChatAgent, Vercel resumable-stream | provider stream 중간 손실은 못 막음 |
-| Provider 내부 retry | OpenAI background mode | vendor lock-in. self-host 시 못 씀 |
-| Inference 앞단 durable buffer | Cloudflare AI Gateway (계획), 자체 proxy | 토큰 단위 buffer + cursor → 구현 비용 큼 |
-| Workflow-level checkpoint + 재호출 | Temporal, ARQ retry | **토큰 재과금 발생** |
-
-→ OSS로 self-host하면서 vendor lock-in 없이 *no-rebill server-side resume*을 풀려면 **LLM provider 앞에 자체 streaming proxy + token-level durable buffer**를 두는 게 사실상 유일한 방향. Cloudflare가 AI Gateway로 이걸 노리고 있고, OSS에선 아직 reference 구현 없음 (2026-05 기준).
-
-이 칸은 **장기적으로 boilerplate 보다 product platform 레벨**에서 풀릴 영역. 일반 application은 client-side replay까지만 풀고, no-rebill은 vendor (OpenAI background) 또는 platform (Cloudflare AI Gateway)에 위임하는 게 현실적.
-
----
 
 ## 참고
 
@@ -835,3 +495,7 @@ PoC 단계에서 이 결정을 내리는 게 낫다. 실행 경로가 코드에 
 - [Redis XADD command (MAXLEN ~ N)](https://redis.io/docs/latest/commands/xadd/)
 - [Redis Streams vs Pub/Sub](https://oneuptime.com/blog/post/2026-01-21-redis-streams-vs-pubsub/view)
 - [HTML Standard: Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+- [arq worker.py (sorted set 큐와 `poll_delay`)](https://github.com/python-arq/arq/blob/main/arq/worker.py)
+- [arq #510: Maintenance only mode](https://github.com/python-arq/arq/issues/510)
+- [Aegra Worker Architecture](https://docs.aegra.dev/guides/worker-architecture)
+- [Cloudflare AI: Resumable streaming](https://github.com/cloudflare/ai/blob/main/docs/concepts/resume.md)

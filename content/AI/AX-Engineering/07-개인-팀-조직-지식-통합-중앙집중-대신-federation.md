@@ -13,154 +13,153 @@ tags:
   - innersource
 draft: false
 enableToc: true
-description: 개인에서 팀, 다시 조직으로 지식을 합치는 일의 어려움은 저장이 아니라 부분적 관점을 평탄화 없이 올리는 데 있다. 이건 중앙집중 문제가 아니라 federation 문제다. 업계가 파는 단일 진실 공급원(SSOT)이 아니라 단일 종합 공급원이 목표여야 하고, 자발적 수평 구조는 딜리버리 압력에 붕괴하므로(Spotify 길드 실패) 집계는 회의가 아니라 워크플로우에 배선돼야 한다
-summary: "개인→팀→조직 지식 통합은 저장 문제가 아니라 federation 문제다. 부분적 관점을 그것을 참으로 만든 맥락째로, 평탄화 없이 합쳐야 한다. 업계가 파는 단일 진실 공급원(SSOT)은 잘못된 목표이고, data mesh의 federated computational governance(도메인이 HOW를, thin federation이 WHAT만)가 더 맞다. Nonaka의 SECI는 이 사다리의 이론적 엔진이고, Spotify 길드의 실패는 자발적 수평 구조가 딜리버리 압력에 무너진다는 경고다. 그래서 집계는 InnerSource Trusted Committer 승격 게이트와 ADR feed-forward로 워크플로우에 배선돼야 한다. AI 에이전트 메모리도 같은 사다리를 독립적으로 재발명하고 있다."
+description: "여러 팀의 지식은 각 팀이 원본을 소유하고 중앙이 공통 규칙과 종합 색인을 맡는 federation으로 합친다. 중앙 SSOT가 맞는 경우와 PR 리뷰로 지식을 올리는 방법도 다룬다."
+summary: "조직 지식을 한곳에 복제하면 지식이 성립하는 조건이 사라진다. data mesh의 federated computational governance를 지식 관리에 적용해 팀과 중앙의 역할을 나누고, 단일 팀에는 중앙 SSOT가 맞는 이유를 설명한다. Spotify 길드 연구에서 확인된 자발적 참여의 한계와 Team Topologies, InnerSource, AAR로 지식 공유를 업무 절차에 넣는 방법, AI 에이전트 메모리의 범위 구분을 다룬다."
 published: 2026-05-30
-modified: 2026-05-30
+modified: 2026-12-23
 ---
 
-## 들어가며: 합치는 게 왜 어려운가
+## 지식을 한곳에 모을 때 사라지는 맥락
 
-AI 도입이 한 프로젝트를 넘어서면 한 사람이 캔 지식, 한 팀이 쌓은 결정, 여러 팀의 인사이트를 **개인 → 팀 → 다(多)팀 → 조직**으로 합쳐 하나로 만들어야 한다.
+여러 팀이 AI를 도입하면 각자 쌓은 결정과 노하우를 조직 전체에서 쓰고 싶어진다. 흔한 답은 모든 지식을 한곳에 모으는 단일 진실 공급원(SSOT, single source of truth)이다. Google은 2026년 Gemini Enterprise의 Agent Registry를 "엔터프라이즈의 단일 진실 공급원"으로 내세운다.[^ssot]
 
-업계는 여기에 답을 판다. **"단일 진실 공급원(single source of truth)"**이다. Google은 2026년 Gemini Enterprise의 Agent Registry를 "엔터프라이즈의 단일 진실 공급원"으로 내세운다.[^ssot] 매력적으로 들린다. 그런데 이건 잘못된 목표다.
+그런데 지식을 옮길 때는 그 지식이 성립하는 조건도 함께 옮겨야 한다. A팀의 "고객은 빠른 응답을 원한다"는 그 팀의 고객과 제약 안에서만 맞는 말이다. 조직 위키에 이 한 줄만 적으면 B팀은 자기 상황에 잘못 적용할 수 있다.
 
-어려움은 저장이 아니다. **부분적 관점들을, 그것을 참으로 만든 맥락째로, 평탄화하지 않고 위로 올리는 것**이 어렵다. A팀에서 "고객은 빠른 응답을 원한다"가 참인 건 그 팀의 고객·제약 안에서다. 그걸 조직 위키에 한 줄로 박아 넣는 순간 맥락이 날아가고, B팀은 그 한 줄을 자기 맥락에 잘못 적용한다. 그래서 결론은 이렇다.
+이 글은 원본을 각 팀이 소유하고, 중앙은 공통 규칙과 색인, 여러 팀의 내용을 종합한 요약만 맡는 federation을 제안한다. 지식 공유는 별도 모임보다 PR 리뷰와 회고 같은 기존 업무 절차에 넣는다. 소유자가 하나뿐인 저장소에는 이 구조가 필요하지 않다.
 
-- 이건 중앙집중 문제가 아니라 **federation 문제**다. 목표는 단일 *진실* 공급원이 아니라 단일 *종합* 공급원이다.
-- 지식 창조는 **사다리를 오른다**(개인→그룹→조직). 이 시리즈의 ADR/Wiki 파이프라인이 그 사다리의 구현이다.
-- **자발적 수평 구조는 딜리버리 압력에 무너진다.** 그래서 집계는 회의가 아니라 *워크플로우*에 배선해야 한다.
-
-> [!note] 기존 글과의 관계
-> 이 글은 [[agentic-decision-workflow|scope ladder]](개인→팀→조직 승격)와 [[second-brain-rag|조직 Second Brain]] 논의에 *이름 있는 이론*을 붙인다. 그리고 [[llm-wiki|Wiki]]가 왜 "복제본"이 아니라 "종합 인덱스"여야 하는지를 설명한다.
+> [!note] 시리즈 안내
+> AX Engineering 시리즈의 7편이다. 앞 글 [[06-구현에서-드러나는-요구사항과-ADR-피드포워드|구현에서 드러나는 요구사항과 ADR 피드포워드]]에서 한 프로젝트의 결정을 기록하는 방법을 다뤘다면, 이 글은 그 기록을 여러 팀이 함께 쓰는 방법을 다룬다.
 
 ---
 
-## 중앙집중이 아니라 federation이다
+## 팀이 소유하고 중앙이 종합하는 구조
 
-데이터 진영이 같은 문제를 먼저 풀었다. Zhamak Dehghani의 **data mesh**는 *federated computational governance*를 제시한다. **도메인(팀)이 로컬에서 HOW를 정하고, 얇은 federation이 WHAT(전역 표준)만 정하며, 그 전역 규칙은 중앙 위원회가 아니라 플랫폼이 계산적으로 강제한다.**[^datamesh]
+데이터 분야의 data mesh가 비슷한 문제를 먼저 다뤘다. Zhamak Dehghani의 *federated computational governance*에서는 각 도메인이 데이터 모델과 품질 구현 방식을 정하고, 도메인 대표가 참여하는 federation이 상호운용에 필요한 전역 규칙을 정한다. 이 규칙은 플랫폼이 자동으로 적용한다.[^datamesh] 예를 들어 '팟캐스트 청취자'를 어떻게 식별할지는 여러 도메인에 걸치므로 전역에서 정한다.
 
-이걸 지식에 그대로 옮기면 그림이 분명해진다. **팀 위키와 ADR은 그 팀이 소유한 채 로컬에 남는다.** 중앙은 모든 세부를 복제하는 곳이 아니라, 상호운용 표준(엔티티 ID 체계, 권한 규칙, 승격 게이트)만 강제하는 얇은 층이다. 이건 사실 [[agentic-decision-workflow|Hermes 엔티티 모델 + permission-before-search]] 설계와 같은 것인데, 이제 그 뒤에 이름 있는 거버넌스 이론이 붙는 셈이다.
+지식에 적용하면 다음과 같이 나눌 수 있다.
 
-그래서 "단일 진실 공급원" 대신 **"단일 종합 공급원(single source of synthesis)"**이 맞다. 중앙은 진실을 *보관*하지 않고 *종합*한다. 한 프로젝트에서는 이걸 아주 물리적으로 지켰다. 회의록 본문은 원본 협업 도구에 남기고, 저장소에는 포인터와 백링크만 뒀다. 결정 노트에 이유를 짧게 적었는데, 요지는 사본은 늙는다는 것이었다. 중앙이 무언가를 *보관*하기 시작하는 순간 그 사본은 원본보다 먼저 stale 해지고, 그래서 중앙은 콘텐츠가 아니라 인덱스만 들고 있어야 한다. 단일 진실 공급원도 물리·연합·가상의 형태가 있지만, 조직 프로세스와 거버넌스 없이 그 자체를 위해 만들면 "비싸기만 하고 쓸모없다."[^ssot]
-
-솔직히 적자면, 내가 통과한 한 프로젝트에서는 정반대 결정을 내렸다. 단일 팀이 소유하는 한 저장소 안에서는 문서 디렉터리를 정본으로 못 박았고, 코드와 문서가 충돌하면 문서가 이긴다는 중앙집중 규칙을 그대로 박았다. 결정자가 한 명이고 소유 경계가 없는 곳에서 federation은 그냥 과잉설계였다. 그러니 federation이 SSOT를 *대체*한다는 식으로 읽으면 곤란하다. 깨지는 축은 팀 대 조직이 아니라 소유권 경계다. 하나의 소유 도메인 안에서는 중앙 SSOT가 맞고, federation은 그 경계를 넘는 순간에 비로소 값을 한다.
-
----
-
-## 지식 창조는 사다리를 오른다
-
-이 사다리에는 이론적 엔진이 있다. Nonaka와 Takeuchi의 **SECI 모델**이다. 지식은 암묵지와 명시지의 변환 나선(Socialization → Externalization → Combination → Internalization)으로 창조되고, 그 나선은 **개인 → 그룹 → 조직 → 조직 간**으로 올라가도록 설계됐다.[^seci]
-
-이 시리즈가 한 일이 정확히 이 나선의 구현이다.
-
-| SECI 단계 | 이 시리즈의 대응 |
-|-----------|------------------|
-| Externalization (암묵→명시) | 결정을 ADR로 적기 (1~6편) |
-| Combination (명시→명시 종합) | 여러 ADR을 Wiki로 종합 |
-| Internalization (명시→암묵) | 정제된 Wiki를 읽고 체화 |
-| Socialization (암묵→암묵) | 현장 인터뷰·페어링·FDE |
-
-Nonaka가 말한 *Ba*(지식이 창조되는 공유 맥락/공간)는 여기서 **git + 마크다운**이다. 즉 이 시리즈의 파이프라인은 SECI 나선을 마크다운으로 돌리는 한 구현이라고 말할 수 있다.
-
----
-
-## 자발적 수평 구조는 무너진다
-
-그런데 사다리를 올리는 *사회적* 구조는 깨지기 쉽다. 이 시리즈를 정직하게 지키려면 가장 유명한 실패를 봐야 한다. **Spotify 모델**이다.
-
-2012년 백서의 길드(guild, 관심 기반 자발적 모임)와 챕터(chapter, 직능 기반)는 "팀을 가로지르는 수평 지식 공유"의 교과서적 형태였고, 수많은 회사가 베꼈다. 그런데 정작 Spotify에서 이건 *스냅샷이지 청사진이 아니었다.* Jeremiah Lee의 "Spotify's Failed \#SquadGoals"가 보여주듯, 길드·챕터의 지식 공유는 늘 스쿼드의 딜리버리에 밀렸다. **"자율성은 팀을 효과적으로 만들었지만, 자율적인 팀들의 *집합*은 종종 효과적이지 못했다."**[^spotify]
-
-교훈은 분명하다. **사람이 자발적으로 모이기를 기대하는 지식 집계 층은 딜리버리 압력에 진다.** Communities of Practice도 마찬가지다. 진짜 커뮤니티가 없으면 그 산출물(공유 레퍼토리)은 썩는다.[^cop] 그래서 집계는 "월간 지식공유 회의"가 아니라 *워크플로우 자체*에 배선해야 한다. 이게 이 시리즈가 ADR feed-forward(6편)에 집착한 이유다.
-
----
-
-## 엔지니어 네이티브 집계 메커니즘
-
-그러면 어떻게 워크플로우에 배선하는가. 엔지니어에게 익숙한 메커니즘이 이미 있다.
-
-- **Team Topologies의 3가지 상호작용 모드.** Skelton과 Pais는 팀 간 지식이 Collaboration / X-as-a-Service / Facilitating이라는 명시적 채널로 흐른다고 본다.[^teamtopo] 특히 *플랫폼 팀* 사고가 핵심이다. **지식 기질을 self-serve 내부 프로덕트로 노출**하면(위키를 X-as-a-Service로), 다른 팀이 회의 없이 가져다 쓴다.
-- **InnerSource의 Trusted Committer.** 오픈소스 협업 방식을 사내에 적용해, **기여(PR)를 공유의 단위로** 삼는다. Trusted Committer는 외부 팀의 기여를 검토하고 전문성을 옮기는 cross-team 스튜어드다.[^innersource] 이게 project → team → org 승격을 검토하는 인간 게이트, 즉 이 시리즈의 승격 리뷰 게이트를 PR 단위로 구현한 것이다.
-- **After-Action Review(AAR).** 미 육군이 만든 사후 검토(무엇을 하려 했나 → 실제 무엇이 → 왜 차이 → 무엇을 유지/개선)는 중앙 lessons-learned DB로 흘러든다.[^aar] 그 구조(배경→무엇→왜→교훈)는 ADR(맥락→문제→옵션→결정)과 사실상 동형이고, 중앙 DB는 조직 단위 결정/인사이트 인덱스 그 자체다.
-
-이 세 가지의 공통점은 공유가 자발적 선의가 아니라 워크플로우의 부산물로 나온다는 것이다. PR을 머지하면 지식이 옮겨가고, 회고를 적으면 교훈이 인덱스에 쌓이는 식이다.
-
----
-
-## AI 에이전트도 같은 사다리를 재발명하고 있다
-
-흥미로운 2025~2026년 신호. **AI 에이전트 메모리가 이 사회적 사다리를 독립적으로 데이터 모델로 재발명**하고 있다. 멀티 스코프 메모리는 모든 쓰기를 `user_id` / `agent_id` / `org_id` 같은 스코프로 태깅하고, `org_id`는 문자 그대로 "공유 조직 맥락"이 되어 검색 시점에 종합된다.[^mem0] 사람의 개인→팀→조직 사다리와 같은 모양이다.
-
-내가 본 한 프로젝트도 같은 방향으로 결정했다(아직 구현 전이다). 에이전트의 모든 recall을 협업 단위 단위로 스코프 태깅하고, 세션 연속성과 세션 복구를 다른 저장소에 다른 책임으로 분리한다는 방향이었다. 둘을 섞으면 거짓 복구가 난다고 결정 노트에 적어 뒀다. 다만 메모리 substrate를 도구가 거저 주지는 않더라. 에이전트를 거치지 않은 사람의 행동은 자동으로 기록되지 않아서, 그 맥락은 도메인이 직접 밀어 넣어야 했다. "저장소에 있겠지"라는 가정이 가장 위험한 staleness였다.
-
-이게 시사하는 바가 크다. 사람과 에이전트가 **같은 staleness 문제, 같은 identity-resolution 문제**를 동시에 겪는다는 뜻이고, 그래서 둘 다를 떠받치는 durable substrate(엔티티 모델 + 스코프 태깅된 출처 + federated governance)는 특정 도구가 아니다. 단, federation은 리터러시가 팀 간에 평준화돼야 작동한다. 2026년 조사에서 기업 리더의 72%가 AI 리터러시를 필수라 하면서 59%가 자기 조직에 역량 격차가 있다고 답했다.[^datacamp] 한 팀만 잘 알아서는 종합이 안 된다.
+| 구분 | 팀 | 중앙 |
+|------|------|------|
+| 소유하는 것 | Wiki와 ADR 원문 | 색인, 여러 팀의 내용을 종합한 요약 |
+| 정하는 것 | 내용, 작성 방식, 갱신 시점 | 엔티티 ID 체계, 권한 규칙, 승격 기준 |
+| 하지 않는 것 | 공통 ID를 임의로 변경 | 팀 문서 원문을 복제 |
 
 ```mermaid
 flowchart TB
-  subgraph D1["팀 A 도메인"]
-    A1[Wiki/ADR 로컬 소유]
-  end
-  subgraph D2["팀 B 도메인"]
-    B1[Wiki/ADR 로컬 소유]
-  end
-  subgraph D3["팀 C 도메인"]
-    C1[Wiki/ADR 로컬 소유]
-  end
-  FED["얇은 federation<br/>엔티티 ID · ACL · 승격 게이트"]
-  A1 --> FED
-  B1 --> FED
-  C1 --> FED
-  FED --> SYN["단일 종합 공급원<br/>(중앙 인덱스, 복제 아님)"]
-  SYN -. SECI 나선: 개인→팀→조직 .-> SYN
+  A["팀 A<br/>Wiki와 ADR 원본"] -->|승격 PR| G["공통 규칙 리뷰<br/>ID, 권한, 적용 조건"]
+  B["팀 B<br/>Wiki와 ADR 원본"] -->|승격 PR| G
+  G --> S["중앙 색인과 요약<br/>원본 링크 포함"]
 ```
 
-Tanzu의 균형 팀이 관점을 한 명에게 몰아넣지 않고 "먼저 다 꺼내 놓고 테마로 묶는" 방식, 삼성SDS가 팀마다 'AI Crew'를 두어 팀별 암묵지를 발굴·확산하는 방식 모두, 조직 지식을 중앙화하는 대신 연합하는 같은 정신이다.
+중앙의 요약에는 출처와 적용 조건을 적고 원본으로 연결한다. A팀의 예라면 "고객은 빠른 응답을 원한다"에 A팀의 어떤 고객과 제약에서 확인했는지를 덧붙이고 ADR 링크를 단다. 엔티티 ID와 검색 전 권한 검사의 구체적인 설계는 [[agentic-decision-workflow|agentic decision workflow]]에서, 조직 지식 검색은 [[second-brain-rag|조직 Second Brain]]에서 다뤘다.
+
+한 프로젝트에서는 회의록 본문을 원본 협업 도구에 두고 저장소에는 링크와 백링크만 남겼다. 복사본은 원본보다 먼저 낡는다는 이유였다. 중앙에서 원문을 복제하면 같은 문제가 생긴다. [[llm-wiki|Wiki]]도 조직 단위에서는 원문 보관소보다 종합한 색인으로 쓰는 편이 낫다.
+
+### 중앙 SSOT가 맞는 경우
+
+다른 프로젝트에서는 반대로 결정했다. 단일 팀이 소유한 저장소 안에서 문서 디렉터리를 정본으로 정하고, 코드와 문서가 충돌하면 문서를 따르게 했다. 결정자가 한 명이고 소유 경계가 없는 곳에서 federation은 과잉설계였다.
+
+기준은 소유권 경계다. 한 팀이 소유하고 결정하면 중앙 정본이 단순하고, 소유자가 다른 여러 팀의 지식을 합칠 때 federation이 필요하다. 범위가 작고 마감이 빠르면 기존 중앙 자산을 재사용하는 쪽이 나을 수도 있다. 실제로 어떤 프로젝트에서는 federation에 맞춘 설계를 포기하고 기존 스키마와 제약을 상속했으며, 그 대가를 결정 노트에 남겼다.
+
+SSOT도 물리적인 중앙 플랫폼 외에 분산형이나 가상 통합 형태로 만들 수 있다. 어떤 형태든 조직 프로세스와 거버넌스 없이 구축 자체를 목적으로 하면 "비싸기만 하고 쓸모없다"는 지적이 있다.[^ssot]
 
 ---
 
-## 정리
+## 개인의 경험이 조직 지식이 되는 단계
 
-- 개인→팀→조직 지식 통합은 저장 문제가 아니라 **federation 문제**다. 부분적 관점을 맥락째로, 평탄화 없이 올려야 한다. 목표는 단일 진실 공급원이 아니라 **단일 종합 공급원**이다.
-- data mesh의 federated computational governance가 모델이다. 도메인이 HOW를, 얇은 federation이 WHAT(엔티티 ID·ACL·승격 게이트)만 강제한다. = Hermes 엔티티 모델에 붙는 이름 있는 이론.
-- 지식 창조는 SECI 나선으로 사다리를 오른다. 이 시리즈의 ADR(Externalization)→Wiki(Combination)가 그 구현이고, git+마크다운이 Ba다.
-- **자발적 수평 구조는 딜리버리 압력에 무너진다**(Spotify 길드). 그래서 집계는 워크플로우에 배선한다. Team Topologies의 X-as-a-Service, InnerSource의 Trusted Committer, AAR의 lessons-learned DB가 엔지니어 네이티브 메커니즘이다.
-- AI 에이전트 메모리도 user/agent/org 스코프로 같은 사다리를 재발명 중이다. 사람과 에이전트가 같은 문제를 겪으므로, durable substrate는 도구가 아니라 엔티티 모델 + 스코프 태깅 + federation이다.
-- 다만 이 글의 이상을 내 프로젝트가 다 지켰느냐고 물으면, 아니다. 어떤 프로젝트에서는 깨끗한 federation 친화 설계를 포기하고 기존 스키마와 제약을 그대로 상속했다. 결정 노트에 "솔직히"라는 단어까지 넣어 트레이드오프로 남겼다. 범위가 작고 마감이 빠를 때는 federation의 이상보다 기존 중앙 자산을 재사용하는 쪽이 이긴다. federation은 옳은 방향이지만, 항상 옳은 선택은 아니다.
+Nonaka와 Takeuchi의 SECI 모델은 말로 설명하기 어려운 암묵지와 문서로 적은 명시지가 서로 바뀌면서 지식이 개인, 그룹, 조직으로 퍼지는 과정을 설명한다.[^seci] 이 시리즈의 산출물은 각 단계에 다음과 같이 대응한다.
 
-마지막 글에서는 이 시리즈 전체를 닫는다. 지금까지 만든 모든 산출물(인테이크·as-is 맵·위임 결정·데이터 계약·ADR·federation 규칙)이 **클로드 코드·Codex·Multica가 다 바뀌어도 살아남는** 이유, 즉 도구가 아니라 기질에 사는 법.
+| SECI 단계 | 이 시리즈의 작업 |
+|-----------|------------------|
+| Socialization (암묵지 → 암묵지) | 현장 인터뷰, 페어링, FDE |
+| Externalization (암묵지 → 명시지) | 결정을 ADR로 적기 |
+| Combination (명시지 → 명시지) | 여러 ADR을 Wiki로 종합 |
+| Internalization (명시지 → 암묵지) | Wiki를 읽고 업무에 적용 |
+
+Nonaka는 지식이 만들어지는 공유 맥락을 *Ba*라고 부른다. 여기서는 git과 마크다운으로 관리하는 저장소가 그 공간이 된다. 문서만 모으면 Combination까지만 이뤄지므로, 현장에서 함께 일하고 정리된 내용을 다시 업무에 쓰는 단계도 계획해야 한다.
+
+---
+
+## 자발적 모임만으로는 부족한 지식 공유
+
+Spotify의 길드는 팀을 가로질러 지식을 나누는 자발적 모임으로 널리 알려졌다. 2020년 CACM에 실린 연구는 Spotify 길드 네 곳을 조사해 125명의 설문 응답을 받았다. 활동에 꾸준히 참여하는 구성원은 평균 20%였고 다수는 소식만 받아 보고 있었다. 주요 장벽은 참여할 시간이 따로 없다는 점, 조직이 길드 활동을 우선하거나 인정하지 않는다는 인식, 그리고 규모와 시차였다.[^guild]
+
+Spotify 직원이었던 Jeremiah Lee도 Spotify 모델이 팀의 자율성을 지나치게 강조했고, 팀 간 협업의 공통 절차를 정하지 않아 조직 전체의 생산성이 떨어졌다고 평가했다.[^spotify] Communities of Practice 역시 활동하는 커뮤니티가 없으면 함께 만든 자료가 낡는다.[^cop]
+
+길드가 쓸모없다는 뜻은 아니다. 다만 조직에 꼭 남겨야 할 지식을 자발적 참여에만 맡기면 빠지는 내용이 많다. 필요한 기록은 업무 절차에서 함께 만들어지게 하고, 길드에는 시간과 관리자의 지원을 배정해야 한다.
+
+---
+
+## 업무 절차에 넣는 지식 공유
+
+다음은 엔지니어링 조직에서 이미 쓰는 방식이다.
+
+- Team Topologies는 팀 간 상호작용을 Collaboration, X-as-a-Service, Facilitating으로 나눈다.[^teamtopo] 플랫폼 팀이 위키를 X-as-a-Service로 제공하면 다른 팀은 회의 없이 필요한 내용을 찾아 쓴다.
+- InnerSource는 오픈소스 협업 방식을 사내에 적용한다. Trusted Committer는 다른 팀의 기여를 검토하고 기여자를 돕는 역할이다.[^innersource] 지식을 팀에서 조직으로 올리는 PR에도 같은 역할을 둘 수 있다.
+- After-Action Review(AAR)는 미 육군이 만든 사후 검토다. 하려던 일, 실제 결과, 차이의 원인, 유지하거나 개선할 점을 정리해 중앙 lessons-learned DB에 모은다.[^aar] 장애 회고와 프로젝트 회고를 이 형식으로 적으면 ADR과 함께 검색할 수 있다.
+
+지식을 올리는 PR에서는 다음을 확인한다.
+
+1. 어느 팀의 어떤 조건에서 확인한 내용인지 적혀 있다.
+2. 원본 ADR이나 회고로 연결된다.
+3. 다른 팀에도 적용되는 부분과 그 팀에만 해당하는 부분을 구분했다.
+4. 원본 소유자와 다시 검토할 시점이 있다.
+
+Tanzu의 균형 팀은 의견을 먼저 모두 꺼낸 뒤 주제별로 묶고, 삼성SDS는 팀마다 'AI Crew'를 두어 팀별 암묵지를 찾아 퍼뜨린다. 둘 다 지식을 가진 팀 안에 정리하는 역할을 둔다.
+
+---
+
+## AI 에이전트 메모리의 범위 구분
+
+AI 에이전트의 메모리도 비슷하게 범위를 나눈다. 멀티 스코프 메모리는 저장할 때 `user_id`, `agent_id`, `org_id` 같은 범위를 붙이고, 검색할 때 `org_id` 범위의 공유 맥락을 함께 가져온다.[^mem0] 사람이 쓰는 위키와 마찬가지로 어느 범위에서 유효한 정보인지, 최신 정보인지, 같은 대상을 가리키는지를 관리해야 한다.
+
+내가 본 한 프로젝트는 에이전트가 회상하는 모든 기억에 협업 단위의 스코프를 붙이고, 세션 연속성과 세션 복구를 다른 저장소로 분리하기로 했다(아직 구현 전이다). 둘을 섞으면 거짓 복구가 생긴다는 이유였다. 에이전트를 거치지 않은 사람의 행동은 자동으로 기록되지 않아 도메인 코드가 직접 넣어야 했다. 메모리에 없는 정보를 있다고 가정하지 않도록 기록 경로를 확인해야 한다.
+
+---
+
+## 도입 순서
+
+먼저 한 팀의 저장소에서 정본과 소유자를 정한다. 다른 팀과 함께 쓸 지식이 생기면 엔티티 ID와 권한 규칙을 합의하고, PR 리뷰로 중앙 색인에 올린다. 그다음 어떤 내용이 실제로 재사용되는지 보고 범위를 넓힌다.
+
+팀 간 역량 차이도 확인해야 한다. DataCamp와 YouGov의 2026년 조사에서 미국과 영국 기업 리더의 72%가 AI 리터러시가 일상 업무에 중요하다고 답했고, 59%는 조직에 AI 역량 격차가 있다고 답했다.[^datacamp] 기록하고 검토할 수 있는 사람이 한 팀에만 있으면 중앙 요약도 그 팀의 관점에 치우친다.
+
+다음 글 [[08-도구-종속을-피하는-지식-substrate-전략|도구 종속을 피하는 지식 substrate 전략]]에서는 이렇게 쌓은 지식을 도구가 바뀌어도 계속 쓰는 방법을 다룬다.
 
 ---
 
 ## 참고 자료
 
-### federation vs 중앙집중
+### federation과 중앙집중
 
 - [Data Mesh Principles (Zhamak Dehghani, martinfowler.com)](https://martinfowler.com/articles/data-mesh-principles.html)
 - [The truth about the single version of truth (Peter Baumann)](https://peterbaumann.substack.com/p/the-truth-about-the-single-version)
 
-### 지식 창조 · 커뮤니티
+### 지식 창조와 커뮤니티
 
 - [SECI model (Nonaka & Takeuchi)](https://en.wikipedia.org/wiki/SECI_model_of_knowledge_dimensions)
 - [Introduction to Communities of Practice (Wenger-Trayner)](https://www.wenger-trayner.com/introduction-to-communities-of-practice/)
 
-### 팀 간 지식 흐름 메커니즘
+### 팀 간 지식 공유
 
 - [Team Topologies key concepts (Skelton & Pais)](https://teamtopologies.com/key-concepts)
 - [Trusted Committer pattern (InnerSource Commons)](https://patterns.innersourcecommons.org/p/trusted-committer)
 - [After-action review](https://en.wikipedia.org/wiki/After-action_review)
 
-### 실패 사례 · 2026 신호
+### 사례와 조사
 
+- [Spotify Guilds (Šmite et al., CACM 2020)](https://www.diva-portal.org/smash/get/diva2:1414743/FULLTEXT01.pdf)
 - [Spotify's Failed #SquadGoals (Jeremiah Lee)](https://www.jeremiahlee.com/posts/failed-squad-goals/)
 - [State of AI Agent Memory 2026 (Mem0)](https://mem0.ai/blog/state-of-ai-agent-memory-2026)
+- [The State of Data & AI Literacy in 2026 (DataCamp)](https://www.datacamp.com/blog/the-state-of-data-and-ai-literacy-in-2026-definitions-statistics-and-the-ai-skills-gap)
 
-[^ssot]: Google은 2026년 Gemini Enterprise의 Agent Registry를 "엔터프라이즈의 단일 진실 공급원"으로 마케팅한다. 한편 단일 진실 공급원은 물리(중앙 플랫폼)·연합(분산)·가상(시맨틱 레이어 + 데이터 카탈로그) 형태가 있으며, 조직 프로세스·거버넌스 없이 그 자체를 위해 구축하면 "비싸면서 동시에 쓸모없다"는 지적이 있다. [Peter Baumann](https://peterbaumann.substack.com/p/the-truth-about-the-single-version).
-[^datamesh]: Zhamak Dehghani, data mesh 4원칙(Thoughtworks, 2020; O'Reilly 2022). federated computational governance: 도메인이 로컬에서 품질 구현 방식(HOW)을 정하고, federation이 전역 표준(WHAT)을 정하며, 전역 규칙은 중앙 강제가 아니라 플랫폼에 계산적으로 내장된다. [martinfowler.com](https://martinfowler.com/articles/data-mesh-principles.html).
-[^seci]: Ikujiro Nonaka & Hirotaka Takeuchi, SECI 모델(*The Knowledge-Creating Company*, 1995; Nonaka·Toyama·Konno 통합 모델, Long Range Planning 2000). 암묵지/명시지 변환 나선(Socialization·Externalization·Combination·Internalization)이 개인→그룹→조직→조직 간 ontological 레벨로 확장된다. *Ba*는 지식이 창조되는 공유 맥락. [Wikipedia](https://en.wikipedia.org/wiki/SECI_model_of_knowledge_dimensions).
-[^cop]: Communities of Practice(Lave & Wenger 1991; Wenger 1998; Wenger·McDermott·Snyder 2002). 도메인·커뮤니티·실천(practice)으로 정의되며, "조직의 지식은 각자 한 측면의 역량을 맡는 실천 공동체들의 성좌에 산다." 진짜 커뮤니티가 없으면 산출물이 썩는다. [Wenger-Trayner](https://www.wenger-trayner.com/introduction-to-communities-of-practice/).
-[^teamtopo]: Matthew Skelton & Manuel Pais, *Team Topologies*(IT Revolution, 2019). 4개 팀 유형(stream-aligned/enabling/complicated-subsystem/platform)과 3개 상호작용 모드(Collaboration/X-as-a-Service/Facilitating)로 인지 부하를 관리하며 팀 간 지식 흐름을 규율한다. [teamtopologies.com](https://teamtopologies.com/key-concepts).
-[^innersource]: InnerSource(용어: Tim O'Reilly, 2000)는 오픈소스 협업 방식을 사내에 적용한다. Trusted Committer(InnerSource Commons 패턴)는 외부 팀 기여를 검토하고 전문성을 옮기는 cross-team 스튜어드로, 기여(PR)를 공유의 단위로 삼는다. [InnerSource Commons](https://patterns.innersourcecommons.org/p/trusted-committer).
-[^aar]: After-Action Review는 미 육군이 1970년대에 개발한 구조화된 사후 검토(무엇을 하려 했나/실제 무엇이/왜 차이/무엇을 유지·개선)로, 중앙 lessons-learned DB로 흘러든다. 애자일 회고·포스트모템의 원형. [Wikipedia](https://en.wikipedia.org/wiki/After-action_review).
-[^spotify]: Spotify 모델(Kniberg & Ivarsson, 2012 백서)은 청사진이 아니라 스냅샷이었다. Jeremiah Lee, "Spotify's Failed \#SquadGoals": 길드·챕터의 지식 공유는 스쿼드 딜리버리에 밀렸고, "자율성은 팀을 효과적으로 만들었지만 자율적 팀들의 집합은 종종 효과적이지 못했다." [jeremiahlee.com](https://www.jeremiahlee.com/posts/failed-squad-goals/).
-[^mem0]: Mem0, "State of AI Agent Memory 2026". 멀티 스코프 메모리는 모든 쓰기를 user_id/agent_id/run_id/org_id로 태깅하고, org_id 스코프가 "공유 조직 맥락"이 되어 검색 시점에 종합된다(사람의 개인→팀→조직 사다리와 동형). 실무 블로그 자료로 medium 신뢰. [Mem0](https://mem0.ai/blog/state-of-ai-agent-memory-2026).
-[^datacamp]: DataCamp / YouGov, "The State of Data & AI Literacy 2026"(미국·영국 기업 리더 500명+). 72%가 AI 리터러시를 필수라 답하고 59%가 조직의 AI 역량 격차를 보고. 벤더(교육 기업) 조사라는 점에 유의. federation은 리터러시가 팀 간 평준화돼야 작동한다.
+[^ssot]: Google은 2026년 Gemini Enterprise의 Agent Registry를 "엔터프라이즈의 단일 진실 공급원"으로 소개한다. 단일 진실 공급원은 물리(중앙 플랫폼)·연합(분산)·가상(시맨틱 레이어 + 데이터 카탈로그) 형태가 있으며, 조직 프로세스·거버넌스 없이 그 자체를 위해 구축하면 "비싸면서 동시에 쓸모없다"는 지적이 있다. [Peter Baumann](https://peterbaumann.substack.com/p/the-truth-about-the-single-version).
+[^datamesh]: Zhamak Dehghani, data mesh 4원칙(Thoughtworks, 2020; O'Reilly 2022). federated computational governance: 도메인 대표와 플랫폼 담당자가 함께 전역 규칙을 정하고 플랫폼이 자동으로 적용한다. [martinfowler.com](https://martinfowler.com/articles/data-mesh-principles.html).
+[^seci]: Ikujiro Nonaka & Hirotaka Takeuchi, SECI 모델(*The Knowledge-Creating Company*, 1995; Nonaka·Toyama·Konno 통합 모델, Long Range Planning 2000). 암묵지/명시지 변환 나선(Socialization·Externalization·Combination·Internalization)이 개인→그룹→조직→조직 간으로 확장된다. *Ba*는 지식이 창조되는 공유 맥락. [Wikipedia](https://en.wikipedia.org/wiki/SECI_model_of_knowledge_dimensions).
+[^cop]: Communities of Practice(Lave & Wenger 1991; Wenger 1998; Wenger·McDermott·Snyder 2002). 도메인·커뮤니티·실천(practice)으로 정의되며, "조직의 지식은 각자 한 측면의 역량을 맡는 실천 공동체들의 성좌에 산다." [Wenger-Trayner](https://www.wenger-trayner.com/introduction-to-communities-of-practice/).
+[^teamtopo]: Matthew Skelton & Manuel Pais, *Team Topologies*(IT Revolution, 2019). 4개 팀 유형(stream-aligned/enabling/complicated-subsystem/platform)과 3개 상호작용 모드(Collaboration/X-as-a-Service/Facilitating)를 제시한다. [teamtopologies.com](https://teamtopologies.com/key-concepts).
+[^innersource]: InnerSource(용어: Tim O'Reilly, 2000)는 오픈소스 협업 방식을 사내에 적용한다. Trusted Committer(InnerSource Commons 패턴)는 다른 팀의 기여를 검토하고 기여자를 돕는 역할이며, 구체적인 범위는 프로젝트마다 정한다. [InnerSource Commons](https://patterns.innersourcecommons.org/p/trusted-committer).
+[^aar]: After-Action Review는 미 육군이 1970년대에 개발한 구조화된 사후 검토(무엇을 하려 했나/실제 무엇이/왜 차이/무엇을 유지·개선)로, 중앙 lessons-learned DB로 흘러든다. [Wikipedia](https://en.wikipedia.org/wiki/After-action_review).
+[^guild]: Darja Šmite 외, "Spotify Guilds"(Communications of the ACM 63(3):56-61, 2020). 길드 네 곳의 구성원 667명에게 설문을 보내 125명이 응답했다(응답률 19%). [CACM PDF](https://www.diva-portal.org/smash/get/diva2:1414743/FULLTEXT01.pdf).
+[^spotify]: Spotify 모델은 Kniberg & Ivarsson의 2012년 백서로 알려졌다. Jeremiah Lee, "Spotify's Failed \#SquadGoals"는 Spotify 직원들의 경험을 바탕으로 이 모델의 문제를 정리한 글이다. [jeremiahlee.com](https://www.jeremiahlee.com/posts/failed-squad-goals/).
+[^mem0]: Mem0, "State of AI Agent Memory 2026". 멀티 스코프 메모리는 모든 쓰기를 user_id/agent_id/run_id/org_id로 태깅하고, org_id 스코프가 "공유 조직 맥락"이 되어 검색 시점에 종합된다. 메모리 제품을 만드는 벤더의 블로그 자료다. [Mem0](https://mem0.ai/blog/state-of-ai-agent-memory-2026).
+[^datacamp]: DataCamp / YouGov, "The State of Data & AI Literacy 2026"(미국·영국 기업 리더 500명+). 72%가 AI 리터러시가 일상 업무에 중요하다고 답하고 59%가 조직의 AI 역량 격차를 보고했다. 교육 기업이 수행한 조사다. [DataCamp](https://www.datacamp.com/blog/the-state-of-data-and-ai-literacy-in-2026-definitions-statistics-and-the-ai-skills-gap).

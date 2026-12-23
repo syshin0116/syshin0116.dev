@@ -57,3 +57,7 @@
 - Verifier: ALLOW_LEGACY_PAGES is now false, so a page without status fails; index.md shows Status instead of Type.
 
 ## [2026-12-21 07:05 UTC] hub | rag: 19 sources, absorbed none (second-brain-rag and 블로그-검색-실험 are wikilinked from source posts, so they stay and the hub links them), coverage 47 -> 64 cited
+
+## [2026-12-23 00:36 UTC] ingest | 36 revised sources → 0 new, 4 updated, 32 skipped (no cited claim changed)
+- Updated: llm-text-to-sql.md, rag.md, 블로그-검색-실험.md, tech-intelligence-radar.md
+- Reason: the owner-requested post revision changed quoted wording, one heading anchor, and a corrected Kiwi example.

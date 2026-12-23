@@ -27,7 +27,7 @@ status: budding
 confidence: medium
 reviewed: null
 created: 2026-05-18
-updated: 2026-11-15
+updated: 2026-12-23
 draft: false
 ---
 
@@ -201,7 +201,7 @@ next_action:
 
 점수는 정확한 예측 모델보다 “비교 가능한 언어”를 만드는 데 목적이 있다.
 
-_Scoring 시각화는 public-facing article [기술 정보 레이더 글](../AI/2026-05-18-Tech-Intelligence-Radar.md)에 포함했다._
+_점수 항목과 가중치 표는 [기술 정보 레이더 글](../AI/2026-05-18-Tech-Intelligence-Radar.md)에 있다._
 
 권장 가중치:
 
