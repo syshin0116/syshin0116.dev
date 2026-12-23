@@ -48,6 +48,15 @@ export const AUDIT_EXCEPTIONS: readonly AuditException[] = [
       "reaches it, and its glob patterns come from this repository's own config.",
     expires: "2027-02-04",
   },
+  {
+    package: "minimatch",
+    advisory: "GHSA-c859-jr93-m5j4",
+    reason:
+      "The fix is 11.0.8, but eslint 10.14.0, @eslint/config-array and " +
+      "@typescript-eslint/typescript-estree require ^10.2. Only dev linting " +
+      "reaches it, and it never escapes untrusted input.",
+    expires: "2027-02-04",
+  },
 ]
 
 function fail(message: string): never {
