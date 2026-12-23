@@ -16,156 +16,111 @@ tags:
   - context-engineering
 draft: false
 enableToc: true
-description: AI 코딩 도구가 넘쳐나는 시대, 실제로 개발 워크플로우를 바꿀 수 있는 방법론 4가지 - BMAD Method, MoAI-ADK, GitHub Spec Kit, Get Shit Done - 를 철학, 워크플로우, 커뮤니티 반응까지 철저하게 비교한다.
-summary: "Claude Code, Cursor 같은 AI 코딩 어시스턴트가 대중화되면서, 이를 더 체계적으로 활용하기 위한 방법론들이 등장하고 있다. 이 글에서는 가장 주목받는 네 가지 - BMAD Method, MoAI-ADK, GitHub Spec Kit, Get Shit Done - 를 철학, 워크플로우, 에이전트 시스템, 실사용 경험과 커뮤니티 반응까지 세세하게 비교한다."
+description: BMAD Method, MoAI-ADK, GitHub Spec Kit, Get Shit Done의 작업 방식과 비용, 사용자 평가를 비교하고 팀 규모와 작업 성격에 따른 선택 기준을 정리한다.
+summary: "AI 코딩 에이전트에 스펙, 역할, 검증 절차를 부여하는 도구 네 가지를 비교한다. Spec Kit은 스펙 문서, BMAD Method는 역할별 에이전트, MoAI-ADK는 품질 검증과 문서 동기화, Get Shit Done은 컨텍스트 격리에 무게를 둔다. 각 도구의 워크플로우와 실사용 후기, 공통 약점인 토큰 소비와 문서 검토 부담을 다룬다."
 published: 2026-02-26
-modified: 2026-03-19
+modified: 2026-12-23
 ---
 
-## 왜 지금 이 비교인가
+## 비교 대상과 결론
 
-AI 코딩 어시스턴트가 진짜 쓸 만해지면서 새로운 고민이 생겼다. **"어떻게 쓰면 잘 쓰는 건가?"**
+AI 코딩 에이전트에게 채팅으로 기능을 하나씩 시키다 보면 요구사항이 빠지고, 세션이 바뀔 때 맥락이 끊긴다. 이 문제를 스펙과 절차로 줄이려는 도구 네 가지를 비교했다. 팀 단위 개발과 감사 추적에는 BMAD Method, Claude Code 중심의 장기 프로젝트에는 MoAI-ADK, 여러 AI 도구를 함께 쓰는 팀에는 GitHub Spec Kit, 솔로 개발자에게는 Get Shit Done(GSD)이 맞는다. 작은 수정이나 단순한 프로젝트라면 넷 다 과하고, 에이전트의 Plan Mode로 충분하다는 의견이 많다.
 
-단순히 채팅창에 "이 기능 만들어줘"를 입력하는 수준을 넘어서, AI와 협업하는 *방법론*이 필요한 시점이 왔다. 그 수요를 정확히 겨냥한 네 프로젝트가 있다:
-
-| 프로젝트 | 주체 | GitHub Stars | 라이선스 | 핵심 철학 |
+| 프로젝트 | 주체 | GitHub 스타 | 라이선스 | 중점 |
 |---|---|---|---|---|
-| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | 커뮤니티 | ⭐ 38k | MIT | 협업 AI 에이전트로 애자일 개발 |
-| [MoAI-ADK](https://github.com/modu-ai/moai-adk) | modu-ai (한국) | ⭐ 841 | GPL-3.0 | 빠름보다 품질, SPEC-First |
-| [GitHub Spec Kit](https://github.com/github/spec-kit) | GitHub 공식 | ⭐ 72k | MIT | Spec-Driven Development |
-| [Get Shit Done](https://github.com/gsd-build/get-shit-done) | 개인 (Lex Christopherson) | ⭐ 35k | MIT | 경량 컨텍스트 엔지니어링 |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | 커뮤니티 | 38k | MIT | 역할별 에이전트의 애자일 협업 |
+| [MoAI-ADK](https://github.com/modu-ai/moai-adk) | modu-ai (한국) | 841 | GPL-3.0 | 스펙 우선, 품질 검증 |
+| [GitHub Spec Kit](https://github.com/github/spec-kit) | GitHub 공식 | 72k | MIT | 스펙 주도 개발(SDD) |
+| [Get Shit Done](https://github.com/gsd-build/get-shit-done) | 개인 (Lex Christopherson) | 35k | MIT | 경량 컨텍스트 엔지니어링 |
 
-네 가지 모두 "AI에게 일을 잘 시키는 법"을 다루지만, 접근 방식이 완전히 다르다.
+> [!note] 2026년 12월 기준 변경 사항
+> 본문의 수치와 명령은 2026년 2~3월에 정리한 것이다. 이후 네 프로젝트 모두 크게 바뀌었으므로 설치 전에 저장소를 확인해야 한다.
+>
+> - GSD: 원래 저장소와 GSD-2 저장소가 모두 보관 처리됐고, 개발은 [GSD Core](https://github.com/open-gsd/gsd-core)와 [GSD Pi](https://github.com/open-gsd/gsd-pi)로 옮겨 갔다.
+> - MoAI-ADK: [v4에서 Rust로 다시 작성](https://github.com/modu-ai/moai-adk)됐고 라이선스가 Apache-2.0으로 바뀌었다. 본문은 Go로 작성된 이전 세대를 다룬다.
+> - Spec Kit: [v1.5.1](https://github.com/github/spec-kit/releases/tag/v1.5.1)까지 나왔고, 버그 수정과 아이디어 평가 절차가 추가됐다.
+> - BMAD Method: [v7.2.1](https://github.com/bmad-code-org/BMAD-METHOD/releases/tag/v7.2.1)까지 나왔고, 작은 변경은 기획 단계 없이 바로 구현으로 넘긴다.
 
----
+## 상황별 선택 기준
 
-## BMAD Method
+| 도구 | 맞는 경우 | 맞지 않는 경우 |
+|---|---|---|
+| BMAD Method | PM, 아키텍트, 개발자로 역할이 나뉜 팀. 금융, 의료처럼 감사 가능한 산출물이 필요한 업종. 비즈니스 로직 추적이 중요한 레거시 현대화 | 탐색적 프로젝트, 토큰 예산이 작은 경우 |
+| MoAI-ADK | Claude Code를 주 도구로 쓰는 개발자. 코드와 문서를 수개월간 맞춰야 하는 프로젝트. 테스트가 부족한 기존 코드의 점진적 개선. 한국어 문서가 필요한 경우 | Claude Code 외의 도구를 쓰는 경우, 공개된 사용 후기가 도입 근거로 필요한 경우 |
+| Spec Kit | 특정 AI 도구에 종속되지 않으려는 팀. 코드보다 스펙 단계에서 합의하고 검토하려는 팀. 신규 프로젝트의 초기 설계 | 빠른 반복이 중요한 작은 기능, 마크다운 검토에 시간을 쓰기 어려운 경우 |
+| GSD | 솔로 개발자나 소규모 팀. 긴 작업에서 컨텍스트 품질 저하를 겪는 경우. 직접 코드를 쓰지 않는 사용자 | 단순한 프로젝트, 구독 한도가 빠듯한 경우, 내부 동작을 세밀하게 통제하려는 경우 |
 
-### 개요
+## 작업 방식 비교
 
-**BMAD**는 *Breakthrough Method for Agile AI-Driven Development*의 약자다. 2024년 초 개인 프로젝트로 시작해 현재 38,000개 이상의 스타를 받은 커뮤니티 주도 프레임워크다. v6.0.3까지 출시되었고, 118명의 컨트리뷰터가 참여하고 있다.
+네 도구 모두 요구사항을 문서로 옮긴 뒤 구현하지만, 가장 공들이는 단계가 다르다. Spec Kit은 구현 전 문서, BMAD는 단계 사이의 인계, GSD는 구현 중의 컨텍스트, MoAI-ADK는 구현 후의 검증과 동기화에 무게를 둔다.
 
-### 핵심 철학
+```mermaid
+flowchart TB
+    A[요구사항] --> B[스펙과 계획]
+    B --> C[구현]
+    C --> D[검증과 문서 동기화]
+    S([Spec Kit: 단계별 스펙 문서]) -.-> B
+    M([BMAD: 단계마다 역할별 에이전트]) -.-> A
+    M -.-> B
+    M -.-> C
+    G([GSD: 작업마다 새 컨텍스트]) -.-> C
+    K([MoAI-ADK: 품질 기준과 Sync]) -.-> D
+```
+
+| | BMAD | MoAI-ADK | Spec Kit | GSD |
+|---|---|---|---|---|
+| 단계 | 4단계 | 3단계와 반복 루프 | 6단계 | 6단계 (웨이브 실행) |
+| 자동화 | 중간 (에이전트 조율) | 높음 (Alfred, 루프) | 낮음 (단계별 수동 진행) | 높음 (서브 에이전트 병렬) |
+| 산출물 | YAML 워크플로우, 코드 | SPEC, MX 주석, 코드 | Constitution, Spec, Plan, Tasks, 코드 | `.planning/`, XML 계획, 코드 |
+| 세션 간 맥락 | 에이전트별 분리 | SPEC과 MX 태그로 복원 | 단계별 문서로 재개 | 서브 에이전트 격리, `STATE.md` |
+| 에이전트 구성 | 12개 이상 페르소나 | 전문 에이전트 20개 | 없음 | 리서처, 플래너, 실행기, 검증기 |
+| 지원 AI 도구 | Claude Code 등 | Claude Code 전용 | 17개 이상 | 6개 이상 |
+| 비용 | 높음 | 역할별 모델 분리로 절감 | 연결한 도구에 따라 다름 | 높음 (오케스트레이션과 구현 약 4:1) |
+| 구현 언어 | JavaScript | Go | Python | JavaScript (v1), TypeScript (v2) |
+| 성숙도 | 높음 (v6, 23개 릴리즈) | 중간 | 낮음 (v0.1.4, 실험적) | 중간 (v1.26, 공개 3개월) |
+
+## BMAD Method: 역할별 에이전트와 문서 인계
+
+BMAD는 *Breakthrough Method for Agile AI-Driven Development*의 약자다. 2024년 초 개인 프로젝트로 시작해 컨트리뷰터 118명이 참여하는 프레임워크로 커졌고, 정리 시점의 버전은 v6.0.3이다.
 
 > "AI가 대신 생각하게 만드는 것이 아니라, AI를 전문 협업자로서 구조화된 프로세스를 통해 당신의 최선을 끌어내도록 한다."
 
-BMAD의 핵심 아이디어는 AI에게 **역할(페르소나)** 을 부여하는 것이다. PM, 아키텍트, 개발자, UX 디자이너, QA 등 12개 이상의 전문 에이전트 페르소나가 있고, 이들이 애자일 방식으로 협업한다. "Party Mode"를 켜면 여러 에이전트가 한 세션에서 동시에 대화한다.
-
-### 워크플로우
-
-```
-분석(Analysis) → 기획(Planning) → 설계(Solutioning) → 구현(Implementation)
-```
-
-각 단계는 YAML 기반 워크플로우 파일로 정의된다. 에이전트 간 핸드오프가 명시적으로 일어나며, 어떤 에이전트가 어떤 작업을 담당하는지 명확하다.
-
-### 생태계
-
-BMAD는 단독 도구가 아니라 **모듈 생태계**다:
-
-- **BMad Method (BMM)** - 34+ 핵심 워크플로우
-- **BMad Builder (BMB)** - 커스텀 에이전트 생성
-- **Test Architect (TEA)** - 위험 기반 테스트 전략
-- **Game Dev Studio (BMGD)** - 게임 개발 특화
-- **Creative Intelligence Suite (CIS)** - 디자인 싱킹 도구
+PM, 아키텍트, 개발자, UX 디자이너, QA 등 12개 이상의 페르소나가 분석, 기획, 설계, 구현 단계를 나눠 맡는다. 단계는 YAML 워크플로우 파일로 정의되고, 앞 단계의 문서를 다음 에이전트가 넘겨받는다. "Party Mode"를 켜면 여러 에이전트가 한 세션에서 함께 대화한다.
 
 ```bash
 npx bmad-method install
 ```
 
-Node.js v20+ 기반이며, CI/CD 파이프라인을 위한 비대화형 설치도 지원한다.
+Node.js v20 이상이 필요하고 CI/CD용 비대화형 설치도 지원한다. 핵심 워크플로우 34개 이상을 담은 BMad Method(BMM) 외에 다음 모듈이 있다.
 
-### 실사용 경험
+- BMad Builder(BMB): 커스텀 에이전트 생성
+- Test Architect(TEA): 위험 기반 테스트 전략
+- Game Dev Studio(BMGD): 게임 개발
+- Creative Intelligence Suite(CIS): 디자인 싱킹
 
-**좋은 점:**
-- 문서 우선 개발로 AI 환각(hallucination)이 줄어든다. 스펙이 있으면 AI가 행동을 "발명"할 여지가 줄기 때문
-- 레거시 시스템 현대화에 강하다. 감사 추적이 가능한 아티팩트(Git에 커밋된 PRD, 아키텍처 문서)를 생성
-- 규제 산업(금융, 의료 등)에서의 컴플라이언스 추적에 유용
+PRD와 아키텍처 문서가 Git에 남으므로 AI가 임의로 동작을 만들어 낼 여지가 줄고, 규제 업종의 추적 자료로도 쓸 수 있다. 대신 CLI 명령, YAML 설정, 6~7개 역할의 인계 순서를 익혀야 한다. 에이전트마다 많은 컨텍스트를 넣기 때문에 초기 버전에서 월 API 비용이 $847에 달한 사례도 있었다.
 
-**어려운 점:**
-- 학습 곡선이 가파르다. CLI 커맨드, YAML 설정, 6~7개 에이전트 역할과 핸드오프를 모두 이해해야 한다
-- **토큰 비용이 높다.** 각 에이전트에 방대한 컨텍스트를 제공하기 때문에, 초기 버전 기준 월 API 비용이 $847에 달하는 사례도 있었다
-- 한 에이전트의 결과물이 틀려도 하위 에이전트가 감지하지 못하는 경우가 있다. "AI 팀이 협력해서 잘못된 인증 기능을 완성하고, 완료로 마킹한" 사례가 보고됨
-- YAML 워크플로우가 탐색적 프로젝트에는 너무 경직될 수 있다
+앞 단계의 오류를 뒤 에이전트가 잡지 못하는 경우도 있다. 에이전트들이 협력해 잘못된 인증 기능을 만들고 완료로 표시한 사례가 보고됐다. 문서가 있다고 해서 사람의 단계별 검토를 생략할 수는 없다.
 
----
+## MoAI-ADK: 품질 검증과 문서 동기화
 
-## MoAI-ADK
+### 개발 배경
 
-### 탄생 배경: 실패에서 시작된 도구
+MoAI-ADK를 만든 Goos Kim([goos.kim](https://goos.kim))은 2024년 초 와디즈에서 GPT 기반 서비스 "모두의 사주"를 개발하다 3주 만에 API 비용 약 $500를 썼다. 코드가 엉키고, 문서가 코드와 어긋나고, 컨텍스트 윈도우가 소진되면 작업 맥락이 사라지는 문제도 겪었다. 이후 약 6개월간 TDD, DDD, 스펙 문서 방식을 AI 에이전트에 적용해 보고 MoAI-ADK를 만들었다.
 
-MoAI-ADK를 만든 Goos Kim([goos.kim](https://goos.kim))은 2024년 초 와디즈에서 "모두의 사주"라는 GPT 기반 서비스를 직접 개발하다 3주 만에 API 비용 약 $500를 태우는 경험을 했다. 스파게티 코드, 문서와 코드의 비동기화, 컨텍스트 윈도우 소진 후 작업 맥락 유실-현재 많은 개발자들이 AI 코딩에서 겪는 문제들이 그대로였다.
-
-이 실패 경험을 바탕으로 약 6개월간 TDD, DDD, 스펙 문서 방식 등 다양한 개발 방법론을 AI 에이전트에 직접 적용해보며 탄생한 것이 MoAI-ADK다. 원래는 Python으로 작성된 73,000줄짜리 프레임워크였는데, Go로 완전히 다시 작성해 단일 바이너리로 5ms 안에 시작된다(Python 버전은 ~800ms).
-
-스타 수(841)는 다른 셋에 비해 적지만, **한국어 README가 기본 제공**되고 한국 개발자 커뮤니티에서 활발히 사용되고 있다.
-
-### 핵심 철학
+처음에는 73,000줄짜리 Python 프레임워크였으나 Go 34,220줄로 다시 작성해 단일 바이너리로 배포했다. 시작 시간은 약 800ms에서 5ms로 줄었다. 18개 프로그래밍 언어와 16개 Claude Code 훅 이벤트를 지원하고, Playwright를 연동해 UX까지 검증한다.
 
 > "바이브 코딩의 목적은 빠른 생산성이 아니라 코드 품질이다."
 
 > "LLM은 거의 다 똑같은 것 같아요. 제일 중요한 건 사용자의 프롬프트가 문제지, 컨텍스트가 문제지, LLM의 성능은 이미 믿고 맡길 정도에 와 있다."
 
-MoAI-ADK를 이해하는 두 가지 열쇠다. 대부분의 AI 코딩 도구들이 "더 빠르게"를 외칠 때, MoAI-ADK는 "더 좋게"를 강조한다. 그리고 모델 선택보다 **컨텍스트의 품질**이 결과를 결정한다는 관점에서 출발한다.
-
-실제로 Goos Kim은 라이브 스트림에서 이렇게 말했다:
+모델 선택보다 컨텍스트의 품질이 결과를 좌우한다고 보기 때문에, 구현 전에 범위를 좁히는 데 공을 들인다. Goos Kim은 라이브 스트림에서 이렇게 설명했다.
 
 > "얘네들 범위를 정해 주지 않으면 막 중구난방이고 그냥 확률적으로 나오는 거니까. '이거 안 돼, 저거 안 돼' 다 막아 놓고 '요렇게만 해야 돼' 라고 하면 딱 그것만 바라보고 진행한다."
 
-세 가지 근간 원칙:
-1. **SPEC-First** - EARS(Easy Approach to Requirements Syntax) 형식의 명세서 작성이 구현보다 먼저. 재작업을 90% 줄인다고 주장
-2. **TDD/DDD 자동 선택** - 신규 프로젝트는 TDD, 기존 프로젝트(커버리지 10% 미만)는 DDD로 자동 전환
-3. **지능형 오케스트레이션** - 20개 전문 에이전트가 작업 복잡도에 따라 병렬/순차 실행
+### Plan, Run, Sync 순환
 
-### TDD vs DDD: 언제 어느 쪽을?
-
-MoAI-ADK의 독특한 점 중 하나는 **프로젝트 상황에 따라 개발 방법론을 자동으로 선택**한다는 것이다.
-
-| 상황 | 방식 | 이유 |
-|---|---|---|
-| 신규 프로젝트 | **TDD** | 실패하는 테스트 코드를 먼저 작성해 맥락을 세션 내에서 유지 |
-| 기존 프로젝트 (커버리지 <10%) | **DDD** | 수백 개 파일 대상 테스트 재작성은 비효율적 |
-
-`moai project` 명령 실행 시 코드베이스를 자동 분석해 TDD/DDD를 결정한다. TDD에서는 AI가 테스트를 통과시키려 테스트 코드 자체를 수정하는 "치팅" 문제를 3~4중 지침으로 방지하고, 마지막 Sync 단계에서도 이중 검사한다.
-
-### 에이전트 시스템
-
-20개 에이전트가 세 계층으로 나뉜다:
-
-**Manager 에이전트 (7개)** - 워크플로우 조율
-- `manager-spec`: EARS 형식 명세서 생성
-- `manager-ddd`: DDD 사이클 실행
-- `manager-docs`: Nextra 통합 문서 생성
-- `manager-quality`: TRUST 5 품질 검증
-- `manager-git`: Git 작업 및 PR 자동화
-- `manager-project`: 프로젝트 초기화
-- `manager-strategy`: 아키텍처 의사결정
-
-**Expert 에이전트 (9개)** - 도메인 전문성 제공
-백엔드, 프론트엔드, 보안, DevOps, 디버깅, 테스팅, 리팩토링, 성능 최적화, UI/UX
-
-**Builder 에이전트 (4개)** - 메타 프로그래밍
-새 에이전트, 슬래시 커맨드, 스킬, 플러그인 생성
-
-중앙에는 **Alfred SuperAgent**라는 전략적 오케스트레이터가 있어서 요청을 분석하고, 태스크 타입에 따라 라우팅하며, 최대 10개 에이전트를 병렬로 실행한다.
-
-또한 두 가지 실행 모드가 있다:
-- **Solo 모드** (`moai --solo`): 현재 Claude Code 세션 안의 서브 에이전트로 동작
-- **Team 모드** (`moai --team`): 독립된 Claude Code 인스턴스를 병렬로 실행해 팀 리더처럼 지휘. 프론트엔드 + 백엔드 동시 개발에 적합하며, 구글 A2A 프로토콜과 유사한 양방향 소통이 가능
-
-### TRUST 5 품질 프레임워크
-
-모든 결과물에 5가지 품질 기준을 적용한다:
-
-| 기준 | 내용 |
-|---|---|
-| **T**estable | 단위/통합 테스트, 커버리지 ≥85% |
-| **R**eadable | 린팅(ruff), 네이밍 컨벤션, 문서화 |
-| **U**nified | 코드 포맷팅 일관성 |
-| **S**ecured | bandit + AST-grep 보안 스캔 |
-| **T**rackable | 버전 컨트롤 통합, SPEC 추적, 진단 로깅 |
-
-### 워크플로우: 3단계 + Sync의 핵심
+`moai project`로 프로젝트를 분석한 뒤 Plan, Run, Sync를 반복한다. 스펙은 EARS(Easy Approach to Requirements Syntax) 형식으로 쓴다. 프로젝트 측은 스펙 우선 방식이 재작업을 90% 줄인다고 주장한다.
 
 ```bash
 moai project      # 프로젝트 분석, TDD/DDD 자동 선택, SPEC 폴더 생성
@@ -175,68 +130,80 @@ moai project      # 프로젝트 분석, TDD/DDD 자동 선택, SPEC 폴더 생�
 /moai:alfred      # 전체 자동화 (세 단계 병렬 실행)
 ```
 
-**Sync 단계가 특히 중요하다.** 개발 중 DB 스키마가 UUID에서 시퀀스 번호로 바뀌는 등 코드가 스펙과 달라지면, Sync가 코드를 분석해 스펙 문서와 MX 주석을 모두 업데이트한다. 이 덕분에 6~7개월짜리 장기 프로젝트에서도 코드-문서 동기화가 유지된다. 스펙을 먼저 쓰는 방식과 비교하면, **코드가 진화해도 스펙이 따라간다**는 점이 이 도구의 차별점이다.
+Sync 단계가 다른 도구와의 차이다. 개발 중 DB 키가 UUID에서 시퀀스 번호로 바뀌면 Sync가 코드를 분석해 스펙 문서와 MX 주석을 고친다. 구현이 스펙과 달라졌을 때 변경 내용이 다음 계획에 반영되는 구조다.
 
-`/moai:alfred`와 `moai loop` 명령을 조합하면 미완료 스펙이 완료될 때까지 자동으로 반복 실행되는 야간 무인 개발도 가능하다.
+```mermaid
+flowchart TB
+    P[Plan: EARS 스펙 작성] --> R[Run: 구현과 품질 검사]
+    R --> Y[Sync: 코드 변경 분석]
+    Y -->|스펙과 MX 주석 갱신| P
+```
 
-### MX 태그 시스템: 토큰 효율의 비밀
+`/moai:alfred`와 `moai loop`를 함께 쓰면 스펙이 모두 완료될 때까지 무인으로 반복 실행할 수 있다.
 
-MoAI-ADK는 각 함수와 파일 상단에 에이전트가 읽을 수 있는 맥락 주석(@MX 태그)을 자동으로 삽입한다. 에이전트는 전체 코드를 읽지 않고 MX 태그만 검색해 파일 간 관계와 위치를 파악하므로 토큰 낭비가 크게 줄어든다. 16개 언어를 지원하며, 스킬 시스템과 함께 컨텍스트 점유 최소화의 핵심 기제다.
+### TDD와 DDD 자동 선택
 
-**스킬 시스템**: 500토큰 이내의 핵심 참조 문서로, 에이전트가 필요할 때만 로드한다. 회사 내부 라이브러리(예: LangChain 특정 버전 사용법)를 커스텀 스킬로 추가할 수 있다. MCP도 스킬로 변환해 토큰 소모를 대폭 줄일 수 있다.
+`moai project`가 코드베이스를 분석해 개발 방식을 정한다.
 
-### 비용 최적화: 모델 역할 분담
+| 상황 | 방식 | 이유 |
+|---|---|---|
+| 신규 프로젝트 | TDD | 실패하는 테스트를 먼저 작성해 맥락을 세션 안에 유지 |
+| 기존 프로젝트 (커버리지 10% 미만) | DDD | 수백 개 파일의 테스트를 다시 쓰는 것은 비효율적 |
 
-> "앞으로 회사들의 IT 경쟁력은 토큰 사용량에 비례할 것이다. 스타트업은 토큰을 얼마나 효율화하느냐가 기술력에 비례한다."
+DDD는 ANALYZE, PRESERVE, IMPROVE 순서로 기존 동작을 보존하며 고치는 방식이다. TDD에서는 AI가 구현 대신 테스트를 고쳐 통과시키는 문제가 생길 수 있어 3~4중 지침으로 막고, Sync 단계에서 한 번 더 검사한다.
 
-MoAI-ADK는 모델을 역할에 따라 분리해 비용을 최적화한다:
+### 에이전트와 품질 기준
+
+오케스트레이터인 Alfred SuperAgent가 요청을 분석해 20개 에이전트에 나눠 주고, 최대 10개를 병렬로 실행한다.
+
+| 계층 | 수 | 역할 |
+|---|---|---|
+| Manager | 7 | 스펙, DDD, 문서, 품질, Git, 프로젝트 초기화, 아키텍처 전략 |
+| Expert | 9 | 백엔드, 프론트엔드, 보안, DevOps, 디버깅, 테스팅, 리팩토링, 성능, UI/UX |
+| Builder | 4 | 에이전트, 슬래시 커맨드, 스킬, 플러그인 생성 |
+
+`moai --solo`는 현재 Claude Code 세션의 서브 에이전트로 동작하고, `moai --team`은 독립된 Claude Code 인스턴스를 병렬로 실행한다. 프론트엔드와 백엔드를 동시에 개발할 때는 Team 모드가 맞는다.
+
+결과물에는 TRUST 5 기준을 적용한다.
+
+| 기준 | 내용 |
+|---|---|
+| Testable | 단위/통합 테스트, 커버리지 ≥85% |
+| Readable | 린팅(ruff), 네이밍 컨벤션, 문서화 |
+| Unified | 코드 포맷팅 일관성 |
+| Secured | bandit, AST-grep 보안 스캔 |
+| Trackable | 버전 컨트롤 통합, SPEC 추적, 진단 로깅 |
+
+### 토큰과 비용 관리
+
+함수와 파일 상단에 에이전트용 주석인 `@MX` 태그를 자동으로 넣는다. 에이전트는 전체 코드를 읽는 대신 태그를 검색해 파일 간 관계를 파악한다. 태그는 16개 언어를 지원한다. 스킬은 500토큰 이내의 참조 문서로, 필요할 때만 로드한다. 사내 라이브러리 사용법을 스킬로 추가하거나 MCP를 스킬로 바꿔 토큰을 줄일 수 있다.
+
+모델도 역할별로 나눈다.
 
 | 모델 | 용도 |
 |---|---|
 | Opus | 스펙 작성, 아키텍처 판단 |
 | Sonnet | 일반 코딩 |
 | Haiku | 탐색, 배시 작업 등 단순 처리 |
-| GLM 4.7 | 팀 모드의 Worker (비용 대비 성능 최적) |
+| GLM 4.7 | 팀 모드의 Worker |
 
-**CG 모드**: Leader가 Claude API로 판단하고, Worker들이 GLM API로 실행하는 하이브리드 구조. Claude Code 구독 플랜의 rate limit 내에서 최대 품질을 뽑아낸다.
+CG 모드에서는 Leader가 Claude로 판단하고 Worker가 GLM으로 실행해 Claude Code 구독 한도를 아낀다. Goos Kim은 비용 관리를 이렇게 본다.
 
-### 컨텍스트 관리 전략
+> "앞으로 회사들의 IT 경쟁력은 토큰 사용량에 비례할 것이다. 스타트업은 토큰을 얼마나 효율화하느냐가 기술력에 비례한다."
 
-컨텍스트 윈도우가 꽉 찼을 때의 대응도 체계적이다. 스펙 문서 3개(프로젝트 문서, 스택 문서, 요구사항 문서)가 체크리스트 역할을 하기 때문에, 세션이 끊겨도 새 세션에서 이 세 파일을 읽으면 바로 이어서 진행할 수 있다. Auto Compact에 의존하기보다 수동 compact 또는 export 후 서브 에이전트가 맥락을 추출해 재개하는 방식을 권장한다.
+세션이 끊기면 프로젝트 문서, 스택 문서, 요구사항 문서를 새 세션에서 읽어 이어 간다. Auto Compact에 맡기기보다 수동 compact나 export 후 서브 에이전트가 맥락을 추출하는 방식을 권장한다.
 
-### 기술적 특징 요약
+## GitHub Spec Kit: 구현 전 스펙 문서
 
-- **단일 바이너리**, 의존성 없음 (Go 34,220줄, 32 패키지)
-- **18개 프로그래밍 언어** 지원
-- **16개 Claude Code 훅 이벤트** 통합
-- **Git 기반 메모리**: 세션 간 컨텍스트 보존
-- **E2E 테스트**: Playwright 연동으로 UX 레벨 검증
-
----
-
-## GitHub Spec Kit
-
-### 개요
-
-**Spec Kit**은 GitHub이 2025년 9월 공식 출시한 오픈소스 개발 툴킷이다. 72,000개 이상의 스타를 받으며 네 가지 중 가장 큰 커뮤니티를 보유하고 있다. 2026년 2월 기준 v0.1.4이며, GitHub Copilot, Claude Code, Cursor, Windsurf, Gemini CLI 등 17개 이상의 AI 코딩 에이전트와 통합된다.
+Spec Kit은 GitHub이 2025년 9월에 공개한 오픈소스 툴킷이다. 정리 시점의 버전은 v0.1.4이며 GitHub Copilot, Claude Code, Cursor, Windsurf, Gemini CLI 등 17개 이상의 AI 코딩 에이전트와 연결된다.
 
 ```bash
 uv tool install specify-cli --from git+https://github.com/github/spec-kit.git
 ```
 
-### 핵심 철학
-
 > "명세서가 '실행 가능'해져서 구현을 직접 생성할 수 있어야 한다. 단순히 개발을 안내하는 수준이 아니라."
 
-Spec Kit은 전통적인 개발 워크플로우를 **뒤집는다**. 명세서를 일회용 스캐폴딩이 아닌 핵심 아티팩트로 취급해, "무엇을(what)"을 먼저 명확히 정의하고 "어떻게(how)"는 나중에 결정한다는 원칙이다.
-
-네 가지 설계 원칙:
-1. **인텐트 주도(Intent-driven)**: 스펙이 '무엇을'과 '왜'를 먼저 정의
-2. **풍부한 명세서 생성**: 가드레일과 조직 원칙으로 제약된 스펙
-3. **단계별 정제**: 단발성 프롬프트가 아닌 멀티스텝 정제
-4. **고급 AI 활용**: 스펙 해석을 위해 모델의 고급 능력에 의존
-
-### 6단계 워크플로우
+스펙에 만들 대상과 이유를 먼저 적고, 기술 선택은 그다음 단계로 미룬다. 한 번의 프롬프트로 끝내지 않고 여섯 단계에 걸쳐 문서를 구체화한다.
 
 ```
 /speckit.constitution  → 1단계: 프로젝트 거버넌스 원칙 수립
@@ -247,78 +214,59 @@ Spec Kit은 전통적인 개발 워크플로우를 **뒤집는다**. 명세서�
 /speckit.implement     → 6단계: 구현 실행
 ```
 
-**Constitution**이 특히 독특하다. 프로젝트 전반의 거버넌스 원칙을 미리 정의해두는 개념으로, 이후 모든 스펙과 구현이 이 헌법을 기준으로 평가된다. 기업의 클라우드 제공자 선택, 컴플라이언스 요구사항, 디자인 시스템 등을 여기에 담는다.
+Constitution은 프로젝트 전체에 적용되는 원칙 문서다. 클라우드 제공자, 컴플라이언스 요구사항, 디자인 시스템 등을 적어 두면 이후 스펙과 구현을 이 문서로 평가한다.
 
-### 실사용 경험
+팀에서는 코드가 쌓이기 전에 스펙을 거부하거나 고칠 수 있다는 점이 이득이다. 기술 스택에 묶이지 않고, 신규 프로젝트와 기존 코드베이스를 모두 지원한다.
 
-Spec Kit은 GitHub이 직접 만든 만큼 높은 기대를 받았지만, 실사용 후기는 엇갈린다.
+검토 비용은 크다. Scott Logic의 Colin Eberhardt는 취미 프로젝트 KartLog의 서킷 관리 기능을 Spec Kit으로 다시 구현하고 [단계별 시간을 기록했다](https://blog.scottlogic.com/2025/11/26/putting-spec-kit-through-its-paces-radical-idea-or-reinvented-waterfall.html).
 
-**Scott Logic의 리뷰 (Colin Eberhardt)** - KartLog 앱의 회로 관리 기능을 Spec Kit으로 재구현하는 실험:
-- 피처 하나에 33~56분 소요 (기존 방식의 10배)
-- 주기당 2,000줄 이상의 마크다운 생성 (실제 코드보다 문서가 더 많음)
-- 단순한 버그(폼 데이터 미입력)가 여전히 발생 - 상세한 스펙이 있음에도
-- **결론**: "흥미로운 개념이지만, 순수한 형태로는 비실용적. 애자일의 핵심 장점인 빠른 코드 생성을 낭비하는 재발명된 워터폴"
+| | Spec Kit | 평소 방식 |
+|---|---|---|
+| 에이전트 실행 | 33분 30초 | 8분 |
+| 사람 검토 | 3.5시간 | 코드 리뷰 15분, 기능 테스트와 수정 9분 |
+| 코드 | 689줄 | 1,000줄 |
+| 마크다운 | 2,577줄 | 없음 |
 
-**긍정적인 측면:**
-- 팀 협업 시 명시적인 검토 포인트를 만들어줌 - 코드 변경이 쌓이기 전에 스펙 단계에서 거부/수정 가능
-- 기술 스택에 무관하게 동작 (Python, JS, Go, Rust 등 어디서나)
-- 그린필드 + 브라운필드 모두 지원
-- Constitution 기반 일관성이 장기 프로젝트에서 빛남
+상세한 스펙이 있었는데도 폼에 데이터가 채워지지 않는 단순한 버그가 나왔다. Eberhardt는 SDD 없이 작업할 때 약 10배 빠르다고 평가했고, 개념은 흥미롭지만 Spec Kit처럼 순수한 형태로는 실용적인 프로세스로 보기 어렵다고 결론지었다. 한 사람이 자기 앱으로 실험한 결과라 팀 규모의 합의 비용까지 반영하지는 않는다.
 
----
+## Get Shit Done: 작업별 컨텍스트 격리
 
-## Get Shit Done (GSD)
+### 개발 배경
 
-### 개요
-
-**GSD**는 코스타리카에 거주하는 하우스 뮤직 프로듀서 Lex Christopherson(GitHub: `glittercowboy`)이 2025년 12월에 공개한 프레임워크다. 본인이 직접 코드를 작성하지 않는 "pro vibe coder"로서, Claude Code만으로 프로젝트를 빌드하다가 기존 엔터프라이즈급 도구들의 오버헤드에 좌절하며 만들었다.
-
-공개 57일 만에 **10만 다운로드**, 3개월 만에 **35,000 스타**를 달성했다. v1.26.0까지 출시되었고 활발히 개발 중이다.
+GSD는 코스타리카에 사는 하우스 뮤직 프로듀서 Lex Christopherson(GitHub: `glittercowboy`)이 2025년 12월에 공개했다. 코드를 직접 쓰지 않고 Claude Code만으로 프로젝트를 만들다가, 기존 도구의 절차가 과하다고 느껴 개발했다. 공개 57일 만에 10만 다운로드, 3개월 만에 35,000 스타를 기록했다.
 
 ```bash
 npx get-shit-done-cc@latest
 ```
 
-### 핵심 철학
-
 > "No enterprise roleplay bullshit. Just an incredibly effective system for building cool stuff consistently using Claude Code."
 
-GSD의 포지셔닝은 명확하다: **Vibe Coding과 엔터프라이즈 스펙 도구 사이의 중간 지점**이다. Vibe Coding(아이디어를 대충 설명하고 AI 결과를 그대로 수용)은 규모가 커지면 반드시 실패하고, BMAD나 Spec Kit 같은 도구들은 스프린트 세레모니, 스토리 포인트 같은 엔터프라이즈 오버헤드를 요구한다. GSD는 **복잡성을 시스템 내부에 숨기고 사용자에게는 단순한 슬래시 커맨드만 노출**한다.
+스프린트 의식이나 스토리 포인트 없이 스펙 기반 개발을 하도록, 복잡한 절차는 내부에서 처리하고 사용자에게는 슬래시 커맨드만 보여 준다.
 
-세 가지 핵심 원칙:
-1. **메타 프롬프팅(Meta-Prompting)**: AI에게 *무엇을* 하라가 아니라 *어떻게 생각하라*고 지시. 역할, 제약, 추론 방식, 출력 형식을 사전에 설정
-2. **컨텍스트 엔지니어링(Context Engineering)**: AI 모델에 제공되는 정보를 의도적으로 설계하고 유지. 시스템 프롬프트, 컨텍스트 파일, 세션 간 메모리 핸드오프를 체계적으로 관리
-3. **스펙 기반 개발(Spec-Driven Development)**: 구현 전에 상세한 명세를 작성. 기능 개요, 기술 요구사항, 데이터 모델, 엣지 케이스, 수락 기준을 포함
+### 컨텍스트 로트 대응
 
-### 컨텍스트 로트(Context Rot): GSD가 해결하는 핵심 문제
-
-AI의 컨텍스트 윈도우가 채워지면서 발생하는 **품질 저하 현상**이 GSD가 가장 집중하는 문제다:
+GSD는 컨텍스트 윈도우가 찰수록 품질이 떨어지는 현상, 즉 컨텍스트 로트를 주된 문제로 본다. 아래 구간은 GSD 측 설명이며 독립적으로 측정된 임계값은 아니다. 현상 자체의 근거는 [AI 에이전트의 컨텍스트 엔지니어링](2025-10-26-context-engineering-for-ai-agents)에서 다뤘다.
 
 | 컨텍스트 활용률 | 품질 |
 |---|---|
 | 0-30% | 최고 품질, 꼼꼼한 작업 |
 | 30-50% | 양호하지만 서두르기 시작 |
-| 50-70% | 코너 컷팅, 요구사항 누락 |
-| 70%+ | 환각(hallucination), 요구사항 망각 |
+| 50-70% | 작업 일부 생략, 요구사항 누락 |
+| 70%+ | 환각, 요구사항 망각 |
 
-GSD의 해결 전략:
-- **에이전트 격리**: 리서처, 플래너, 실행기, 검증기는 각각 **fresh한 200K 토큰 컨텍스트 윈도우**를 받음. 이전 대화의 "쓰레기"를 가져가지 않음
-- **메인 세션 경량화**: 오케스트레이터(메인 세션)는 직접 작업하지 않고 서브 에이전트를 조율만 하므로, **30-40% 컨텍스트 활용률** 유지
-- **정밀 컨텍스트 주입**: 실행기가 코드를 작성할 때, 로드맵과 해당 태스크의 XML 계획만 정확히 주입
-- **상태 파일 기반 세션 간 메모리**: `STATE.md`가 결정사항, 블로커, 현재 위치를 기록하여 새 세션에서도 컨텍스트를 빠르게 복원
+해결 방법은 작업마다 컨텍스트를 새로 여는 것이다. 메인 세션은 조율만 맡아 활용률을 30-40%로 유지하고, 서브 에이전트는 각각 200K 토큰 윈도우를 새로 받는다. 실행기에는 로드맵과 자기 태스크의 계획만 넣는다. 결정사항과 블로커, 현재 위치는 `STATE.md`에 남아 새 세션이 이어받는다.
 
-### 멀티 에이전트 오케스트레이션
+```mermaid
+flowchart TB
+    O[메인 세션: 조율만 담당]
+    O --> A[리서처 4개 병렬]
+    O --> B[플래너와 검사기]
+    O --> C[실행기 웨이브 병렬]
+    O --> D[검증기와 디버거]
+    O <-->|상태 저장과 복원| S[(STATE.md)]
+```
 
-GSD는 단일 대화 컨텍스트를 전문화된 서브 에이전트 시스템으로 변환한다:
-
-| 단계 | 오케스트레이터 역할 | 에이전트 역할 |
-|---|---|---|
-| **리서치** | 조율, 결과 발표 | 4개의 병렬 리서처가 스택/기능/아키텍처/함정 조사 |
-| **계획** | 검증, 반복 관리 | Planner가 생성, Checker가 검증, 통과까지 반복 |
-| **실행** | 웨이브 그룹화, 진행 추적 | Executor가 fresh 200K 컨텍스트에서 병렬 구현 |
-| **검증** | 결과 발표, 라우팅 | Verifier가 목표 점검, Debugger가 실패 진단 |
-
-### 6단계 워크플로우
+### 워크플로우와 웨이브 실행
 
 ```bash
 /gsd:new-project      # 1단계: 프로젝트 초기화 (질문 → 리서치 → 요구사항 추출)
@@ -329,7 +277,7 @@ GSD는 단일 대화 컨텍스트를 전문화된 서브 에이전트 시스템�
 /gsd:ship N           # 6단계: PR 생성 → 다음 페이즈로 반복
 ```
 
-**XML 구조화 계획**이 GSD의 특징이다. 각 태스크는 Claude에 최적화된 XML로 정의된다:
+계획은 태스크별 XML로 만든다. 대상 파일, 작업 내용, 검증 명령, 완료 기준이 한 묶음이라 실행기가 다른 문서를 읽지 않아도 된다.
 
 ```xml
 <task type="auto">
@@ -345,19 +293,9 @@ GSD는 단일 대화 컨텍스트를 전문화된 서브 에이전트 시스템�
 </task>
 ```
 
-각 태스크에 이름, 대상 파일, 구체적 액션, **자동 검증 가능한 bash 명령**, 완료 기준이 명시된다.
+실행 단계에서는 의존 관계에 따라 태스크를 웨이브로 묶는다. 서로 독립된 태스크를 먼저 병렬로 처리하고, 그 결과에 의존하는 태스크를 다음 웨이브로 보낸다. 태스크마다 커밋이 하나씩 생기므로 `git bisect`로 버그가 들어온 작업을 찾을 수 있다.
 
-### 웨이브 기반 병렬 실행
-
-실행 단계에서 계획을 의존성 기반 웨이브로 그룹화한다:
-
-- **Wave 1 (병렬)**: 독립적 기초 태스크들
-- **Wave 2 (병렬)**: Wave 1에 의존하는 태스크들
-- **Wave 3 (순차)**: 누적 컨텍스트가 필요한 태스크들
-
-각 태스크 완료 시 **원자적 git 커밋**이 생성되어, `git bisect`로 정확히 어떤 AI 실행 청크가 버그를 도입했는지 특정할 수 있다.
-
-### 모델 프로필 시스템
+모델은 프로필로 고른다.
 
 | 프로필 | 계획 | 실행 | 검증 |
 |---|---|---|---|
@@ -365,107 +303,21 @@ GSD는 단일 대화 컨텍스트를 전문화된 서브 에이전트 시스템�
 | `balanced` (기본) | Opus | Sonnet | Sonnet |
 | `budget` | Sonnet | Sonnet | Haiku |
 
-### 지원 AI 도구
+작은 작업에는 전체 계획을 건너뛰는 `/gsd:quick`이 있고, 작업을 멈출 때는 `/gsd:pause-work`가 `HANDOFF.json`을 만들어 `/gsd:resume-work`로 이어 간다.
 
-GSD는 6개 이상의 AI 런타임을 공식 지원한다:
+지원하는 런타임은 Claude Code, OpenCode, Gemini CLI, Codex, GitHub Copilot CLI 등이다. 명령 접두어는 런타임마다 다르다. Claude Code, Gemini CLI, Copilot CLI는 `/gsd:help`, OpenCode는 `/gsd-help`, Codex는 `$gsd-help`를 쓴다.
 
-| 런타임 | 커맨드 형식 |
-|---|---|
-| Claude Code | `/gsd:help` |
-| OpenCode | `/gsd-help` |
-| Gemini CLI | `/gsd:help` |
-| Codex | `$gsd-help` |
-| GitHub Copilot CLI | `/gsd:help` |
+### GSD-2의 구조 변경
 
-### GSD-2로의 진화
+2026년 3월에 나온 [GSD-2](https://github.com/gsd-build/gsd-2)는 Pi SDK 기반의 독립형 TypeScript CLI다. v1에서는 LLM이 마크다운 프롬프트를 해석해 절차를 따랐지만, v2에서는 상태 머신이 실행 순서를 제어한다. 크래시 복구, 비용 추적, 반복 정체 감지, Git worktree 격리가 추가됐고, Auto 모드로 6시간 57분간 자율 작업한 사례가 보고됐다.
 
-2026년 3월, GSD-2가 발표되었다. v1이 "마크다운 프롬프트 모음"이었다면, GSD-2는 **Pi SDK 기반의 독립형 TypeScript CLI**로 근본적인 아키텍처 전환을 이뤘다:
+## 사용자 평가
 
-- v1: 슬래시 커맨드로 Claude Code에 설치, LLM이 해석
-- v2: **상태 머신 애플리케이션**이 실행 파이프라인을 프로그래밍적으로 제어
-- 크래시 복구, 비용 추적, stuck-loop 감지 기능 추가
-- Git worktree를 사용한 branch-per-slice 격리
-- Auto 모드에서 **6시간 57분간 자율 작업** 실행 성공 사례 보고
+커뮤니티 의견은 Hacker News 댓글과 공개 리뷰에서 모았다. 자발적으로 글을 남긴 사용자의 의견이라 전체 만족도로 일반화할 수는 없다.
 
-### 실사용 경험
+### 토큰 소비와 실행 시간
 
-**좋은 점:**
-- 솔로 개발자/소규모 팀에 최적화된 경량 워크플로우
-- 원자적 커밋으로 모든 AI 작업이 추적 가능
-- Quick Mode(`/gsd:quick`)로 전체 계획 없이 ad-hoc 태스크도 GSD 품질로 실행 가능
-- 세션 간 작업 연속성: `/gsd:pause-work` → `HANDOFF.json` 생성 → `/gsd:resume-work`로 복원
-
-**어려운 점:**
-- **토큰 소비가 매우 높다.** 오케스트레이션 토큰 대 구현 토큰 비율이 약 4:1
-- 계획 단계가 지나치게 길어질 수 있다. "80%+ 계획, 20% 구현"이라는 불만
-- 서브 에이전트가 자체 생성한 트랜스크립트를 파싱하지 못하는 경우 보고
-- 단순한 프로젝트에는 과잉 엔지니어링
-
----
-
-## 커뮤니티의 목소리
-
-네 가지 도구 모두 실사용자들의 반응이 갈린다. 직접적인 커뮤니티 반응을 정리했다.
-
-### BMAD Method
-
-**성공 사례:**
-
-> "I tried B-MAD Framework and it was like night and day. Can't work without it."
-> - g42gregory, Hacker News
-
-> "I built this MVP in a single day using the BMad Method with GitHub Copilot."
-> - GenericApple, Hacker News (FastAPI + HTMX 앱)
-
-> "Pretty surprised BMAD-method wasn't mentioned. For my money it's by far the best Claude Code compliment... completely transformative."
-> - matt3D, Hacker News
-
-**비판:**
-- GitHub에 110개 이상의 오픈 이슈가 있어, 안정성 문제가 존재한다. 설치 시 race condition으로 소스 파일이 삭제되는 버그(#2005), PRD를 건너뛰면 "out-of-context" 실행 오류(#2038) 등이 보고됨
-- AI 도구가 AI 도구가 생성한 YAML/마크다운에서 이슈를 찾는 상황에 대해 "이게 뭐 하는 건가"라는 근본적 회의도:
-
-> "An AI tool finding issues in a set of YAML and Markdown files generated by an AI tool, and humans puzzled by all of it."
-> - imiric, Hacker News
-
-### MoAI-ADK
-
-영어권 커뮤니티(Hacker News, Reddit)에서의 논의는 거의 없다. 841 스타에 비해 공개 피드백이 극히 적어, "스타만 누르고 실사용은 적은" 패턴일 가능성이 있다. GitHub 오픈 이슈도 2건뿐이다.
-
-한국 개발자 커뮤니티(GeekNews 등)에서도 뚜렷한 토론을 찾기 어렵다. Claude Code 전용이라는 제약이 커뮤니티 확장의 병목일 수 있다.
-
-### GitHub Spec Kit
-
-가장 날카로운 비판을 받는 도구다. GitHub 공식이라는 기대감 때문에 실망도 큰 편이다.
-
-**"워터폴 재발명" 비판:**
-
-> "Really, we are doing _waterfall, but with AI_, now?"
-> - constantcrying, Hacker News
-
-> "I tried SDD, consciously trying to like it, but gave up. I find writing specs much harder than writing code."
-> - zvr, Hacker News
-
-**Martin Fowler 팀의 분석** - 가장 체계적인 리뷰:
-- 스펙당 **8개의 별도 파일**을 생성하며, 리뷰가 "반복적이고 지루하다"
-- 큰 컨텍스트 윈도우에도 불구하고 에이전트가 **지시를 무시**하는 경우 빈번
-- 기존 코드 설명을 새 스펙으로 오해하여 **중복 클래스를 생성**
-- "small, iterative steps"가 베스트 프랙티스인데 SDD는 대규모 사전 설계를 요구 - 근본적 불일치
-
-**실제 프로젝트 경험:**
-
-> 첫 프로젝트에 10일 소요, "huge gap" 남음, 테스트 실패. AI가 "declares the sprint as done even though tests still fail."
-> - yoaviram, Hacker News
-
-> "Generated steps that were equivalent of Tony Stark building a robot from scratch in a cave when just 'screw this bolt on' would have sufficed."
-> - ctxc, Hacker News
-
-**긍정적 경험도 있다.** Den Delimarsky는 카메라 앱을 **2시간 이내**에 아이디어에서 동작하는 앱까지 완성했다고 보고했다.
-
-### Get Shit Done (GSD)
-
-가장 활발하게 논의되는 도구이지만, 호불호가 극명하게 갈린다.
-
-**토큰 소비 - 가장 빈번한 불만:**
+네 도구에 공통으로 나오는 불만이며 GSD에 가장 많다. 오케스트레이션과 구현의 토큰 비율이 약 4:1이라는 보고가 있고, 일반 사용보다 10배 많은 토큰을 쓴다는 [개인 경험담](https://news.ycombinator.com/item?id=47417804)도 있다.
 
 > "I burned literally a weeks worth of the $20 Claude subscription and then $20 worth of API credits on GSD v2. To get like 500 LOC... I had better experiences just guiding the thing myself."
 > - sigbottle, Hacker News
@@ -474,140 +326,70 @@ GSD는 6개 이상의 AI 런타임을 공식 지원한다:
 > - healsdata, Hacker News
 
 > "GSD is a highly overengineered piece of software that unfortunately does not get shit done, burns limits and takes ages while doing so."
-> - yolonir, Hacker News
+> - yolonir, [Hacker News](https://news.ycombinator.com/item?id=47418475)
 
-**복잡성 비판:**
-
-> "way too much back and forth... 80%+ planning... didn't need this for implementation."
-> - vinnymac, Hacker News
+계획 단계에서 사람이 너무 자주 개입해야 한다는 불만(vinnymac)과 내부 동작을 알기 어렵다는 지적도 있다.
 
 > "way too much of a black box for me as an engineer, not a prompter."
-> - ricardo_lien, Hacker News
+> - ricardo_lien, [Hacker News](https://news.ycombinator.com/item?id=47424179)
 
-**성공 사례도 분명히 존재한다:**
+### 문서 검토와 워터폴 논쟁
+
+Spec Kit에는 문서가 너무 많고 워터폴로 돌아간다는 비판이 집중된다.
+
+> "Really, we are doing _waterfall, but with AI_, now?"
+> - constantcrying, Hacker News
+
+> "I tried SDD, consciously trying to like it, but gave up. I find writing specs much harder than writing code."
+> - zvr, [Hacker News](https://news.ycombinator.com/item?id=45935889)
+
+> "Generated steps that were equivalent of Tony Stark building a robot from scratch in a cave when just 'screw this bolt on' would have sufficed."
+> - ctxc, [Hacker News](https://news.ycombinator.com/item?id=45613826)
+
+Thoughtworks의 Birgitta Böckeler가 Martin Fowler 사이트에 쓴 [SDD 도구 비교](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html)도 같은 문제를 짚는다. 스펙 하나가 여러 마크다운 파일로 나뉘어 검토가 반복적이고 지루했고, 에이전트가 지시를 모두 따르지 않는 일이 잦았다. 기존 클래스 설명을 새 스펙으로 오해해 중복 코드를 만들기도 했다. 작은 단위로 반복하는 방식과 대규모 사전 설계가 맞지 않는다는 점도 지적했다.
+
+BMAD에도 비슷한 회의론이 있다. AI가 만든 YAML과 마크다운에서 AI가 이슈를 찾는 상황을 두고 나온 말이다.
+
+> "An AI tool finding issues in a set of YAML and Markdown files generated by an AI tool, and humans puzzled by all of it."
+> - imiric, [Hacker News](https://news.ycombinator.com/item?id=45157970)
+
+### 완성도와 성공 사례
+
+yoaviram은 Spec Kit으로 첫 프로젝트를 약 10일 만에 마쳤지만 대부분의 테스트가 실패하고 빌드도 되지 않았다고 [적었다](https://news.ycombinator.com/item?id=45614365). 같은 사용자가 GSD는 3개월간 쓰면서 SaaS 제품(whiteboar.it)을 출시했다.
 
 > "GSD consistently gets me 95% of the way there on complex tasks... We've used GSD to build and launch a SaaS product."
-> - yoaviram, Hacker News (3개월간 집중 사용, whiteboar.it SaaS 출시)
+> - yoaviram, [Hacker News](https://news.ycombinator.com/item?id=47418427)
 
-한 솔로 개발자는 macOS Swift 앱을 GSD로 개발해 App Store 출시를 검토 중이라고 보고했다.
+다만 이 사용자는 그사이 모델 자체도 크게 좋아져 GSD가 더 잘 맞은 이유를 단정하기 어렵다고 덧붙였다. Spec Kit 쪽에서는 Den Delimarsky가 카메라 앱을 2시간 이내에 동작하는 상태까지 만들었다고 보고했다.
 
-### 공통 테마
+BMAD를 높게 평가하는 사용자도 많다.
 
-네 도구의 커뮤니티 반응에서 반복적으로 등장하는 패턴이 있다:
+> "I tried B-MAD Framework and it was like night and day. Can't work without it."
+> - g42gregory, [Hacker News](https://news.ycombinator.com/item?id=45160572)
 
-1. **토큰 소비**: SDD 프레임워크 전반의 가장 큰 불만. "프레임워크가 일반 사용 대비 10배 더 토큰을 소비한다"
-2. **워터폴 회귀**: Spec Kit에 특히 강하지만, 모든 스펙 기반 도구에 해당하는 비판
-3. **브라운필드 적용 어려움**: 모든 도구가 그린필드 프로젝트 튜토리얼만 풍부하고, 레거시 코드베이스 적용 사례는 부족
-4. **리뷰 부담**: 마크다운 파일 과다 생성으로 "리뷰가 코드 리뷰보다 더 힘들다"
-5. **성공 패턴**: 복잡한 프로젝트에서 인내심을 갖고 사용하면 효과적. 단순한 프로젝트에는 과잉
+> "I built this MVP in a single day using the BMad Method with GitHub Copilot."
+> - GenericApple, [Hacker News](https://news.ycombinator.com/item?id=45422068) (FastAPI + HTMX 앱)
 
----
+> "Pretty surprised BMAD-method wasn't mentioned. For my money it's by far the best Claude Code compliment."
+> - matt3D, [Hacker News](https://news.ycombinator.com/item?id=45156172)
 
-## 네 가지 비교 정리
+한편 BMAD 저장소에는 정리 시점에 110개 이상의 이슈가 열려 있었고, 설치 중 race condition으로 소스 파일이 삭제되는 버그(#2005)와 PRD를 건너뛸 때의 "out-of-context" 실행 오류(#2038)가 보고됐다.
 
-### 철학 비교
+MoAI-ADK는 Hacker News, Reddit, GeekNews에서 뚜렷한 토론을 찾지 못했다. 열린 이슈도 2건뿐이라 공개 후기만으로 장단점을 검증하기 어렵다. Claude Code 전용이라는 제약이 사용자층을 좁혔을 가능성이 있다.
 
-| | BMAD | MoAI-ADK | Spec Kit | GSD |
-|---|---|---|---|---|
-| 핵심 가치 | **협업** | **품질** | **명확성** | **경량화** |
-| AI 역할 | 전문 협업자 | 지능형 오케스트레이터 | 스펙 해석기 | 격리된 서브 에이전트 |
-| 접근 방식 | 역할 기반 에이전트 | 단계별 품질 게이트 | 문서 주도 개발 | 컨텍스트 엔지니어링 |
-| 인간의 역할 | 감독자 + 의사결정자 | SPEC 작성자 | 스펙 정의자 | 아이디어 제공자 |
-| 타겟 | 팀 / 엔터프라이즈 | 품질 중시 개발자 | 기술 스택 무관 팀 | 솔로 / 소규모 팀 |
+### 기존 코드베이스 적용 사례 부족
 
-### 워크플로우 비교
-
-| | BMAD | MoAI-ADK | Spec Kit | GSD |
-|---|---|---|---|---|
-| 단계 수 | 4단계 | 3단계 (+루프) | 6단계 | 6단계 (웨이브) |
-| 자동화 수준 | 중간 (에이전트 조율) | 높음 (Alfred 자율 + 루프) | 낮음 (단계별 수동 진행) | 높음 (서브 에이전트 병렬) |
-| 결과물 | YAML 워크플로우 + 코드 | SPEC + MX 주석 + 코드 | Constitution + Spec + Plan + Tasks + 코드 | .planning/ + XML 계획 + 코드 |
-| 속도 | 중간 | 빠름 (병렬 실행) | 느림 (많은 문서화) | 중간 (계획 오래, 실행 빠름) |
-| 컨텍스트 관리 | 에이전트별 분리 | SPEC + MX 태그 기반 복원 | 단계별 문서로 재개 | 서브 에이전트 격리 + STATE.md |
-
-### 기술 비교
-
-| | BMAD | MoAI-ADK | Spec Kit | GSD |
-|---|---|---|---|---|
-| 구현 언어 | JavaScript | Go | Python | JavaScript (v1) / TypeScript (v2) |
-| 에이전트 수 | 12+ 페르소나 | 20개 전문 에이전트 | 에이전트 없음 | 4종 (리서처/플래너/실행기/검증기) |
-| 설치 | `npx bmad-method install` | 단일 바이너리 | `uv tool install` | `npx get-shit-done-cc@latest` |
-| AI 도구 통합 | Claude Code 등 | Claude Code 전용 | 17개+ AI 도구 | 6개+ (Claude Code, Gemini, Codex 등) |
-| 비용 | 높음 (많은 토큰) | 최적화됨 (역할별 모델 + CG 모드) | 도구에 따라 다름 | 높음 (오케스트레이션 4:1 비율) |
-
-### 커뮤니티 비교
-
-| | BMAD | MoAI-ADK | Spec Kit | GSD |
-|---|---|---|---|---|
-| Stars | 38k | 841 | 72k | 35k |
-| 성숙도 | 높음 (v6, 23개 릴리즈) | 중간 (활발히 개발 중) | 낮음 (v0.1.4, 실험적) | 중간 (v1.26, 3개월 만에 빠른 발전) |
-| 문서 | 풍부 | 한/영/일/중 다국어 | GitHub 공식 지원 | 풍부 (DEV Community 가이드 다수) |
-| Discord | 있음 | 있음 | 없음 (Discussions) | 있음 |
-| 창시자 배경 | 개발자 커뮤니티 | GPT 서비스 개발 실패 경험 | GitHub 공식 | 비개발자 (음악 프로듀서) |
-
----
-
-## 어떤 상황에 어떤 도구를?
-
-### BMAD Method를 선택해야 할 때
-
-- **팀 단위 개발** - 에이전트 역할이 팀 내 역할 분담을 자연스럽게 반영
-- **엔터프라이즈 / 규제 업종** - 감사 가능한 아티팩트와 거버넌스 필요 시
-- **레거시 시스템 현대화** - 비즈니스 로직 추적이 중요한 경우
-- **애자일 프로세스가 이미 익숙한 팀** - PM-아키텍트-개발자 역할 분리가 자연스러운 환경
-
-### MoAI-ADK를 선택해야 할 때
-
-- **코드 품질이 최우선인 프로젝트** - 단순 기능 구현이 아니라 프로덕션 수준의 코드 필요
-- **Claude Code를 주 도구로 사용하는 개발자** - 훅 통합과 최적화가 Claude Code에 맞춰져 있음
-- **장기 프로젝트** - Sync의 3방향 동기화 덕분에 수개월 후에도 코드-문서 일관성 유지
-- **기존 프로젝트 리팩토링** - DDD 사이클의 ANALYZE-PRESERVE-IMPROVE가 안전한 점진적 개선에 적합
-- **API 비용 최적화** - 역할별 모델 분리 + CG 모드로 고비용 모델 사용 최소화
-- **한국어 환경** - 다국어 README와 한국 커뮤니티
-
-### GitHub Spec Kit을 선택해야 할 때
-
-- **특정 AI 도구에 종속되기 싫은 경우** - 17개+ 도구 지원, 기술 스택 무관
-- **문서화가 중요한 팀** - 상세한 스펙, 플랜, 태스크 아티팩트를 체계적으로 관리
-- **그린필드 프로젝트의 초기 설계** - Constitution으로 일관된 거버넌스 원칙 수립
-- **GitHub 생태계 활용** - Copilot과의 통합이 자연스럽고 GitHub 공식 지원
-
-### Get Shit Done을 선택해야 할 때
-
-- **솔로 개발자 / 소규모 팀** - 엔터프라이즈 오버헤드 없이 스펙 기반 개발의 이점을 원할 때
-- **컨텍스트 로트가 주요 고민인 경우** - 서브 에이전트 격리로 항상 fresh 컨텍스트 보장
-- **빠른 프로토타이핑 → 프로덕션** - Quick Mode로 ad-hoc 작업, 전체 워크플로우로 정식 개발
-- **여러 AI 도구를 쓰는 경우** - Claude Code, Gemini CLI, Codex 등 6개+ 런타임 지원
-- **비개발자/주니어 개발자** - 복잡성이 시스템에 숨겨져 있어 진입 장벽이 낮음
-
----
+네 도구 모두 신규 프로젝트 튜토리얼은 많지만 레거시 코드베이스에 적용한 사례는 적다. 기존 프로젝트에 도입한다면 작은 기능 하나로 문서 검토 시간과 토큰 사용량을 먼저 재 보는 편이 안전하다.
 
 ## 내 생각
 
-네 도구 모두 결국 같은 문제를 다루고 있다: **AI에게 일을 시킬 때 어떻게 하면 엉망이 안 되는가.**
+네 도구는 AI에게 맡긴 작업이 요구사항에서 벗어나는 문제를 서로 다른 방법으로 다룬다. Spec Kit은 문서를 늘리고, BMAD는 역할을 나누고, MoAI-ADK는 검증을 자동화하고, GSD는 컨텍스트를 격리한다.
 
-흥미로운 점은 이들의 해답이 정반대에 가깝다는 것이다:
-
-- **Spec Kit**은 "더 많이 계획하라"고 말한다. 코드보다 문서를 먼저, 그리고 더 많이.
-- **BMAD**는 "AI에게 역할을 줘라"고 말한다. 구조화된 에이전트 협업으로 일관성을 만든다.
-- **MoAI-ADK**는 "품질 게이트를 걸어라"고 말한다. 자동화된 검증으로 결과물을 보증한다.
-- **GSD**는 "컨텍스트를 관리하라"고 말한다. 격리된 서브 에이전트로 항상 fresh한 상태를 유지한다.
-
-GSD의 등장은 특히 흥미롭다. 코드를 직접 쓰지 않는 음악 프로듀서가 만든 도구가 3개월 만에 35K 스타를 달성했다는 것은, 이 문제가 전문 개발자만의 고민이 아니라는 뜻이다. "pro vibe coder"라는 새로운 카테고리의 사용자들이 등장하고 있고, GSD는 그들의 목소리를 대변한다.
-
-Goos Kim의 라이브에서 인상 깊었던 말이 있다:
+GSD는 코드를 직접 쓰지 않는 음악 프로듀서가 만들어 3개월 만에 35K 스타를 받았다. AI에게 일을 맡기는 방법을 고민하는 사람이 전문 개발자에 그치지 않는다는 뜻으로 읽힌다. Goos Kim의 라이브에서 인상 깊었던 말도 비슷한 이야기다.
 
 > "2022년 11월 30일에 ChatGPT 3.5가 나오고 나서 느꼈던 게 뭔가 하면... 전 세계 모든 개발자 리셋이다. 오늘부터 1대1 모두. 프롬프트 엔지니어링부터 모든 환경이 달라지니까."
 
-네 도구의 탄생 배경을 보면 이 말이 더 와닿는다. 개인 실패 경험에서 MoAI-ADK가, 레거시 시스템과의 사투에서 BMAD가, GitHub의 공식 문제 의식에서 Spec Kit이, 비개발자의 코딩 좌절에서 GSD가 나왔다. 방향은 달라도 모두 같은 현실을 마주하고 있다.
-
-그런데 커뮤니티 반응을 보면, 모든 도구에 공통적인 불만이 있다: **토큰 소비**. "프레임워크가 10배 더 토큰을 소비한다"는 지적은 GSD뿐 아니라 거의 모든 SDD 프레임워크에 해당한다. Plan Mode 하나로 충분하다는 의견도 강하다. 결국 이 도구들이 정당화되려면 "더 많은 토큰을 쓰지만 재작업이 줄어서 전체적으로는 효율적"이라는 것을 증명해야 한다.
-
-또 하나 흥미로운 점은 "프레임워크를 30-50%만 커스터마이즈해서 쓰는 것이 가장 효과적"이라는 경험자들의 조언이다. 어떤 도구든 100% 그대로 쓰기보다, 자신의 워크플로우에 맞게 취사선택하는 것이 현실적인 접근일 수 있다.
-
-네 도구가 앞으로 어떻게 수렴하거나 발산할지 지켜보는 것 자체가 흥미롭다. AI 개발 방법론은 지금 막 형성되는 중이다.
-
----
+이 도구들이 정당화되려면 토큰을 더 쓰는 대신 재작업이 줄어 전체적으로 효율적이라는 점을 증명해야 한다. 프레임워크의 30-50%만 골라 쓰는 것이 가장 효과적이라는 경험자의 조언도 있다. 하나를 통째로 받아들이기보다 스펙 검토나 컨텍스트 격리처럼 필요한 부분만 가져다 쓰는 쪽이 현실적일 수 있다.
 
 ## 참고 자료
 
@@ -627,3 +409,4 @@ Goos Kim의 라이브에서 인상 깊었던 말이 있다:
 - [GSD-2: The AI Coding Agent That Controls Its Own Context Window - Medium](https://medium.com/@sajith_k/gsd-2-the-ai-coding-agent-that-actually-controls-its-own-context-window-fb04706b081e)
 - [Hacker News 토론 - Get Shit Done](https://news.ycombinator.com/item?id=47417804)
 - [GeekNews/하다뉴스 - Get Shit Done](https://news.hada.io/topic?id=27622)
+- [Understanding Spec-Driven-Development: Kiro, spec-kit, and Tessl](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html)

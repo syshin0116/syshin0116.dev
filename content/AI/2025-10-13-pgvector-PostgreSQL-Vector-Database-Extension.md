@@ -13,480 +13,260 @@ tags:
 - Semantic-Search
 draft: false
 enableToc: true
-description: PostgreSQL에서 벡터 검색을 가능하게 하는 pgvector 익스텐션의 개념, 작동 원리, 인덱스 알고리즘(HNSW),
-  그리고 다른 벡터 데이터베이스와의 비교를 다룬다.
-summary: "pgvector는 PostgreSQL에서 벡터 데이터를 저장하고 검색할 수 있게 해주는 오픈소스 익스텐션이다. HNSW(Hierarchical Navigable Small World) 알고리즘을 통해 빠른 ANN(Approximate Nearest Neighbor) 검색을 지원하며, PostgreSQL의 모든 기능(트랜잭션, JOIN, 집계)을 벡터 검색과 함께 활용할 수 있다는 점이 최대 강점이다. Qdrant, Milvus 같은 전용 벡터 DB 대비 운영 복잡도가 낮고, Full Text Search와 결합한 Hybrid Search를 SQL 네이티브로 구현할 수 있다."
+description: "PostgreSQL에서 벡터 검색을 쓰게 하는 pgvector의 선택 기준, 벡터 타입과 인덱스 한도, HNSW 파라미터, 하이브리드 검색 SQL과 운영 방법을 정리한다."
+summary: "pgvector는 PostgreSQL에 벡터 타입과 유사도 검색을 추가하는 오픈소스 익스텐션이다. 트랜잭션, JOIN, 집계를 벡터 검색과 함께 쓸 수 있고 전용 벡터 DB보다 운영이 단순해, 이미 PostgreSQL을 쓰고 벡터가 수백만 개 이하일 때 먼저 검토할 만하다. HNSW 인덱스는 vector 타입에서 2,000차원까지만 지원하므로 3072차원 임베딩에는 halfvec을 쓴다. FTS와 RRF로 결합한 하이브리드 검색은 SQL로 구현할 수 있다."
 published: 2025-10-13
-modified: 2025-10-13
+modified: 2026-12-23
 ---
-## pgvector란?
+pgvector는 PostgreSQL에 벡터 타입과 유사도 검색을 추가하는 오픈소스 익스텐션이다. 이미 PostgreSQL을 쓰고 벡터가 수백만 개 이하라면 별도 벡터 DB를 두기 전에 먼저 검토할 만하다. 임베딩과 업무 데이터를 한 트랜잭션에서 다루고, 벡터 검색을 JOIN이나 Full Text Search(FTS)와 SQL 하나로 묶을 수 있기 때문이다.
 
-### 개념
+## pgvector를 선택하는 기준
 
-**pgvector**는 PostgreSQL에 벡터 데이터 타입과 벡터 연산 기능을 추가하는 익스텐션이다. 기계학습 모델이 생성한 임베딩 벡터(embedding vector)를 데이터베이스에 저장하고, 코사인 유사도나 유클리디안 거리 같은 벡터 연산을 통해 의미적으로 유사한 데이터를 검색할 수 있게 해준다.
+전용 벡터 DB를 따로 두면 벡터와 메타데이터가 두 시스템에 나뉜다. 두 저장소의 동기화, 제한적인 JOIN과 집계, 별도 운영과 새 API 학습이 비용으로 남는다. pgvector는 이 비용을 줄이는 대신 검색 확장을 PostgreSQL 한 대의 한계 안에서 해결해야 한다.
 
-**주요 특징:**
-- ✅ PostgreSQL 익스텐션으로 설치 간편
-- ✅ 벡터 데이터 타입 지원 (`vector(n)`)
-- ✅ 다양한 거리 함수 (코사인, L2, 내적)
-- ✅ HNSW 인덱스로 빠른 ANN 검색
-- ✅ SQL 표준 문법으로 벡터 검색
-- ✅ PostgreSQL의 모든 기능과 호환
+| 특성 | pgvector | Qdrant | Milvus |
+|------|----------|--------|--------|
+| 형태 | PostgreSQL 익스텐션 | 전용 벡터 DB | 전용 벡터 DB |
+| 규모 | 수백만 개 | 수억 개 | 수십억 개 |
+| JOIN과 집계 | SQL 전체 | 제한적 | 제한적 |
+| ACID 트랜잭션 | 지원 | 미지원 | 미지원 |
+| 운영 복잡도 | 낮음 | 중간 | 높음 |
+| 먼저 검토할 조건 | PostgreSQL 사용 중, 복잡한 SQL, 하이브리드 검색 | 검색 성능 우선, 다중 조건 필터, 잦은 실시간 업데이트 | 수천만~수억 개 이상, 분산 시스템 운영 경험, GPU 가속 |
 
-### 왜 pgvector인가?
+규모 열은 대략적인 구분이다. 버전과 벤치마크, 비용 비교는 [[2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison|pgvector vs Qdrant vs Milvus 성능 비교]]에서 다룬다.
 
-**기존 벡터 DB의 한계:**
+## 벡터 타입과 거리 연산
 
-| 문제 | 설명 | pgvector 해결 |
-|------|------|--------------|
-| **분산된 데이터** | 벡터는 Qdrant, 메타데이터는 RDB | 단일 DB 통합 |
-| **복잡한 쿼리** | JOIN, 집계 제한적 | SQL 모든 기능 활용 |
-| **트랜잭션 부재** | 데이터 일관성 보장 어려움 | ACID 트랜잭션 지원 |
-| **운영 복잡도** | 2개 DB 시스템 관리 | PostgreSQL 하나로 |
-| **학습 곡선** | 새로운 API/쿼리 언어 | 익숙한 SQL 사용 |
+### 저장 한도와 인덱스 한도
 
-**pgvector의 강점:**
-- 🔗 **통합**: 벡터 + 메타데이터 + 관계형 데이터 한 곳에
-- 💪 **강력한 SQL**: JOIN, 집계, 윈도우 함수 등 모두 사용 가능
-- 🔒 **트랜잭션**: ACID 보장으로 데이터 무결성
-- 💰 **비용 효율**: 별도 벡터 DB 불필요
-- 📈 **확장성**: PostgreSQL의 성숙한 생태계 활용
+`vector(n)`은 32비트 실수 n개를 저장하고, 선언한 차원 수와 다른 값은 거부한다. 값은 `'[0.1, 0.2, 0.3]'`처럼 대괄호로 감싼 배열로 쓴다.
 
-## 벡터 데이터 타입
+테이블에 저장할 수 있는 차원과 인덱스를 만들 수 있는 차원은 다르다. [공식 문서](https://github.com/pgvector/pgvector#hnsw)의 HNSW 한도는 다음과 같다.
 
-### vector(n) 타입
+| 타입 | 저장 크기 | 저장 한도 | HNSW 인덱스 한도 |
+|------|------|------|------|
+| `vector` | 4 × 차원 + 8바이트 | 16,000차원 | 2,000차원 |
+| `halfvec` | 2 × 차원 + 8바이트 | 16,000차원 | 4,000차원 |
 
-pgvector는 고정 길이 벡터를 저장하는 `vector(n)` 타입을 제공한다.
+자주 쓰는 임베딩 모델의 차원 수는 OpenAI text-embedding-3-small 1536, text-embedding-3-large 3072, Cohere embed-v3 1024, BGE-M3 1024다. 이 가운데 3072차원은 `vector` 타입으로 저장할 수는 있지만 그대로는 HNSW 인덱스를 만들 수 없다. 16비트 실수를 쓰는 `halfvec`으로 변환해 인덱싱하거나, 모델이 지원하면 차원을 줄여 저장한다. `halfvec`은 pgvector 0.7.0에서 추가됐다.
 
-**테이블 구조 예시:**
+### 거리 연산자
 
-| 컬럼명 | 데이터 타입 | 설명 | 예시 |
-|--------|-----------|------|------|
-| **id** | SERIAL | Primary Key | 1, 2, 3, ... |
-| **content** | TEXT | 원본 텍스트 | "PostgreSQL is powerful..." |
-| **embedding** | vector(1536) | 임베딩 벡터 | [0.123, -0.456, 0.789, ...] |
+| 연산자 | 거리 함수 | 범위 | 사용하는 경우 |
+|--------|----------|------|------------|
+| `<=>` | 코사인 거리 | [0, 2] | 대부분의 텍스트 임베딩 |
+| `<->` | L2 (유클리디안) | [0, ∞) | 벡터 크기까지 비교할 때 |
+| `<#>` | 음의 내적 | (-∞, ∞) | 정규화된 벡터 |
 
-**벡터 데이터 형식:**
-- 대괄호로 감싼 실수 배열: `'[0.1, 0.2, 0.3, ...]'`
-- 고정 길이: 정확히 선언한 차원수와 일치해야 함
-- 실수 정밀도: 기본 float4 (32-bit)
+이 밖에 L1 거리(`<+>`)와 이진 벡터용 Hamming(`<~>`), Jaccard(`<%>`) 거리도 있다.
 
-**지원 차원수:**
-- 최대 16,000 차원까지 지원
-- 일반적인 임베딩 모델 차원수:
-  - OpenAI text-embedding-3-small: **1536**
-  - OpenAI text-embedding-3-large: **3072**
-  - Cohere embed-v3: **1024**
-  - BGE-M3: **1024**
+모든 연산자는 값이 작을수록 가깝다. `<#>`가 내적의 부호를 뒤집어 돌려주는 것도 오름차순 정렬에 맞추기 위해서다. 코사인 유사도를 점수로 보여주려면 `1 - (embedding <=> query)`로 바꾼다.
 
-### 거리 함수
+벡터가 길이 1로 정규화돼 있으면 코사인 유사도와 내적의 순위가 같다. [공식 문서](https://github.com/pgvector/pgvector#exact-search)는 OpenAI 임베딩처럼 정규화된 벡터에 내적을 쓰라고 권한다. 정규화로 검색이 10-20% 빨라진다는 수치는 출처를 확인하지 못했다.
 
-pgvector는 세 가지 거리 함수를 제공한다.
+## HNSW 인덱스
 
-| 연산자 | 거리 함수 | 사용 케이스 | 범위 |
-|--------|----------|------------|------|
-| `<->` | L2 (유클리디안) | 절대 거리 측정 | [0, ∞) |
-| `<=>` | 코사인 거리 | 방향 유사도 (텍스트) | [0, 2] |
-| `<#>` | 내적 (음수) | 벡터 곱 기반 유사도 | (-∞, ∞) |
+### 검색 방식
 
-**거리 계산 방식:**
+인덱스가 없으면 pgvector는 모든 벡터와 거리를 비교해 정확한 결과를 낸다. HNSW(Hierarchical Navigable Small World)는 벡터를 다층 그래프로 연결하고 일부만 탐색하는 ANN(Approximate Nearest Neighbor) 알고리즘이다. 탐색량이 대략 O(n)에서 O(log n)으로 줄지만 가까운 벡터를 놓칠 수 있다.
 
-| 연산 | SQL 표현식 | 결과 해석 | 사용 시기 |
-|------|-----------|----------|----------|
-| **코사인 거리** | `embedding <=> query` | 0에 가까울수록 유사 | 대부분의 텍스트 검색 |
-| **코사인 유사도** | `1 - (embedding <=> query)` | 1에 가까울수록 유사 | 점수 표시 시 |
-| **L2 거리** | `embedding <-> query` | 작을수록 가까움 | 절대 거리 중요 시 |
-| **내적** | `embedding <#> query` | 클수록 유사 | 정규화된 벡터 |
-
-**정렬 및 필터링:**
-- 정렬: `ORDER BY embedding <=> query` (가장 유사한 순)
-- 임계값: `WHERE 1 - (embedding <=> query) > 0.7` (유사도 70% 이상)
-- 제한: `LIMIT 10` (상위 10개)
-
-## 인덱스: HNSW 알고리즘
-
-### HNSW란?
-
-**Hierarchical Navigable Small World (HNSW)**는 그래프 기반 ANN(Approximate Nearest Neighbor) 검색 알고리즘이다. 데이터 포인트들을 다층 그래프로 구성하여 빠른 근사 검색을 가능하게 한다.
-
-**작동 원리:**
-
-```
-Layer 2 (상위):  A ←→ B           (성긴 연결, 빠른 탐색)
-                 ↓    ↓
-Layer 1 (중간):  A ←→ C ←→ B      (중간 밀도)
-                 ↓    ↓    ↓
-Layer 0 (하위):  A-D-C-E-B-F-G    (조밀한 연결, 정확한 검색)
+```mermaid
+flowchart TB
+    Q["질의 벡터"] --> L2["상위 레이어<br/>노드가 적고 이동 거리가 김"]
+    L2 -->|"가장 가까운 노드에서 내려감"| L1["중간 레이어"]
+    L1 -->|"가장 가까운 노드에서 내려감"| L0["최하위 레이어<br/>모든 벡터가 있음"]
+    L0 -->|"ef_search개 후보 유지"| R["가까운 벡터 상위 k개"]
 ```
 
-**검색 과정:**
-1. **상위 레이어**에서 대략적인 위치 빠르게 찾기
-2. **하위 레이어**로 내려가며 정밀 탐색
-3. **가장 가까운 이웃**을 효율적으로 발견
+상위 레이어에서 대략적인 위치를 찾고 최하위 레이어에서 후보를 좁힌다. 이때 유지하는 후보 수가 `ef_search`이므로, 이 값을 키우면 정확도가 오르고 속도가 떨어진다.
 
-**복잡도:**
-- 구축: O(n log n)
-- 검색: **O(log n)** (vs Brute Force O(n))
-- 공간: O(n × m)
+### 파라미터
 
-### HNSW 인덱스 생성
-
-**인덱스 생성 문법:**
-
-| 요소 | 값 | 설명 |
-|------|-----|------|
-| **인덱스 타입** | hnsw | Hierarchical Navigable Small World |
-| **거리 함수** | vector_cosine_ops | 코사인 거리 (또는 vector_l2_ops) |
-| **m 파라미터** | 16 | 그래프 연결성 (기본값) |
-| **ef_construction** | 64 | 구축 시 탐색 깊이 (기본값) |
-
-**파라미터 튜닝:**
-
-| 파라미터 | 설명 | 기본값 | 권장 범위 | 영향 |
+| 파라미터 | 의미 | 기본값 | 조정 범위 | 키울 때의 영향 |
 |---------|------|--------|----------|------|
-| **m** | 그래프 연결성 | 16 | 8-64 | 높을수록 정확하지만 메모리↑ |
-| **ef_construction** | 구축 시 탐색 깊이 | 64 | 64-200 | 높을수록 정확하지만 구축 시간↑ |
-| **ef_search** | 검색 시 탐색 깊이 | 40 | 40-400 | 높을수록 정확하지만 검색 속도↓ |
+| `m` | 레이어당 최대 연결 수 | 16 | 8-64 | 정확도와 메모리 증가 |
+| `ef_construction` | 구축할 때의 후보 수 | 64 | 64-200 | 정확도와 구축 시간 증가 |
+| `ef_search` | 검색할 때의 후보 수 | 40 | 40-400 | 정확도와 검색 시간 증가 |
 
-**데이터 규모별 권장 설정:**
+`m`과 `ef_construction`은 인덱스를 만들 때 정하고, `ef_search`는 세션이나 트랜잭션마다 바꿀 수 있다. 다시 만들 필요가 없는 `ef_search`부터 조정한다.
 
-| 벡터 수 | m | ef_construction | ef_search | 특징 |
-|--------|---|----------------|-----------|------|
-| **< 10K** | 8 | 64 | 40 | 빠른 구축, 소규모 데이터 |
-| **10K-100K** | 16 | 64 | 40 | 균형잡힌 성능 (기본) |
-| **> 100K** | 32 | 128 | 100 | 높은 정확도, 대규모 |
-| **정확도 우선** | 64 | 256 | 200 | 최고 품질, 느림 |
-
-**런타임 조정:**
-- `ef_search`: 세션별로 검색 정확도 조정 가능
-- 기본값 40에서 100으로 증가 → 정확도 향상, 속도 감소
-- 쿼리마다 다른 값 설정 가능
-
-### IVFFlat vs HNSW 비교
-
-pgvector는 두 가지 인덱스 알고리즘을 지원한다.
-
-| 특성 | IVFFlat | HNSW |
-|------|---------|------|
-| **알고리즘** | 클러스터링 기반 | 그래프 기반 |
-| **구축 속도** | 빠름 | 느림 |
-| **검색 속도** | 중간 | **매우 빠름** |
-| **정확도** | 중간 (조정 가능) | **높음** |
-| **메모리** | 적음 | 많음 |
-| **권장 사용** | 대규모 데이터 (>1M) | 일반적인 경우 |
-
-**권장:** 대부분의 경우 **HNSW** 사용. IVFFlat은 수백만 개 이상의 벡터에서 메모리 제약이 있을 때만 고려.
-
-## Hybrid Search: Dense + Sparse 결합
-
-### PostgreSQL FTS와의 결합
-
-pgvector의 최대 강점은 PostgreSQL의 Full Text Search (FTS)와 결합한 **Hybrid Search**를 SQL 네이티브로 구현할 수 있다는 점이다.
-
-**Hybrid Search 전략:**
-
-| 검색 방식 | 기술 | 장점 | 단점 |
-|----------|------|------|------|
-| **Dense** | pgvector (코사인 유사도) | 의미적 유사성 이해 | 키워드 정확 매칭 약함 |
-| **Sparse** | PostgreSQL FTS (BM25) | 키워드 정확 매칭 | 의미적 유사성 이해 불가 |
-| **Hybrid** | Dense + Sparse 결합 | 두 장점 모두 활용 | 구현 복잡도 증가 |
-
-### Reciprocal Rank Fusion (RRF)
-
-Supabase가 권장하는 RRF 방식으로 Dense와 Sparse 결과를 결합한다.
-
-**RRF 공식:**
-```
-RRF_score = Σ 1 / (k + rank_i)
+```sql
+BEGIN;
+SET LOCAL hnsw.ef_search = 100;
+SELECT id FROM items ORDER BY embedding <=> '[...]' LIMIT 10;
+COMMIT;
 ```
 
-**Hybrid Search 프로세스:**
+데이터 규모별로 시험을 시작할 값은 다음과 같다. 공식 권장값은 아니며, 정확 검색의 결과와 비교해 recall을 확인하면서 조정한다.
 
-| 단계 | 검색 방식 | 기술 | 결과 | RRF 점수 |
-|------|----------|------|------|---------|
-| **1단계** | Dense Search | pgvector 코사인 유사도 | Top 20 | 1/(60+rank) |
-| **2단계** | Sparse Search | PostgreSQL FTS (BM25) | Top 20 | 1/(60+rank) |
-| **3단계** | 결과 결합 | FULL OUTER JOIN | 중복 제거 | Dense + Sparse |
-| **4단계** | 최종 정렬 | RRF Score | Top 10 | 높은 순 |
+| 벡터 수 | m | ef_construction | ef_search |
+|--------|---|----------------|-----------|
+| < 10K | 8 | 64 | 40 |
+| 10K-100K | 16 | 64 | 40 |
+| > 100K | 32 | 128 | 100 |
+| 정확도 우선 | 64 | 256 | 200 |
 
-**RRF (Reciprocal Rank Fusion) 공식:**
+### 인덱스를 고르는 기준
+
+| 특성 | 인덱스 없음 | IVFFlat | HNSW |
+|------|------|---------|------|
+| 방식 | 전체 비교 | 클러스터로 나눠 일부만 탐색 | 다층 그래프 탐색 |
+| 정확도 | 100% | 탐색할 클러스터 수(`probes`)에 따라 달라짐 | 같은 속도에서 IVFFlat보다 높음 |
+| 구축 시간과 메모리 | 없음 | 적음 | 많음 |
+| 빈 테이블에 생성 | 해당 없음 | 데이터를 넣은 뒤 생성해야 함 | 가능 |
+
+대부분은 HNSW로 시작한다. 벡터가 1,000개 미만이면 순차 스캔이 더 빠를 수 있어 인덱스가 필요 없고, 1K-10K에서는 IVFFlat도 고려하며, 10K를 넘으면 HNSW를 쓴다. 수백만 개 이상에서 HNSW를 메모리에 올릴 수 없을 때도 IVFFlat이 대안이 된다.
+
+`WHERE` 조건을 함께 쓰면 결과가 `LIMIT`보다 적게 나올 수 있다. 인덱스가 후보를 먼저 고르고 조건은 나중에 적용되기 때문이다. 0.8.0부터는 후보를 더 찾아오는 iterative index scan을 지원하며, 1.0 전에는 [`hnsw.iterative_scan`](https://github.com/pgvector/pgvector/tree/v0.8.7#iterative-index-scans)을 직접 켜야 한다.
+
+## 하이브리드 검색 구현
+
+의미 검색은 유의어와 다른 표현을 찾지만 "PostgreSQL 18" 같은 정확한 키워드에 약하고, 키워드 검색은 그 반대다. 두 결과를 합치면 구현은 복잡해지는 대신 양쪽의 누락을 줄인다.
+
+PostgreSQL 기본 FTS는 BM25를 쓰지 않는다. `ts_rank`와 `ts_rank_cd`는 [단어 빈도와 근접도로 점수를 매기고 전체 문서의 통계는 쓰지 않는다](https://www.postgresql.org/docs/18/textsearch-controls.html#TEXTSEARCH-RANKING). BM25 순위가 필요하면 별도 익스텐션이나 검색 엔진을 검토한다.
+
+두 검색의 점수는 척도가 다르므로 순위로 합치는 RRF(Reciprocal Rank Fusion)를 쓴다.
+
 ```
 RRF_score = 1/(k + rank_dense) + 1/(k + rank_sparse)
 ```
 
-**RRF 장점:**
+`k`가 클수록 상위 순위 사이의 점수 차이가 작아진다. 60을 흔히 쓰고, [Supabase의 하이브리드 검색 가이드](https://supabase.com/docs/guides/ai/hybrid-search)는 기본값으로 50을 쓴다.
 
-| 특징 | 설명 | 장점 |
-|------|------|------|
-| **정규화 불필요** | 점수 범위가 달라도 OK | 단순한 구현 |
-| **상수 k 조정** | 기본 60, 필요시 변경 | 쉬운 튜닝 |
-| **순위 기반** | 점수가 아닌 순위 사용 | 스케일 문제 없음 |
-| **검증된 방법** | Supabase 등에서 사용 | 신뢰성 높음 |
+```mermaid
+flowchart TB
+    Q["사용자 질의"] --> D["의미 검색<br/>pgvector 상위 20개"]
+    Q --> S["키워드 검색<br/>PostgreSQL FTS 상위 20개"]
+    D -->|"순위"| R["RRF로 점수 합산"]
+    S -->|"순위"| R
+    R --> T["상위 10개"]
+```
 
-## PostgreSQL 18의 성능 개선
+다음은 text-embedding-3-large의 3072차원 벡터를 저장하는 RAG용 스키마다. `vector(3072)`에는 인덱스를 만들 수 없으므로 `halfvec`으로 변환한 식에 인덱스를 건다.
 
-### 벡터 연산 최적화
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
 
-**PostgreSQL 18 + pgvector 0.7.0**에서 대폭 성능 향상:
+CREATE TABLE documents (
+  id bigserial PRIMARY KEY,
+  title text NOT NULL,
+  content text NOT NULL,
+  metadata jsonb,
+  fts tsvector GENERATED ALWAYS AS (to_tsvector('simple', title || ' ' || content)) STORED,
+  embedding vector(3072)
+);
 
-| 기능 | 개선 내용 | 성능 향상 |
+CREATE INDEX ON documents USING hnsw ((embedding::halfvec(3072)) halfvec_cosine_ops);
+CREATE INDEX ON documents USING gin (fts);
+```
+
+검색은 두 결과를 각각 20개까지 구한 뒤 `FULL OUTER JOIN`으로 합친다. 한쪽에만 나온 문서는 `coalesce`로 없는 쪽 점수를 0으로 처리한다. `$1`은 질의 임베딩, `$2`는 검색어다.
+
+```sql
+WITH semantic AS (
+  SELECT id, row_number() OVER (ORDER BY distance) AS rank
+  FROM (
+    SELECT id, embedding::halfvec(3072) <=> $1::halfvec(3072) AS distance
+    FROM documents
+    ORDER BY embedding::halfvec(3072) <=> $1::halfvec(3072)
+    LIMIT 20
+  ) AS nearest
+), keyword AS (
+  SELECT id, row_number() OVER (ORDER BY score DESC) AS rank
+  FROM (
+    SELECT id, ts_rank_cd(fts, query) AS score
+    FROM documents, websearch_to_tsquery('simple', $2) AS query
+    WHERE fts @@ query
+    ORDER BY score DESC
+    LIMIT 20
+  ) AS matched
+)
+SELECT id,
+       coalesce(1.0 / (60 + semantic.rank), 0)
+     + coalesce(1.0 / (60 + keyword.rank), 0) AS rrf_score
+FROM semantic
+FULL OUTER JOIN keyword USING (id)
+ORDER BY rrf_score DESC
+LIMIT 10;
+```
+
+`simple` 설정은 어간을 분석하지 않는다. 한국어에서는 "데이터베이스"와 "데이터베이스를"이 다른 단어로 색인되므로 형태소 분석기를 붙이거나 검색어 처리를 따로 설계한다.
+
+같은 테이블로 콘텐츠 기반 추천도 만들 수 있다. 사용자가 본 문서의 임베딩을 질의 벡터로 쓰고 그 문서를 결과에서 제외하면 된다. 이용 기록이 없는 새 아이템도 추천할 수 있지만 비슷한 항목만 반복될 수 있어 다양성은 따로 보완한다.
+
+## 운영
+
+### 데이터 적재와 인덱스 생성 순서
+
+1. 대량 데이터는 `COPY`로 넣는다. 프로그램에서 나눠 넣는다면 준비된 명령문으로 500-2,000개씩 묶고 트랜잭션 단위로 커밋한다.
+2. 처음 적재할 때는 데이터를 넣은 뒤 인덱스를 만든다. 기존 테이블에 대량으로 추가할 때는 인덱스를 지우고 다시 만드는 방법도 비교한다.
+3. 운영 중인 테이블에서는 쓰기를 막지 않도록 `CREATE INDEX CONCURRENTLY`를 쓴다.
+
+100K 벡터를 넣을 때 인덱스를 유지하면 2시간, 넣은 뒤 다시 만들면 1시간이라는 값도 있으나 측정 조건과 출처를 확인하지 못했다.
+
+HNSW는 데이터를 추가하거나 지울 때마다 인덱스를 다시 만들 필요가 없다. 다만 삭제가 많으면 VACUUM이 오래 걸릴 수 있다. 공식 문서는 [먼저 `REINDEX INDEX CONCURRENTLY`를 실행한 뒤 VACUUM](https://github.com/pgvector/pgvector#vacuuming)하는 방법을 안내한다.
+
+### 메모리
+
+HNSW 구축은 그래프가 `maintenance_work_mem` 안에 들어갈 때 훨씬 빠르다. 넘치면 PostgreSQL이 이를 알리는 NOTICE를 출력한다. RAM 32GB 서버의 설정 예는 다음과 같다.
+
+| 설정 | 값 | 기준 |
+|------|--------|------|
+| `shared_buffers` | 8GB | RAM의 25% |
+| `effective_cache_size` | 24GB | RAM의 75% |
+| `maintenance_work_mem` | 2GB | 인덱스 구축 |
+| `work_mem` | 256MB | 정렬과 해시 작업마다 할당 |
+
+`work_mem`은 질의 하나에서도 여러 번 할당될 수 있으므로 동시 접속이 많으면 낮춘다.
+
+인덱스 크기는 벡터 크기의 3-5배로 어림한다. 100K × 1536차원 × 4바이트의 네 배면 약 2.4GB다. 이 배율은 출처를 확인하지 못한 값이고 `m`에 따라 달라지므로 실제 크기는 `pg_relation_size()`로 잰다.
+
+### 모니터링
+
+| 지표 | 확인 방법 | 점검을 시작할 기준 |
 |------|----------|----------|
-| **SIMD 최적화** | 벡터 연산 하드웨어 가속 | 2-3배 ↑ |
-| **병렬 쿼리** | 다중 코어 활용 | 3-5배 ↑ |
-| **HNSW 구축** | 인덱스 생성 속도 개선 | 30% ↑ |
-| **메모리 관리** | 대용량 벡터 처리 안정성 | 안정성 ↑ |
+| 인덱스 크기 | `pg_relation_size()` | 사용 가능한 메모리 초과 |
+| 쿼리 시간 | `EXPLAIN ANALYZE` | 100K 벡터에서 50ms 이상 |
+| 캐시 히트율 | `pg_stat_database` | 95% 이하 |
+| 인덱스 스캔 비율 | `pg_stat_user_indexes` | 80% 이하 |
+| recall | 같은 질의의 정확 검색과 비교 | 서비스의 목표치 미달 |
 
-### 벤치마크 비교
+기준값은 경험적인 출발점이다. 지연시간만 보면 근사 검색의 누락을 알 수 없으므로 recall도 함께 확인한다.
 
-**테스트 환경:**
-- 100K 문서, 1536차원 벡터
-- HNSW 인덱스 (m=16, ef_construction=64)
-- PostgreSQL 18 vs 15
+## PostgreSQL 18과 함께 쓸 때
 
-| 작업 | PostgreSQL 15 | PostgreSQL 18 | 개선율 |
+PostgreSQL 18은 [2025년 9월 25일](https://www.postgresql.org/docs/18/release-18.html)에 나왔고, pgvector는 [2025년 9월 4일의 0.8.1](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)에서 PostgreSQL 18(rc1) 지원을 추가했다. 2024년 4월에 나온 0.7.0 대신 0.8.1 이상을 설치한다.
+
+버전별로 성능에 영향을 주는 변경은 다음과 같다.
+
+- pgvector 0.6.0(2024-01-29): HNSW 병렬 구축
+- pgvector 0.7.0(2024-04-29): Linux x86-64에서 CPU에 맞는 거리 함수를 고르는 디스패치
+- pgvector 0.8.0(2024-10-30): HNSW 검색과 삽입 성능 개선, iterative index scan
+- PostgreSQL 18: 순차 스캔, 비트맵 힙 스캔, VACUUM의 [비동기 I/O](https://www.postgresql.org/about/news/postgresql-18-released-3142/)
+
+pgvector 0.8.1의 HNSW 검색은 비동기 I/O의 적용 대상이 아니다. 2026년 12월 기준 최신 버전인 [1.0.0](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md)에서 인덱스의 비동기 I/O가 추가됐고 iterative index scan도 기본으로 켜진다.
+
+PostgreSQL 15와 18의 성능을 비교한 아래 값은 출처를 확인하지 못했다. 1536차원 벡터 100K개, `m=16`, `ef_construction=64` 조건이라고 적혀 있으나 하드웨어와 pgvector 버전이 없어, PostgreSQL과 pgvector 중 어느 쪽의 효과인지 구분할 수 없다.
+
+| 작업 (출처 미확인) | PostgreSQL 15 | PostgreSQL 18 | 감소율 |
 |------|--------------|--------------|--------|
-| 인덱스 구축 | 180초 | 125초 | 30% ↓ |
-| 단일 벡터 검색 | 15ms | 6ms | 60% ↓ |
-| 배치 검색 (100개) | 1.2초 | 0.4초 | 67% ↓ |
-| Hybrid Search | 85ms | 32ms | 62% ↓ |
+| 인덱스 구축 | 180초 | 125초 | 30% |
+| 단일 벡터 검색 | 15ms | 6ms | 60% |
+| 배치 검색 (100개) | 1.2초 | 0.4초 | 67% |
+| 하이브리드 검색 | 85ms | 32ms | 62% |
 
-## 다른 벡터 데이터베이스와 비교
-
-### Qdrant vs Milvus vs pgvector
-
-| 특성 | Qdrant | Milvus | pgvector |
-|------|--------|--------|----------|
-| **타입** | 전용 벡터 DB | 전용 벡터 DB | PostgreSQL 익스텐션 |
-| **검색 속도** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
-| **확장성** | 수억 개 | 수십억 개 | 수백만 개 |
-| **복잡한 쿼리** | 제한적 | 제한적 | ⭐⭐⭐⭐⭐ (SQL) |
-| **트랜잭션** | ❌ | ❌ | ✅ (ACID) |
-| **운영 복잡도** | 중간 | 높음 | 낮음 |
-| **통합성** | 별도 DB | 별도 DB | PostgreSQL 통합 |
-| **학습 곡선** | 중간 | 높음 | 낮음 (SQL) |
-| **비용** | 중간 | 높음 | 낮음 |
-
-### 선택 가이드
-
-**pgvector를 선택해야 하는 경우:**
-- ✅ PostgreSQL을 이미 사용 중
-- ✅ 벡터 수가 수백만 개 이하
-- ✅ 복잡한 JOIN, 집계 쿼리 필요
-- ✅ 트랜잭션 보장이 중요
-- ✅ 운영 복잡도를 낮추고 싶음
-- ✅ Hybrid Search (벡터 + FTS) 구현 필요
-
-**Qdrant를 선택해야 하는 경우:**
-- ✅ 벡터 검색 성능이 최우선
-- ✅ 복잡한 필터링 쿼리 (다중 조건)
-- ✅ 실시간 업데이트 빈번
-- ✅ 클라우드 네이티브 아키텍처
-
-**Milvus를 선택해야 하는 경우:**
-- ✅ 수천만~수억 개 이상의 벡터
-- ✅ 엔터프라이즈급 확장성 필요
-- ✅ 분산 시스템 경험 보유
-- ✅ GPU 가속 활용
-
-## 실전 활용 예시
-
-### RAG (Retrieval Augmented Generation)
-
-**테이블 스키마:**
-
-| 컬럼명 | 타입 | 제약조건 | 용도 |
-|--------|------|---------|------|
-| **id** | UUID | PRIMARY KEY | 문서 고유 ID |
-| **title** | TEXT | NOT NULL | 문서 제목 |
-| **content** | TEXT | NOT NULL | 문서 내용 |
-| **embedding** | vector(3072) | - | OpenAI 임베딩 (large) |
-| **metadata** | JSONB | - | 작성자, 태그 등 메타데이터 |
-| **created_at** | TIMESTAMP | DEFAULT NOW() | 생성 시간 |
-
-**인덱스 구성:**
-- HNSW 인덱스: embedding 컬럼에 vector_cosine_ops 적용
-- GIN 인덱스: metadata JSONB 검색 최적화 (선택)
-
-**검색 방식:**
-
-| 검색 유형 | 조건 | 결과 |
-|----------|------|------|
-| **유사도 검색** | `ORDER BY embedding <=> query` | 가장 유사한 순 |
-| **임계값 필터** | `WHERE similarity > 0.7` | 70% 이상만 |
-| **메타데이터 결합** | `metadata->>'author'` | JSON 필드 추출 |
-| **제한** | `LIMIT 5` | 상위 5개 |
-
-### 의미적 검색 엔진
-
-**Hybrid Search 구조:**
-
-| CTE 단계 | 검색 방식 | 기술 | 결과 수 | 점수 계산 |
-|----------|----------|------|---------|----------|
-| **semantic_results** | 의미적 검색 | pgvector 코사인 | Top 20 | 1/(60+rank) |
-| **keyword_results** | 키워드 검색 | PostgreSQL FTS | Top 20 | 1/(60+rank) |
-| **최종 결합** | LEFT JOIN | 점수 합산 | Top 10 | semantic + keyword |
-
-**검색 특징:**
-
-| 검색 유형 | 강점 | 약점 | 예시 쿼리 |
-|----------|------|------|----------|
-| **Semantic** | 의미 이해, 유의어 | 정확한 키워드 약함 | "데이터베이스 성능" |
-| **Keyword** | 정확한 매칭 | 의미 이해 불가 | "PostgreSQL 18" |
-| **Hybrid** | 두 장점 결합 | 구현 복잡 | 위 두 개 모두 |
-
-**점수 결합 전략:**
-- RRF (Reciprocal Rank Fusion) 사용
-- 0점인 경우 COALESCE로 처리
-- 최종 점수로 정렬하여 상위 10개 반환
-
-### 추천 시스템
-
-**콘텐츠 기반 추천 구조:**
-
-| 단계 | SQL 요소 | 역할 | 설명 |
-|------|----------|------|------|
-| **1. 기준 선택** | `WHERE d1.id = $1` | 기준 문서 | 사용자가 본 문서 |
-| **2. 비교 대상** | `CROSS JOIN` | 모든 문서 | 전체 문서와 비교 |
-| **3. 자기 제외** | `AND d2.id != $1` | 중복 방지 | 같은 문서 제외 |
-| **4. 유사도 계산** | `embedding <=> embedding` | 벡터 거리 | 코사인 유사도 |
-| **5. 정렬** | `ORDER BY distance` | 가장 유사한 순 | 상위 10개 |
-
-**추천 알고리즘 유형:**
-
-| 유형 | 방법 | 장점 | 단점 |
-|------|------|------|------|
-| **Content-based** | 벡터 유사도 | 신규 아이템도 추천 가능 | 다양성 부족 |
-| **User-based** | 사용자 임베딩 비교 | 개인화 가능 | Cold start 문제 |
-| **Hybrid** | Content + User 결합 | 두 장점 활용 | 구현 복잡 |
-
-## 모범 사례 (Best Practices)
-
-### 1. 임베딩 정규화
-
-**정규화의 중요성:**
-
-| 항목 | 정규화 전 | 정규화 후 | 효과 |
-|------|----------|----------|------|
-| **검색 속도** | 기준 | 10-20% 향상 | 연산 최적화 |
-| **코사인 유사도** | 계산 필요 | 내적만으로 계산 가능 | 단순화 |
-| **정확도** | 동일 | 동일 | 변화 없음 |
-
-**정규화 방법:**
-- 벡터를 단위 벡터로 변환 (길이 = 1)
-- L2 norm으로 나누기: `vector / ||vector||`
-- OpenAI 등 대부분 모델은 이미 정규화됨
-
-### 2. 배치 삽입
-
-**삽입 방식별 성능:**
-
-| 방식 | 속도 | 사용 시기 | 특징 |
-|------|------|----------|------|
-| **COPY** | 🥇 최고속 | 대량 초기 삽입 | CSV 파일에서 직접 |
-| **준비된 명령문** | 🥈 빠름 | 프로그램에서 삽입 | 반복 실행 최적화 |
-| **단일 INSERT** | 🥉 느림 | 소량 데이터 | 간단한 테스트 |
-
-**권장 배치 크기:**
-- 500-2,000개/배치
-- PostgreSQL 메모리 한계 고려
-- 트랜잭션 단위로 커밋
-
-### 3. 인덱스 구축 타이밍
-
-**대량 삽입 시 전략:**
-
-| 단계 | 작업 | 이유 |
-|------|------|------|
-| **1단계** | 기존 인덱스 삭제 | 삽입 속도 향상 |
-| **2단계** | 데이터 대량 삽입 | 인덱스 없이 빠르게 |
-| **3단계** | 인덱스 재생성 | 한 번에 구축이 효율적 |
-
-**성능 비교:**
-- 인덱스 유지: 100K 벡터 → 2시간
-- 인덱스 재구축: 100K 벡터 → 1시간
-
-### 4. 메모리 설정 최적화
-
-**PostgreSQL 설정 권장값:**
-
-| 설정 | 권장값 | 기준 | 용도 |
-|------|--------|------|------|
-| **shared_buffers** | 8GB | RAM의 25% | 공유 메모리 버퍼 |
-| **work_mem** | 256MB | 쿼리별 | 정렬/해시 작업 |
-| **maintenance_work_mem** | 2GB | 인덱스 구축 | 유지보수 작업 |
-| **effective_cache_size** | 24GB | RAM의 75% | OS 캐시 추정 |
-
-### 5. 모니터링
-
-**주요 모니터링 지표:**
-
-| 지표 | 확인 방법 | 정상 범위 | 조치 |
-|------|----------|----------|------|
-| **인덱스 크기** | pg_relation_size() | 벡터 크기의 3-5배 | 파라미터 조정 |
-| **쿼리 시간** | EXPLAIN ANALYZE | < 50ms (100K 벡터) | 인덱스 최적화 |
-| **캐시 히트율** | pg_stat_database | > 95% | shared_buffers 증가 |
-| **인덱스 스캔 비율** | pg_stat_user_indexes | > 80% | 인덱스 효율성 확인 |
-
-## 제한사항 및 고려사항
-
-### 제한사항
-
-| 항목 | 제한 | 설명 |
-|------|------|------|
-| **최대 차원** | 16,000 | 일반적으로 충분 (대부분 모델 < 5,000) |
-| **인덱스 타입** | HNSW, IVFFlat | 다른 알고리즘 미지원 |
-| **동적 업데이트** | 인덱스 재구축 | HNSW는 추가 최적화되지 않음 |
-| **권장 벡터 수** | < 수백만 | 이상은 전용 벡터 DB 고려 |
-
-### 성능 고려사항
-
-**인덱스 vs 순차 스캔:**
-- 벡터 수 < 1,000: 인덱스 불필요 (순차 스캔이 더 빠름)
-- 벡터 수 1K-10K: IVFFlat 고려
-- 벡터 수 > 10K: HNSW 권장
-
-**메모리 사용:**
-- HNSW 인덱스: 약 벡터 크기의 3-5배
-- 예: 100K 벡터 × 1536차원 × 4바이트 × 4배 ≈ 2.4GB
+SIMD 최적화로 2-3배, 병렬 쿼리로 3-5배 빨라진다는 값도 마찬가지로 근거를 확인하지 못했다.
 
 ## 참고 자료
 
 ### 공식 문서
 
-- **[pgvector GitHub](https://github.com/pgvector/pgvector)**: 공식 저장소
-- **[Supabase Hybrid Search Guide](https://supabase.com/docs/guides/ai/hybrid-search)**: RRF 구현 가이드
-- **[PostgreSQL Documentation](https://www.postgresql.org/docs/18/)**: PostgreSQL 18 공식 문서
+- [pgvector GitHub](https://github.com/pgvector/pgvector): 공식 저장소
+- [Supabase Hybrid Search Guide](https://supabase.com/docs/guides/ai/hybrid-search): RRF 구현 가이드
+- [PostgreSQL Documentation](https://www.postgresql.org/docs/18/): PostgreSQL 18 공식 문서
 
-### 관련 기술
+### 관련 글
 
 - [[RAG+Groq]]: RAG 시스템 구축
 - [[LangChain]]: 문서 처리 파이프라인
 - [[Knowledge Graphs for RAG]]: 지식 그래프 연동
-- [[pgvector 활용 벡터베이스 구현]]: 실전 프로젝트 예시
-
-### 핵심 개념
-
-- **ANN (Approximate Nearest Neighbor)**: 근사 최근접 이웃 검색
-- **HNSW (Hierarchical Navigable Small World)**: 그래프 기반 ANN 알고리즘
-- **RRF (Reciprocal Rank Fusion)**: Hybrid Search 결과 결합 방식
-- **Embedding**: 텍스트/이미지를 고차원 벡터로 표현
-- **Cosine Similarity**: 벡터 간 방향 유사도 측정
-
-## 결론
-
-pgvector는 PostgreSQL에서 벡터 검색을 가능하게 하는 강력하고 실용적인 익스텐션이다. 전용 벡터 데이터베이스 대비 성능은 약간 떨어질 수 있지만, PostgreSQL의 모든 기능을 활용할 수 있다는 점과 운영 복잡도가 낮다는 점이 큰 장점이다.
-
-**핵심 포인트:**
-1. ✅ PostgreSQL 통합으로 단일 DB 운영
-2. ✅ SQL로 벡터 + 관계형 데이터 동시 쿼리
-3. ✅ HNSW 인덱스로 빠른 ANN 검색
-4. ✅ FTS와 결합한 Hybrid Search 구현 용이
-5. ✅ PostgreSQL 18에서 대폭 성능 개선
-
-**언제 사용할까?**
-- PostgreSQL을 이미 사용 중이거나
-- 수백만 개 이하의 벡터를 다루거나
-- 복잡한 SQL 쿼리가 필요하거나
-- 운영 복잡도를 낮추고 싶다면
-
-pgvector는 RAG, 의미적 검색, 추천 시스템 등 다양한 AI 애플리케이션의 백본으로 활용할 수 있는 훌륭한 선택지다.

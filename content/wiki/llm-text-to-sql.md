@@ -16,19 +16,19 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-25
-updated: 2026-11-15
+updated: 2026-12-23
 draft: false
 ---
 
 ## Key Claims
 
-- DB의 `COMMENT ON TABLE/COLUMN`이 few-shot 예시보다 Text-to-SQL 정확도에 더 큰 영향을 미친다. 특히 "이 컬럼은 이런 질문에 쓴다"와 "비슷한 컬럼과 어떻게 다른지"를 명시할 때 효과가 크다.[^1]
+- DB의 `COMMENT ON TABLE/COLUMN`이 few-shot 예시보다 Text-to-SQL 정확도에 더 큰 영향을 미친다. 어떤 질문에 쓰는 컬럼인지, 비슷한 컬럼과 무엇이 다른지 적은 뒤 컬럼을 잘못 고르던 사례가 해결됐다.[^1]
 - 스키마를 프롬프트에 하드코딩하면 DB 마이그레이션 때마다 수동 업데이트가 필요하고, 스키마 drift가 런타임 에러로 이어진다. LLM이 `pg_catalog`에서 런타임에 직접 조회하게 만들면 방지할 수 있다.[^1]
 - 복잡한 JOIN 패턴은 View로 미리 만들어두면 few-shot 예시보다 유지보수와 정확도 모두 낫다.[^1]
 - few-shot은 COMMENT 보강과 View 생성으로 해결이 안 될 때의 최후 수단이다. 유지보수 비용, 과적합 위험, 토큰 낭비가 단점이다.[^1]
 - 보안은 단일 레이어로 부족하다: LLM refusal → AST 기반 SQL Validator → READ ONLY 트랜잭션 → Row-Level Security → 출력 cap. 실행 비용 방어(`statement_timeout`)도 별도로 필요하다.[^1]
 - Self-correction은 구문 오류나 불허 함수 같은 기계적 에러에는 효과적이지만, 도메인 의미 해석 오류(잘못된 컬럼 선택)에는 한계가 있다. 후자는 스키마 품질로 선제 대응해야 한다.[^1]
-- 52문항 5모델 eval 결과: gpt-5.4 98%, gemini-3.1-pro 93%, 모든 모델이 zero-shot에서 1-shot 성공률 80% 이상을 기록했다.[^1]
+- 52문항 5모델 eval 결과: gpt-5.4 98%, gemini-3.1-pro 93%, few-shot 없이도 모든 모델이 38~44문항을 첫 시도에 맞혔다.[^1]
 
 ## Examples / Code
 
