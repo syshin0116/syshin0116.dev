@@ -763,6 +763,21 @@ def test_dense_retriever_rejects_an_artifact_missing_corpus_documents(
         DenseRetriever(memory_corpus, backend=HashedBackend(), artifact=partial)
 
 
+def test_artifact_with_integer_components_round_trips(tmp_path: Path) -> None:
+    artifact = EmbeddingArtifact(
+        artifact_id="dense-fixture",
+        embedding={"dimension": 2},
+        document_representation="whole-document",
+        corpus_fingerprint="sha256:" + "0" * 64,
+        doc_ids=(DocId("AI/a.md"),),
+        vectors=((1, 0),),
+    )
+    path = tmp_path / "artifact.json"
+    artifact.save(path)
+
+    assert EmbeddingArtifact.load(path).vectors == ((1.0, 0.0),)
+
+
 def test_artifact_save_leaves_the_old_file_when_the_write_fails(
     tmp_path: Path,
     memory_corpus: MemoryCorpus,

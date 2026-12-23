@@ -103,7 +103,7 @@ def content_checksum(
 
     digest = hashlib.sha256()
     for doc_id, vector in zip(doc_ids, vectors, strict=True):
-        row = json.dumps([str(doc_id), list(vector)], ensure_ascii=False)
+        row = json.dumps([str(doc_id), [*map(float, vector)]], ensure_ascii=False)
         digest.update(row.encode("utf-8") + b"\n")
     return "sha256:" + digest.hexdigest()
 
