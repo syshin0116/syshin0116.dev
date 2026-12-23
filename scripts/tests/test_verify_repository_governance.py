@@ -1217,8 +1217,8 @@ class LocalGovernanceTests(unittest.TestCase):
         )
         setup_uv = (
             "      - uses: "
-            "astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e "
-            "# v10.3.2\n"
+            "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 "
+            "# v10.4.2\n"
             "        if: needs.changes.outputs.agent == 'true'\n"
             "        with:\n"
             '          version: "0.13.5"\n'
@@ -2408,7 +2408,7 @@ runs:
             ),
             (
                 "setup-uv",
-                "astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e",
+                "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
                 "astral-sh/setup-uv@" + "b" * 40,
             ),
         )
@@ -2450,7 +2450,7 @@ runs:
             ),
             (
                 "setup-uv",
-                "astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e",
+                "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
                 "astral-sh/setup-uv@" + "b" * 40,
             ),
         )
