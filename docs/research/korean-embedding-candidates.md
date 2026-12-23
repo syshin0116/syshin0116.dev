@@ -7,7 +7,7 @@ when_to_read: >
   dense 산출물에 쓸 임베딩 모델을 고르거나 BLOG-33 실측 후보를 바꿀 때.
 tags: [research, retrieval, embedding, reranker, korean, evaluation]
 status: draft
-updated: "2026-12-21"
+updated: "2026-12-23"
 owners: ["@syshin0116"]
 refs: [../reference/retrieval-methods.md, ../adr/0008-chatbot-is-a-rag-evaluation-testbed.md]
 template: research
@@ -85,14 +85,44 @@ jina-reranker-v3.5는 CC-BY-NC-4.0이라 제외했다.
   - late interaction: KURE-v2, colbert-ko-en-v2 (PyLate 백엔드가 새로 필요)
   - reranker: bge-reranker-v2-m3-ko, bge-reranker-v2-m3, Qwen3-Reranker-0.6B
 
+## 측정 결과 (BLOG-33, known-item)
+
+2026-12-23에 MacBook(Apple M4 Pro, 48GB, CPU float32)에서 `known-item-alias-v1` 101개 질의(정답에 위키 페이지 포함, 자기 링크나 대상이 모호한 23개 후보는 질의셋 생성 때 제외)로 sweep하고 `verify-run`을 통과했다. 로컬 실행이라 공개 기준을 거치지 않았고, [retrieval-methods.md](../reference/retrieval-methods.md)의 Results 표에는 넣지 않는다.
+
+- run `sha256:48f272e588e072846376cfab0a6a12f66c3970890104769644e0627f1495afac`, result digest `sha256:a3794a92da7dfaedf74ea57c2e2118588d730085f6a9823ccbc9d11298b7fdf4`
+- content tree `dd7a5e173be06b56de8ba14ac3db60205bb60bae`, 문서 339개
+
+| 방법 | hit@1 | hit@5 | hit@10 | MRR@10 | 코퍼스 인코딩 | 피크 RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| bm25 | 0.297 | 0.802 | 0.901 | 0.523 | - | - |
+| dense-multilingual-e5-small (대조군, 512 토큰) | 0.614 | 0.812 | 0.881 | 0.699 | 10초 | 1.4GB |
+| dense-arctic-ko@exact | **0.683** | 0.832 | 0.861 | 0.746 | 714초 | 6.2GB |
+| dense-kure-v1@exact | 0.663 | 0.832 | 0.871 | 0.742 | 648초 | 6.7GB |
+| dense-bge-m3@exact | 0.673 | **0.871** | 0.891 | **0.754** | 643초 | 6.2GB |
+| rrf-bm25-dense-multilingual-e5-small | 0.535 | 0.851 | 0.881 | 0.672 | - | - |
+| rrf-bm25-dense-arctic-ko@exact | 0.485 | 0.842 | 0.881 | 0.653 | - | - |
+| rrf-bm25-dense-kure-v1@exact | 0.545 | 0.861 | 0.901 | 0.695 | - | - |
+| rrf-bm25-dense-bge-m3@exact | 0.564 | **0.881** | **0.911** | 0.705 | - | - |
+
+인코딩 시간과 피크 RSS는 코퍼스 전체를 한 번 임베딩하는 프로세스를 `/usr/bin/time -l`로 잰 값이다. 맥미니에서는 재지 않았다(운영 컨테이너와 같은 호스트라 이번에는 건드리지 않음).
+
+질의별로 보면 차이가 작다. hit@5 기준으로 bge-m3만 맞힌 질의와 상대만 맞힌 질의는 arctic-ko 대비 5:1, KURE-v1 대비 4:0, e5-small 대비 6:0이다. 부호 검정 양측 p는 각각 약 0.22, 0.13, 0.03이라 후보 셋 사이의 순위는 이 질의셋으로 가릴 수 없고, e5-small 대비 우세만 근거가 있다.
+
+해석할 때 주의할 점이 둘 있다.
+
+- 이 질의셋은 위키링크 별칭에서 만들어 제목·별칭 어휘가 그대로 질의에 들어간다. BM25가 hit@10에서 dense 단독보다 높은 이유이고, 주제형 질문에서 dense가 얼마나 나은지는 보여 주지 못한다.
+- e5-small은 512 토큰에서 잘려 코퍼스 토큰의 약 16%만 보고, 후보 셋은 8192 토큰으로 약 90%를 본다(중앙값 1971 토큰, 8192 초과 27편). 후보의 우세에는 모델 차이와 문맥 길이 차이가 섞여 있다.
+
+잠정 판정: BLOG-26 고정 산출물 후보는 `dense-bge-m3`다. hit@5, MRR@10, BM25 융합 결과가 모두 가장 높고, 같은 모델이 sparse와 multi-vector 출력도 내서 이후 방식 간 비교의 기준점이 된다. 확정은 주제형 질의셋(BLOG-34) 결과를 본 뒤에 한다. 그 결과에서 순위가 바뀌면 이긴 모델로 바꾼다.
+
 ## 확인하지 못한 것
 
-- 모든 한국어 점수는 모델 카드나 리더보드의 보고치다. 우리 평가셋에서는 아직 재지 않았다.
+- 위 측정 결과 절을 제외한 한국어 점수는 모델 카드나 리더보드의 보고치다. 주제형 질의셋에서는 아직 재지 않았다.
 - multilingual-e5-small의 MTEB(kor, v2) 점수
 - Qwen3-Embedding-0.6B, Qwen3-Reranker의 한국어 단독 점수
 - bge-m3 sparse 출력의 한국어 단독 점수
 - lightonai/mLateOn, opensearch multilingual sparse의 라이선스
-- 맥미니에서의 실제 인코딩 시간과 메모리
+- 맥미니에서의 실제 인코딩 시간과 메모리 (MacBook 값만 있음)
 - 2026년 Cohere, Voyage 등 다른 호스티드 모델의 한국어 결과(조사하지 않음)
 
 ## 출처
