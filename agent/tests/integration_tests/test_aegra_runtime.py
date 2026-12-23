@@ -112,9 +112,9 @@ def test_psycopg_family_is_the_verified_compatible_set():
         package: version(package)
         for package in ("psycopg", "psycopg-binary", "psycopg-pool")
     } == {
-        "psycopg": "3.3.4",
-        "psycopg-binary": "3.3.4",
-        "psycopg-pool": "3.3.1",
+        "psycopg": "3.3.10",
+        "psycopg-binary": "3.3.10",
+        "psycopg-pool": "3.3.4",
     }
 
 
