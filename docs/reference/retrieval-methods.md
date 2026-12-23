@@ -257,8 +257,9 @@ answers cite those source posts. These arms hold the base ranker fixed (`bm25`) 
 only how the wiki layer is used, so they answer the Kaneo BLOG-29 question: does a wiki-first path cite
 the right posts with fewer tokens than searching source posts directly?
 
-The known-item set cannot answer it yet, so there is no verdict on expanding hubs. On its
-78 post-target queries (2026-12-23, content tree `dd7a5e17`, local and unpublished),
+The known-item set cannot answer it yet, so there is no verdict on expanding hubs. On the
+78 post-target queries it had before the 2026-12-23 post revision (content tree
+`dd7a5e17`, local and unpublished),
 wiki-first and source-only disagree on four queries at hit@1 and one at hit@5:
 
 | | hit@1 | hit@5 | hit@10 | MRR@10 |
