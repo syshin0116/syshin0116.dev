@@ -332,6 +332,10 @@ portable behavior (literal set and recall), while a separate differential test r
 the fitted artifact to match `rank-bm25` exactly on the platform that built it. Production
 artifacts are built and evaluated in the pinned Linux x86_64 deployment image.
 
+The legacy ranking shifts with the rest of the corpus. After the 2026-12-23 post revision
+it finds 2 of the 13 files, which is the value the qrel test now pins; the current
+retriever still finds all 13.
+
 The former 0/13 baseline was not reproducible on the pinned tree: three literal matches
 leak into the ranking, while the top result is still an unrelated coding-test post about
 `큰 수`. The former macro recall 0.323 → 0.605 is also not reproducible. A versioned

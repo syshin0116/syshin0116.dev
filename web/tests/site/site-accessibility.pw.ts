@@ -253,32 +253,43 @@ test("representative post is keyboard-labelled and WCAG clean", async ({
 
 test("representative post does not overflow a mobile viewport", async ({
   page,
-  request,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "site-mobile", "mobile journey")
-  const serverResponse = await request.get(REPRESENTATIVE_HREF)
-  expect(serverResponse.ok()).toBe(true)
-  const serverHtml = await serverResponse.text()
-  expect(serverHtml).toContain(
-    '<pre tabindex="0"><code>GitHub Actions 큐'
-  )
-  expect(serverHtml).toContain(
-    '<pre tabindex="0"><code>PR 러시'
-  )
-
   await page.goto(REPRESENTATIVE_HREF)
 
   await expect(
     page.getByRole("heading", { level: 1, name: REPRESENTATIVE_TITLE })
   ).toBeVisible()
-  const plainCodeBlocks = page.locator(".prose pre:not([data-language])")
-  await expect(plainCodeBlocks).toHaveCount(2)
-  for (const codeBlock of await plainCodeBlocks.all()) {
-    await expect(codeBlock).toHaveAttribute("tabindex", "0")
-  }
   await expectNoHorizontalOverflow(page)
   await expectA11yClean(page)
   await attachScreenshot(page, testInfo, "representative-post-mobile")
+})
+
+test("plain code blocks are keyboard-scrollable in the served HTML", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "site-mobile", "mobile journey")
+  // Pick the post from the generated pages so editing one post cannot break this.
+  // Posts with images are left out because image hosts refuse a localhost referrer.
+  const plainBlocks = (html: string) => html.match(/<pre(?![^>]*data-language)[^>]*>/g) ?? []
+  const post = generatedPages().filter(page => !page.html.includes("<img")).reduce((best, candidate) =>
+    plainBlocks(candidate.html).length > plainBlocks(best.html).length ? candidate : best
+  )
+  const count = plainBlocks(post.html).length
+  expect(count, "no post has a plain code block").toBeGreaterThan(0)
+
+  const serverResponse = await request.get(blogPath(post.slug))
+  expect(serverResponse.ok()).toBe(true)
+  const serverHtml = await serverResponse.text()
+  expect(serverHtml.split('<pre tabindex="0"><code>').length - 1).toBeGreaterThanOrEqual(count)
+
+  await page.goto(blogPath(post.slug))
+  const plainCodeBlocks = page.locator(".prose pre:not([data-language])")
+  await expect(plainCodeBlocks).toHaveCount(count)
+  for (const codeBlock of await plainCodeBlocks.all()) {
+    await expect(codeBlock).toHaveAttribute("tabindex", "0")
+  }
 })
 
 // Display math, video embeds, wide tables, long code, diagrams, and long
