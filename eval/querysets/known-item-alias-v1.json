@@ -1,8 +1,8 @@
 {
   "corpus": {
     "document_count": 339,
-    "fingerprint": "sha256:80b10bb95a3d54dc65b3e1c134a5fe5ed3c15d2fa02bf56bdc5763a7390fdb09",
-    "git_tree_sha": "dd7a5e173be06b56de8ba14ac3db60205bb60bae"
+    "fingerprint": "sha256:62353af7098e4716e9ca4bd625683c947e887d68d63fa8e1157bb0c0e0488488",
+    "git_tree_sha": "a5bda6dc22cc8a74b93d94df3ea4ece602b888cf"
   },
   "dataset_id": "known-item-alias-v1",
   "dataset_kind": "known-item",
@@ -166,22 +166,10 @@
       "target": "tech-intelligence-radar"
     },
     {
-      "candidate_doc_ids": [],
-      "query": "내 프로젝트",
-      "reason": "unresolved-target",
-      "source_doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
-      "target": "PostgreSQL 18 + pgvector를 활용한 블로그 벡터 검색 시스템 구축"
-    },
-    {
-      "candidate_doc_ids": [],
-      "query": "벡터 데이터베이스를 활용한 검색 시스템",
-      "reason": "unresolved-target",
-      "source_doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
-      "target": "PostgreSQL 18 + pgvector를 활용한 블로그 벡터 검색 시스템 구축"
-    },
-    {
       "candidate_doc_ids": [
         "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
+        "Projects/Clidex/02-Search-Improvement.md",
+        "Projects/Clidex/03-Search-Quality-Hardening.md",
         "Projects/Nuartz/03-Vercel-Deployment.md",
         "Projects/Nuartz/04-Headless-and-Ecosystem.md"
       ],
@@ -193,6 +181,34 @@
     {
       "candidate_doc_ids": [
         "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
+        "Projects/Clidex/02-Search-Improvement.md",
+        "Projects/Clidex/03-Search-Quality-Hardening.md",
+        "Projects/Nuartz/03-Vercel-Deployment.md",
+        "Projects/Nuartz/04-Headless-and-Ecosystem.md"
+      ],
+      "query": "이전 글",
+      "reason": "conflicting-alias-target",
+      "source_doc_id": "Projects/Clidex/03-Search-Quality-Hardening.md",
+      "target": "Projects/Clidex/02-Search-Improvement"
+    },
+    {
+      "candidate_doc_ids": [
+        "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
+        "Projects/Clidex/02-Search-Improvement.md",
+        "Projects/Clidex/03-Search-Quality-Hardening.md",
+        "Projects/Nuartz/03-Vercel-Deployment.md",
+        "Projects/Nuartz/04-Headless-and-Ecosystem.md"
+      ],
+      "query": "이전 글",
+      "reason": "conflicting-alias-target",
+      "source_doc_id": "Projects/Clidex/04-CLI-UX-Design.md",
+      "target": "Projects/Clidex/03-Search-Quality-Hardening"
+    },
+    {
+      "candidate_doc_ids": [
+        "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
+        "Projects/Clidex/02-Search-Improvement.md",
+        "Projects/Clidex/03-Search-Quality-Hardening.md",
         "Projects/Nuartz/03-Vercel-Deployment.md",
         "Projects/Nuartz/04-Headless-and-Ecosystem.md"
       ],
@@ -204,6 +220,8 @@
     {
       "candidate_doc_ids": [
         "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
+        "Projects/Clidex/02-Search-Improvement.md",
+        "Projects/Clidex/03-Search-Quality-Hardening.md",
         "Projects/Nuartz/03-Vercel-Deployment.md",
         "Projects/Nuartz/04-Headless-and-Ecosystem.md"
       ],
@@ -221,13 +239,6 @@
       "reason": "ambiguous-target",
       "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
       "target": "second-brain-rag"
-    },
-    {
-      "candidate_doc_ids": [],
-      "query": "현재 진행 중인 프로젝트",
-      "reason": "unresolved-target",
-      "source_doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
-      "target": "2025-10-06-AppHub-개인-프로젝트-플랫폼-기획"
     }
   ],
   "labels": {
@@ -239,7 +250,7 @@
   "provenance": {
     "generator": "blogeval.wikilink-aliases",
     "generator_version": 1,
-    "included_occurrence_count": 153,
+    "included_occurrence_count": 187,
     "source_artifacts": [
       {
         "derived_from": [
@@ -247,10 +258,10 @@
         ],
         "path": "wikilinks.json",
         "schema": "published-wikilinks-v2",
-        "sha256": "sha256:782bc5cb205bc0ba0c918e106b28fb1cc332280c05070eb139b0f92e6c5b7bbf"
+        "sha256": "sha256:24a7e09a8d35767c0364fce8e05bacfc523a573e487dcfabbb30c166c342ce04"
       }
     ],
-    "source_occurrence_count": 176
+    "source_occurrence_count": 209
   },
   "qrels": [
     {
@@ -372,6 +383,159 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
+          "target": "01-고객이-원하는-걸-모를-때의-요구사항-발굴"
+        }
+      ],
+      "query": "1편: 요구사항 발굴",
+      "query_id": "alias-bc9e4679db4783be",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md",
+          "target": "02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석"
+        }
+      ],
+      "query": "2편",
+      "query_id": "alias-5c9d5cf6a88bce54",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
+          "target": "02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석"
+        }
+      ],
+      "query": "2편: as-is 분석",
+      "query_id": "alias-a576e7663b981933",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md",
+          "target": "02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석"
+        }
+      ],
+      "query": "2편: 현행 업무(as-is) 분석",
+      "query_id": "alias-21734f6eb4825ded",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md",
+          "target": "03-AI-프로젝트-인테이크-양식-설계"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
+          "target": "03-AI-프로젝트-인테이크-양식-설계"
+        }
+      ],
+      "query": "3편",
+      "query_id": "alias-6ff11e06fecfd100",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
+          "target": "03-AI-프로젝트-인테이크-양식-설계"
+        }
+      ],
+      "query": "3편: 인테이크 양식 설계",
+      "query_id": "alias-d4b9e8fd64633a4c",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md",
+          "target": "04-AI-위임-범위-결정-능력보다-검증-비용"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
+          "target": "04-AI-위임-범위-결정-능력보다-검증-비용"
+        }
+      ],
+      "query": "4편",
+      "query_id": "alias-a72f5da8c266f3bc",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
+          "target": "04-AI-위임-범위-결정-능력보다-검증-비용"
+        }
+      ],
+      "query": "4편: AI 위임 범위 결정",
+      "query_id": "alias-f78b323308483d2d",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
+          "target": "06-구현에서-드러나는-요구사항과-ADR-피드포워드"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
+          "target": "06-구현에서-드러나는-요구사항과-ADR-피드포워드"
+        }
+      ],
+      "query": "6편",
+      "query_id": "alias-25bee0d6b3ffd9ae",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "wiki/llm-wiki.md",
           "target": "agentic-decision-workflow"
         }
@@ -387,14 +551,50 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
-          "target": "agentic-decision-workflow"
+          "source_doc_id": "AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md",
+          "target": "04-AI-위임-범위-결정-능력보다-검증-비용"
         }
       ],
-      "query": "ADR/결정 파이프라인",
-      "query_id": "alias-c2cdb7af218f5510",
+      "query": "AI 위임 범위 결정",
+      "query_id": "alias-487eb244a4b6d360",
       "relevant_doc_ids": [
-        "wiki/agentic-decision-workflow.md"
+        "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md",
+          "target": "03-AI-프로젝트-인테이크-양식-설계"
+        }
+      ],
+      "query": "AI 프로젝트 인테이크 양식 설계",
+      "query_id": "alias-c53f81ad1b135cec",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md",
+          "target": "05-AI-ready-데이터의-오해와-준비-방법"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
+          "target": "05-AI-ready-데이터의-오해와-준비-방법"
+        }
+      ],
+      "query": "AI-ready 데이터의 오해와 준비 방법",
+      "query_id": "alias-bd53d73959850c32",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md"
       ]
     },
     {
@@ -525,14 +725,14 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
-          "target": "agentic-decision-workflow"
+          "source_doc_id": "AI/2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기.md",
+          "target": "2026-05-17-Hermes-Agent-사용-사례와-Claude-Codex-조합"
         }
       ],
-      "query": "Hermes 엔티티 모델",
-      "query_id": "alias-604b5fea130be4f6",
+      "query": "Hermes Agent 사용 사례와 Claude Code + Codex 조합 전략",
+      "query_id": "alias-6e186ab41a8cd83c",
       "relevant_doc_ids": [
-        "wiki/agentic-decision-workflow.md"
+        "Tools/2026-05-17-Hermes-Agent-사용-사례와-Claude-Codex-조합.md"
       ]
     },
     {
@@ -540,14 +740,14 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
-          "target": "agentic-decision-workflow"
+          "source_doc_id": "Tools/2026-05-17-Hermes-Agent-사용-사례와-Claude-Codex-조합.md",
+          "target": "2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기"
         }
       ],
-      "query": "Hermes 엔티티 모델 + permission-before-search",
-      "query_id": "alias-b693bf79de1304d5",
+      "query": "Hermes Agent로 조직 지식 Second Brain 만들기",
+      "query_id": "alias-fe43dd296a68f884",
       "relevant_doc_ids": [
-        "wiki/agentic-decision-workflow.md"
+        "AI/2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기.md"
       ]
     },
     {
@@ -599,26 +799,32 @@
       "evidence": [
         {
           "kind": "wikilink-alias",
-          "occurrences": 2,
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md",
           "target": "llm-wiki"
         },
         {
           "kind": "wikilink-alias",
-          "occurrences": 2,
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
           "target": "llm-wiki"
         },
         {
           "kind": "wikilink-alias",
-          "occurrences": 2,
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
           "target": "llm-wiki"
         },
         {
           "kind": "wikilink-alias",
-          "occurrences": 2,
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md",
+          "target": "llm-wiki"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
           "target": "llm-wiki"
         },
         {
@@ -632,6 +838,36 @@
       "query_id": "alias-7f4a63d4688f2a06",
       "relevant_doc_ids": [
         "wiki/llm-wiki.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/2026-10-05-RAG-대신-위키.md",
+          "target": "2026-05-17-LLM-Wiki와-ADR"
+        }
+      ],
+      "query": "LLM Wiki와 ADR",
+      "query_id": "alias-265e6203d1b79652",
+      "relevant_doc_ids": [
+        "AI/2026-05-17-LLM-Wiki와-ADR.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기.md",
+          "target": "2026-05-17-LLM-Wiki와-ADR"
+        }
+      ],
+      "query": "LLM Wiki와 ADR로 블로그를 누적 지식베이스로 키우기",
+      "query_id": "alias-c41c4204ffc02649",
+      "relevant_doc_ids": [
+        "AI/2026-05-17-LLM-Wiki와-ADR.md"
       ]
     },
     {
@@ -707,6 +943,27 @@
       "query_id": "alias-f91f5f2406bbc363",
       "relevant_doc_ids": [
         "AI/pdf-parser/2026-03-26-LiteParse-PDF-파서-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/2025-06-04-Agent Architecture Comparison.md",
+          "target": "MCP(Model Context Protocal)"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md",
+          "target": "MCP(Model Context Protocal)"
+        }
+      ],
+      "query": "MCP(Model Context Protocol)",
+      "query_id": "alias-1c5f9d3668a4791f",
+      "relevant_doc_ids": [
+        "AI/MCP(Model Context Protocal).md"
       ]
     },
     {
@@ -1038,6 +1295,21 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/2026-05-17-LLM-Wiki와-ADR.md",
+          "target": "2026-10-05-RAG-대신-위키"
+        }
+      ],
+      "query": "RAG 대신 위키",
+      "query_id": "alias-cb1740f5896cbabd",
+      "relevant_doc_ids": [
+        "AI/2026-10-05-RAG-대신-위키.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/2025-09-14-학술 -논문-특화-파서-시스템.md",
           "target": "LLM Chain Chatbot + RAG"
         }
@@ -1179,18 +1451,6 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
-          "target": "llm-wiki"
-        },
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
-          "target": "llm-wiki"
-        },
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
           "target": "llm-wiki"
         }
@@ -1211,8 +1471,38 @@
         },
         {
           "kind": "wikilink-alias",
-          "occurrences": 2,
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
+          "target": "agentic-decision-workflow"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
+          "target": "agentic-decision-workflow"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/04-AI-위임-범위-결정-능력보다-검증-비용.md",
+          "target": "agentic-decision-workflow"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
+          "target": "agentic-decision-workflow"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
+          "target": "agentic-decision-workflow"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
           "target": "agentic-decision-workflow"
         }
       ],
@@ -1290,6 +1580,27 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "Projects/Blog-rag/01-Motivation.md",
+          "target": "Projects/Blog-rag/00-Overview"
+        }
+      ],
+      "query": "blog-rag 프로젝트 개요",
+      "query_id": "alias-b7209ed900100802",
+      "relevant_doc_ids": [
+        "Projects/Blog-rag/00-Overview.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md",
+          "target": "2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/2026-04-04-블로그-검색-실험-1-실험설계.md",
           "target": "2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison"
         }
@@ -1305,14 +1616,29 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
-          "target": "agentic-decision-workflow"
+          "source_doc_id": "AI/2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison.md",
+          "target": "2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension"
         }
       ],
-      "query": "scope ladder",
-      "query_id": "alias-93549bfbb3aa7a06",
+      "query": "pgvector 상세 글",
+      "query_id": "alias-8420e28ce87fe2e6",
       "relevant_doc_ids": [
-        "wiki/agentic-decision-workflow.md"
+        "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison.md",
+          "target": "2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension"
+        }
+      ],
+      "query": "pgvector: PostgreSQL의 벡터 검색 익스텐션",
+      "query_id": "alias-8dcaf7617c36fe12",
+      "relevant_doc_ids": [
+        "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md"
       ]
     },
     {
@@ -1365,6 +1691,27 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
+          "target": "07-개인-팀-조직-지식-통합-중앙집중-대신-federation"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
+          "target": "07-개인-팀-조직-지식-통합-중앙집중-대신-federation"
+        }
+      ],
+      "query": "개인·팀·조직 지식 통합",
+      "query_id": "alias-869bdfba0cf52f86",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md",
           "target": "블로그-검색-실험"
         }
@@ -1373,6 +1720,36 @@
       "query_id": "alias-bc7f38e540c0a2f4",
       "relevant_doc_ids": [
         "wiki/블로그-검색-실험.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Clidex/02-Search-Improvement.md",
+          "target": "Projects/Clidex/03-Search-Quality-Hardening"
+        }
+      ],
+      "query": "검색 품질 강화",
+      "query_id": "alias-5a1a03588142acc2",
+      "relevant_doc_ids": [
+        "Projects/Clidex/03-Search-Quality-Hardening.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
+          "target": "01-고객이-원하는-걸-모를-때의-요구사항-발굴"
+        }
+      ],
+      "query": "고객이 원하는 걸 모를 때의 요구사항 발굴",
+      "query_id": "alias-22f792fd29e62d65",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md"
       ]
     },
     {
@@ -1395,6 +1772,27 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md",
+          "target": "06-구현에서-드러나는-요구사항과-ADR-피드포워드"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
+          "target": "06-구현에서-드러나는-요구사항과-ADR-피드포워드"
+        }
+      ],
+      "query": "구현에서 드러나는 요구사항과 ADR 피드포워드",
+      "query_id": "alias-20f00da44748b1ff",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/2025-09-14-학술 -논문-특화-파서-시스템.md",
           "target": "문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용"
         }
@@ -1403,36 +1801,6 @@
       "query_id": "alias-43a30574b5508477",
       "relevant_doc_ids": [
         "AI/문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md",
-          "target": "agentic-decision-workflow"
-        }
-      ],
-      "query": "기존 결정 파이프라인",
-      "query_id": "alias-0b464d5fac50851a",
-      "relevant_doc_ids": [
-        "wiki/agentic-decision-workflow.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
-          "target": "agentic-decision-workflow"
-        }
-      ],
-      "query": "기존 지식 파이프라인",
-      "query_id": "alias-a48659926f48e054",
-      "relevant_doc_ids": [
-        "wiki/agentic-decision-workflow.md"
       ]
     },
     {
@@ -1471,11 +1839,11 @@
           "kind": "wikilink-alias",
           "occurrences": 1,
           "source_doc_id": "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md",
-          "target": "Agent Architecture Comparison"
+          "target": "2025-06-04-Agent Architecture Comparison"
         }
       ],
-      "query": "단일 에이전트 시스템",
-      "query_id": "alias-29348238a3d19363",
+      "query": "단일 에이전트",
+      "query_id": "alias-183e8898f22c482c",
       "relevant_doc_ids": [
         "AI/2025-06-04-Agent Architecture Comparison.md"
       ]
@@ -1493,6 +1861,21 @@
       "query_id": "alias-8ae9d7e14715f13b",
       "relevant_doc_ids": [
         "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 2.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
+          "target": "08-도구-종속을-피하는-지식-substrate-전략"
+        }
+      ],
+      "query": "도구 종속을 피하는 지식 substrate 전략",
+      "query_id": "alias-fc4407387aa30e08",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md"
       ]
     },
     {
@@ -1530,6 +1913,27 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/2025-06-04-Agent Architecture Comparison.md",
+          "target": "Multi-Agent Architecture and Large-Scale Implementation Strategies"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/MCP(Model Context Protocal).md",
+          "target": "Multi-Agent Architecture and Large-Scale Implementation Strategies"
+        }
+      ],
+      "query": "멀티에이전트 아키텍처와 대규모 구현 전략",
+      "query_id": "alias-311a1ca2b54ab032",
+      "relevant_doc_ids": [
+        "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/Track Anything: Segment Anything Meets Videos.md",
           "target": "LayoutLM"
         }
@@ -1553,6 +1957,21 @@
       "query_id": "alias-e426edab3bc3eac4",
       "relevant_doc_ids": [
         "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 법대생이었던 내가 일어나보니 개발자가 된 건에 대하여.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
+          "target": "2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension"
+        }
+      ],
+      "query": "벡터 데이터베이스",
+      "query_id": "alias-9f4f6f387cf97967",
+      "relevant_doc_ids": [
+        "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md"
       ]
     },
     {
@@ -1595,6 +2014,21 @@
       "query_id": "alias-630bf4c0fc03ab08",
       "relevant_doc_ids": [
         "AI/Imbalanced Data Prediction(Anomaly Detection).md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Blog-rag/01-Motivation.md",
+          "target": "AI/2026-04-04-블로그-검색-실험-1-실험설계"
+        }
+      ],
+      "query": "블로그 검색 실험 (1)",
+      "query_id": "alias-3322e3486b5ec97a",
+      "relevant_doc_ids": [
+        "AI/2026-04-04-블로그-검색-실험-1-실험설계.md"
       ]
     },
     {
@@ -1647,6 +2081,21 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/02-AI-자동화-전에-짚어야-할-현행-업무-as-is-분석.md",
+          "target": "01-고객이-원하는-걸-모를-때의-요구사항-발굴"
+        }
+      ],
+      "query": "요구사항 발굴",
+      "query_id": "alias-e1aeeafc65314cee",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/01-고객이-원하는-걸-모를-때의-요구사항-발굴.md",
           "target": "정보처리기사"
         }
@@ -1655,21 +2104,6 @@
       "query_id": "alias-d0f0c03457d66acd",
       "relevant_doc_ids": [
         "wiki/정보처리기사.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/AX-Engineering/08-도구-종속을-피하는-지식-substrate-전략.md",
-          "target": "llm-wiki"
-        }
-      ],
-      "query": "이 기질을 이미 만들었다",
-      "query_id": "alias-572a67acacac08b1",
-      "relevant_doc_ids": [
-        "wiki/llm-wiki.md"
       ]
     },
     {
@@ -1749,6 +2183,21 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/AX-Engineering/06-구현에서-드러나는-요구사항과-ADR-피드포워드.md",
+          "target": "03-AI-프로젝트-인테이크-양식-설계"
+        }
+      ],
+      "query": "인테이크 양식",
+      "query_id": "alias-a7aa407f49c6aa92",
+      "relevant_doc_ids": [
+        "AI/AX-Engineering/03-AI-프로젝트-인테이크-양식-설계.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/2025-10-26-context-engineering-for-ai-agents.md",
           "target": "LLM Chain Chatbot + RAG"
         }
@@ -1787,6 +2236,21 @@
       "query_id": "alias-39dc156e7e4c6b0c",
       "relevant_doc_ids": [
         "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 7개월간의 자바스프링 독학 회고.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Tools/2026-05-17-Hermes-Agent-사용-사례와-Claude-Codex-조합.md",
+          "target": "2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기"
+        }
+      ],
+      "query": "조직 지식 Second Brain 글",
+      "query_id": "alias-fff02711a4b440ec",
+      "relevant_doc_ids": [
+        "AI/2026-05-18-Hermes-Agent로-조직-지식-Second-Brain-만들기.md"
       ]
     },
     {
@@ -1913,6 +2377,21 @@
       "query_id": "alias-95a0d5fa5c219402",
       "relevant_doc_ids": [
         "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 프론트엔드와 SOLID 원칙.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/Multi-Agent Architecture and Large-Scale Implementation Strategies.md",
+          "target": "2025-10-26-context-engineering-for-ai-agents"
+        }
+      ],
+      "query": "컨텍스트 엔지니어링",
+      "query_id": "alias-e968f036d457b1c0",
+      "relevant_doc_ids": [
+        "AI/2025-10-26-context-engineering-for-ai-agents.md"
       ]
     },
     {
