@@ -369,17 +369,24 @@ html.reader-mode main > div {
   }
 }
 
+/* Block layout, not flex: a flex title splits text and inline code into separate
+   items, so long titles wrap mid-word. The icon sits in the left padding. */
 .callout-title {
-  @apply flex items-center gap-2 text-sm font-semibold capitalize;
-  padding: 0.625rem 1rem 0.375rem 1rem;
+  @apply relative block text-sm font-semibold capitalize;
+  padding: 0.625rem 1rem 0.375rem calc(1rem + 18px + 0.5rem);
   color: var(--callout-foreground);
+
+  & code {
+    text-transform: none;
+  }
 
   &::before {
     content: "";
-    display: inline-block;
+    position: absolute;
+    left: 1rem;
+    top: calc(0.625rem + (1lh - 18px) / 2);
     width: 18px;
     height: 18px;
-    flex-shrink: 0;
     background-color: var(--callout-foreground);
     mask-image: var(--callout-icon);
     mask-size: 18px 18px;
@@ -390,6 +397,33 @@ html.reader-mode main > div {
     -webkit-mask-position: center;
     -webkit-mask-repeat: no-repeat;
   }
+}
+
+/* Foldable callouts (`> [!note]-`) render as <details>; draw our own marker. */
+summary.callout-title {
+  cursor: pointer;
+  list-style: none;
+  padding-right: calc(1rem + 0.5rem + 0.5rem);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: 1rem;
+    top: calc(0.625rem + (1lh - 0.5rem) / 2);
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+  }
+}
+
+details[open] > summary.callout-title::after {
+  transform: rotate(45deg);
 }
 
 .dark .callout {
