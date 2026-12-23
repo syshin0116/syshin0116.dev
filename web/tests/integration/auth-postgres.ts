@@ -277,6 +277,16 @@ function localPostgresFetch(pool: Pool): NeonTestFetch {
   }
 }
 
+// Startup settings that make Neon skip HTTP for Pool.query (@neondatabase/serverless 1.2.2).
+const NEON_WEBSOCKET_ONLY_SETTINGS = new Set([
+  "options",
+  "application_name",
+  "statement_timeout",
+  "query_timeout",
+  "lock_timeout",
+  "idle_in_transaction_session_timeout",
+])
+
 async function withLocalPostgresNeonAdapter<T>(
   pool: Pool,
   run: (
@@ -288,7 +298,14 @@ async function withLocalPostgresNeonAdapter<T>(
   neonConfig.fetchFunction = localPostgresFetch(pool)
   neonConfig.poolQueryViaFetch = true
 
-  const adapterPool = new NeonPool({ ...testBasePoolConfig() })
+  // Neon sends Pool.query over WebSockets when any startup setting is present, and
+  // the test transport only intercepts HTTP. `pool` still applies those settings.
+  const connection = Object.fromEntries(
+    Object.entries(testBasePoolConfig()).filter(
+      ([key]) => !NEON_WEBSOCKET_ONLY_SETTINGS.has(key)
+    )
+  )
+  const adapterPool = new NeonPool(connection)
   try {
     return await run(authTesting.createNeonAuthAdapter(adapterPool))
   } finally {
