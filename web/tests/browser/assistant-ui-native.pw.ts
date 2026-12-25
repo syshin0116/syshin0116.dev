@@ -581,6 +581,41 @@ test.describe.serial("native assistant-ui production journey", () => {
     await expectNoBrowserErrors(page, diagnostics)
   })
 
+  test("keeps text typed before the thread runtime mounts", async ({ page }, testInfo) => {
+    const diagnostics = collectDiagnostics(page)
+    await resetFixture(page)
+    // Types from the first moment the composer exists. React drops input that
+    // arrives while it hydrates, so repeat until the text stays. Without the
+    // held draft, a try that lands before the runtime mounts throws.
+    await page.addInitScript(() => {
+      const text = "준비 전에 쓴 질문"
+      const type = () => {
+        const input = document.querySelector<HTMLTextAreaElement>("textarea[name=input]")
+        if (input && Object.keys(input).some((key) => key.startsWith("__reactProps$"))) {
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, text)
+          input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+          if (input.value === text) {
+            document.documentElement.dataset.typedEarly = "true"
+            return
+          }
+        }
+        setTimeout(type)
+      }
+      type()
+    })
+    await page.goto("/")
+    await expect(page.locator("html")).toHaveAttribute("data-typed-early", "true")
+    const composer = page.getByRole("textbox", { name: "AI에게 보낼 메시지" })
+    await expect(page.getByText("연결됨", { exact: true })).toBeVisible()
+    await expect(composer).toHaveValue("준비 전에 쓴 질문")
+    await attachEvidence(page, testInfo, "early-draft")
+    await page.getByRole("button", { name: "메시지 보내기" }).click()
+    await expect(composer).toHaveValue("")
+    await expect.poll(async () => (await fixtureState(page)).commands).toHaveLength(1)
+    expect((await fixtureState(page)).commands[0]).toMatchObject({ params: { input: { messages: [{ type: "human", content: "준비 전에 쓴 질문" }] } } })
+    await expectNoBrowserErrors(page, diagnostics)
+  })
+
   test("keeps queued messages after stopping until explicitly resumed", async ({ page }, testInfo) => {
     await resetFixture(page)
     await page.goto("/")
