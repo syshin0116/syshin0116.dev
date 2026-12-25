@@ -1140,7 +1140,7 @@ def test_real_corpus_build_matches_the_nuartz_publication_policy(
         graph["isolated_node_count"] == graph["node_count"] - graph["nodes_with_edges"]
     )
     assert {
-        "alias": "01. 출발점 - Quartz의 한계에서 시작된 여정",
+        "alias": "01. Quartz 대신 직접 만들기로 한 이유",
         "source_doc_id": "Projects/Nuartz/00-Overview.md",
         "target": "01-Motivation",
         "target_doc_id": "Projects/Nuartz/01-Motivation.md",
