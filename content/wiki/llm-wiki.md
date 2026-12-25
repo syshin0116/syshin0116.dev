@@ -18,11 +18,12 @@ sources:
   - https://atlan.com/know/llm-wiki-vs-rag-knowledge-base/
   - https://github.com/prodbartist/cmds-vault
   - https://github.com/prodbartist/cmds-vault/blob/main/90.%20Settings/91.%20Skills/cmds-llm-wiki/SKILL.md
+  - content/AI/2026-12-26-개인과-팀의-지식을-쌓는-방법.md
 status: budding
 confidence: medium
 reviewed: null
 created: 2026-05-17
-updated: 2026-11-15
+updated: 2026-12-26
 draft: false
 ---
 
@@ -32,6 +33,7 @@ draft: false
 - 표준 구조는 세 층으로 나뉜다. `raw/`는 사람이 넣는 불변 원천 자료, `wiki/`는 LLM이 작성·갱신하는 정제 지식, `AGENTS.md`/`CLAUDE.md`는 스키마와 운영 규칙이다.[^1][^2]
 - LLM Wiki는 RAG의 대체재라기보다 **bounded corpus**에 대한 compile-time synthesis다. 문서가 수만~수십만 토큰 규모이고 curated 상태라면 Markdown을 직접 읽는 방식이 단순하고 투명하지만, 수백만 문서·권한 제어·고빈도 변경이 있는 엔터프라이즈 지식에는 RAG나 데이터 카탈로그 계층이 여전히 필요하다.[^3][^4]
 - 운영의 핵심 작업은 `ingest`, `query`, `lint`다. 새 소스를 읽어 관련 페이지를 만들거나 갱신하고, 질의 결과 중 재사용 가치가 큰 답을 다시 위키에 파일링하며, 주기적으로 broken link·orphan·stale claim·contradiction을 점검한다.[^1][^2]
+- 비용도 따져야 한다. 논문 24편으로 비교한 연구에서 질문 하나에 쓴 토큰은 위키가 한 번 검색하는 RAG의 약 21배였다. 여러 논문의 관계를 잇는 평가는 위키가 9.75점, 단순 RAG가 3.50점, 질문을 쪼개 검색한 RAG가 9.00점이었다. [[agent-memory]]에서도 같은 이유로 자주 다시 찾는 내용만 정리하자고 권한다.[^6]
 - 팀 단위로 확장할 때는 raw/source와 wiki 산출물을 분리하고, 사람은 원천 메모와 결정 승인에 집중하며, agent는 wiki 초안과 정리 PR을 만드는 식으로 역할을 나누는 편이 안전하다.
 - 운영 상태는 공개 콘텐츠와 분리하는 것이 좋다. 예를 들어 hash ledger, review queue, 내부 로그는 `content/` 바깥에 두어 배포 사이트에 노출되지 않게 한다.
 
@@ -97,3 +99,4 @@ draft: false
 [^3]: [MindStudio, "Where RAG Breaks Down: The Karpathy LLM Wiki Alternative"](https://www.mindstudio.ai/blog/karpathy-llm-wiki-pattern-knowledge-base-without-rag)
 [^4]: [Atlan, "LLM Wiki vs RAG: The Karpathy Concept and Enterprise Reality"](https://atlan.com/know/llm-wiki-vs-rag-knowledge-base/)
 [^5]: [prodbartist/cmds-vault](https://github.com/prodbartist/cmds-vault)
+[^6]: content/AI/2026-12-26-개인과-팀의-지식을-쌓는-방법.md
