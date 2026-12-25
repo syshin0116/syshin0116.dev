@@ -8,6 +8,7 @@ const webRoot = path.resolve(fixtureRoot, "../../..")
 const nextConfig: NextConfig = {
   agentRules: false,
   experimental: {
+    agentUpgrade: false,
     externalDir: true,
   },
   turbopack: {
