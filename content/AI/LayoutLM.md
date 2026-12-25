@@ -11,134 +11,88 @@ tags:
 - ocr
 draft: false
 enableToc: true
-description: LayoutLM의 발전 과정과 시각적으로 풍부한 문서 이해를 위한 다양한 버전별 특징 및 성능 분석
-summary: "LayoutLM은 시각적으로 풍부한 문서 이해(VrDU)를 위한 멀티모달 프레임워크로, 텍스트뿐만 아니라 레이아웃과 시각적 정보를 함께 활용한다. V1부터 V3까지 발전하면서 문서 이미지에서 정보 추출, 양식 이해, 영수증 분석, 문서 분류 등 다양한 작업에서 우수한 성능을 보이고 있다."
+description: "LayoutLM V1부터 V3까지 텍스트, 레이아웃, 이미지를 결합하는 방식이 어떻게 바뀌었는지 비교하고 평가 데이터셋을 정리한 글이다."
+summary: "LayoutLM은 텍스트, 단어의 위치, 이미지를 함께 쓰는 문서 이해(VrDU) 모델이다. V1은 텍스트와 레이아웃을 함께 사전학습했고, V2는 이미지를 사전학습에 넣었으며, V3는 CNN 없이 이미지 패치를 직접 입력한다. 사전학습과 평가에 쓰인 데이터셋과 버전별 성능을 비교한다."
 published: 2024-04-04
-modified: 2024-04-04
+modified: 2026-12-26
 ---
-## 개요
+송장이나 양식 같은 문서는 텍스트만 뽑아서는 뜻을 알기 어렵다. 어떤 값이 어느 항목의 값인지가 위치로 표현되기 때문이다. LayoutLM은 텍스트, 단어의 위치(레이아웃), 이미지를 함께 입력받아 이런 문서를 이해하는 모델이다. V1에서 V3로 오면서 이미지 정보가 미세조정 단계에서 사전학습 단계로 들어왔고, 별도 CNN도 사라졌다.
 
-시각적으로 풍부한 문서(Visually-rich Document)는 텍스트만으로는 완전히 이해할 수 없는 구조적 정보와 레이아웃을 포함하고 있다. LayoutLM은 이러한 문서에서 텍스트, 시각적 요소, 레이아웃 정보를 모두 활용하여 문서를 이해하는 멀티모달 프레임워크다. 이 문서에서는 LayoutLM의 V1부터 V3까지의 발전 과정과 주요 특징을 살펴본다.
+## 시각적으로 풍부한 문서 이해(VrDU)
 
-[[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구]]와 밀접한 관련이 있으며, OCR 기술의 발전과 함께 문서 이해의 핵심 기술로 자리잡고 있다.
+시각적으로 풍부한 문서 이해(Visually-rich Document Understanding, VrDU)는 스캔 이미지나 PDF 형태의 비즈니스 문서에서 필요한 정보를 추출하는 작업이다. 텍스트(Text), 시각(Visual), 레이아웃(Layout) 정보를 모두 다룬다. 아래 송장에서 송장 번호, 배송지, 합계 금액을 구분하려면 글자와 함께 위치를 봐야 한다.
 
----
+![송장에서 송장 번호, 주소, 수량, 합계 같은 항목을 색으로 구분한 VrDU 예시](https://i.imgur.com/LsfvFEU.png)
 
-## 배경
+## LayoutLM V1에서 V3까지
 
-### 시각적으로 풍부한 문서 이해(VrDU)
+| 버전 | 이미지 입력 | 사전학습 과제 | FUNSD F1 (Base/Large) | RVL-CDIP 정확도 (Base/Large) |
+|------|-------------|---------------|-----------------------|------------------------------|
+| [V1](https://arxiv.org/abs/1912.13318) | 단어 영역을 Faster R-CNN으로 추출, 미세조정에서만 사용 | 텍스트와 2D 위치로 가린 단어 맞히기 | 79.27 / 77.89 | 94.42 / 91.90 |
+| [V2](https://arxiv.org/abs/2012.14740) | 페이지 이미지를 ResNeXt-FPN으로 인코딩 | V1의 과제에 텍스트-이미지 정렬과 매칭 추가 | 82.76 / 84.20 | 95.25 / 95.64 |
+| [V3](https://arxiv.org/abs/2204.08387) | 이미지 패치를 선형 변환해 직접 입력, CNN 없음 | 텍스트와 이미지 양쪽을 가리고 복원, 단어-패치 정렬 | 90.29 / 92.08 | 95.44 / 95.93 |
 
-시각적으로 풍부한 문서 이해(Visually-rich Document Understanding, VrDU)는 다음과 같은 특징을 가진다:
+성능은 V3 논문의 Table 1에서 가져왔다. V1의 Base는 이미지를 함께 쓴 값이고 Large는 텍스트와 레이아웃만 쓴 값이라 크기에 따른 차이로 비교할 수 없다. V3는 단어 대신 텍스트 줄 같은 구간(segment) 단위 위치를 쓰는데, 논문은 이 방식이 FUNSD에 유리할 수 있어 단어 단위 모델과 직접 비교하기 어렵다고 적었다.
 
-- 스캔된 이미지나 PDF 형태의 비즈니스 문서에서 필요한 정보를 추출하는 과정
-- 텍스트(Text), 시각(Visual), 레이아웃(Layout) 정보를 모두 다루는 멀티모달 접근 방식 필요
-- 전통적인 OCR 기반 방식을 넘어 문서의 구조와 컨텍스트를 이해하는 능력 요구
+### V1: 텍스트와 레이아웃을 함께 사전학습
 
-![VrDU 개념도](https://i.imgur.com/LsfvFEU.png)
+BERT에 2D 위치 임베딩을 더한 구조다. OCR로 얻은 단어의 경계 상자 좌표를 입력해 같은 단어라도 페이지 어디에 있는지 구분한다. 텍스트와 레이아웃을 함께 사전학습한 첫 모델이다. 이미지 특징은 미세조정 단계에서만 쓰므로 사전학습이 시각 정보를 배우지는 못한다.
 
----
+### V2: 이미지를 사전학습에 포함
 
-## 학습 데이터셋
+페이지 이미지를 텍스트와 함께 Transformer에 넣고, 단어 사이의 상대 위치를 반영하는 spatial-aware self-attention을 추가했다. 이미지에서 일부 텍스트 줄을 가린 뒤 가려진 단어를 맞히는 과제(Text-Image Alignment)와, 이미지와 텍스트가 같은 페이지의 것인지 맞히는 과제(Text-Image Matching)로 두 정보의 관계를 배운다.
 
-LayoutLM의 개발과 평가에 사용된 주요 데이터셋들을 알아보자.
+### V3: CNN 없는 단일 구조
 
-### 사전학습 데이터셋
+이미지를 패치로 잘라 텍스트와 같은 방식으로 입력한다. CNN 백본이 없어 파라미터가 줄었다. Base 기준으로 V2가 200M, V3가 133M이다. 가린 이미지 패치를 복원하는 과제가 추가돼 문서 분류나 레이아웃 분석처럼 이미지 중심인 작업에도 쓸 수 있다.
 
-#### IIT-CDIP
-- Illinois Institute of Technology Complex Document Information Processing Test Collection
-- 6백만 개의 스캔된 문서와 11백만 개의 스캔된 문서 이미지로 구성
-- 다양한 형식과 레이아웃의 비즈니스 문서 포함
+## 학습과 평가에 쓰인 데이터셋
 
-![IIT-CDIP 예시](https://i.imgur.com/Ed06F9e.png)
+| 데이터셋 | 용도 | 작업 | 평가 지표 |
+|----------|------|------|-----------|
+| IIT-CDIP | 사전학습 | 스캔 문서 | 해당 없음 |
+| FUNSD | 양식 이해 | 엔티티 라벨링, 연결 | F1 |
+| Kleister-NDA | 계약서 이해 | 정해진 항목 4개 추출 | F1 |
+| SROIE, CORD | 영수증 이해 | 정해진 항목 추출 | F1 |
+| RVL-CDIP | 문서 분류 | 16개 클래스 분류 | 정확도 |
+| DocVQA | 질의응답 | 문서 이미지에 대한 질문에 답변 | ANLS |
 
-### 양식 이해 데이터셋
+### IIT-CDIP
 
-#### FUNSD (Form Understanding in Noisy Scanned Documents)
-- 목표: 스캔된 양식 이미지에서 키-값 쌍 추출
-- 주요 작업:
-  1. 시맨틱 라벨링: 시맨틱 엔티티 식별 (질문, 답변, 헤더, 기타)
-  2. 시맨틱 링킹: 시맨틱 엔티티 간의 관계 예측
-- 평가 지표: F1 점수
+정식 이름은 Illinois Institute of Technology Complex Document Information Processing Test Collection이다. 6백만 개 이상의 스캔 문서와 11백만 개 이상의 문서 이미지로 구성된다. 아래 예시처럼 OCR 결과에 오류가 많다.
 
-![FUNSD 예시](https://i.imgur.com/ZDa5luO.png)
+![IIT-CDIP의 스캔 문서, 오류가 섞인 OCR 결과, 메타데이터 예시](https://i.imgur.com/Ed06F9e.png)
 
-#### Kleister-NDA
-- 내용: 비밀유지계약서(NDA) 문서
-- 작업: 시맨틱 라벨링
-- 라벨: 당사자(party), 관할권(jurisdiction), 효력 발생일(effective_date), 기간(term)
-- FUNSD보다 문서 길이가 길고 레이아웃이 복잡한 특징
+### FUNSD (Form Understanding in Noisy Scanned Documents)
 
-### 영수증 이해 데이터셋
+스캔한 양식에서 키-값 쌍을 추출한다. 시맨틱 엔티티를 질문, 답변, 헤더, 기타로 분류하는 시맨틱 라벨링과, 엔티티 간의 관계를 예측하는 시맨틱 링킹으로 나뉜다.
 
-영수증 이해 작업은 미리 정의된 시맨틱 슬롯을 예측하는 것이 목표다.
+![FUNSD에서 질문과 답변 엔티티를 연결한 예시](https://i.imgur.com/ZDa5luO.png)
 
-#### SROIE (Scanned Receipts OCR and Key Information Extraction)
-- 스캔된 영수증에서 주요 정보(회사명, 주소, 총액 등) 추출
+### Kleister-NDA
 
-#### CORD (A Consolidated Receipt Dataset for Post-OCR Parsing)
-- 다양한 형태의 영수증 데이터 포함
-- 보다 세밀한 정보 추출 지원
+비밀유지계약서(NDA)에서 당사자(party), 관할권(jurisdiction), 효력 발생일(effective_date), 기간(term)을 찾는다. FUNSD보다 문서가 길고 레이아웃이 복잡하다.
 
-### 문서 이미지 분류 데이터셋
+### SROIE와 CORD
 
-#### RVL-CDIP (Ryerson Vision Lab Complex Document Information Processing)
-- 작업: 문서 이미지 카테고리 예측
-- 16개의 클래스 분류(편지, 양식, 이메일, 손글씨, 광고, 과학 보고서 등)
-- 평가 지표: 정확도
+SROIE(Scanned Receipts OCR and Key Information Extraction)는 스캔한 영수증에서 회사명, 주소, 날짜, 총액을 추출한다. CORD(A Consolidated Receipt Dataset for Post-OCR Parsing)는 항목을 더 세밀하게 나눈다.
 
-![RVL-CDIP 예시](https://i.imgur.com/tE1OE9Z.png)
+### RVL-CDIP (Ryerson Vision Lab Complex Document Information Processing)
 
-### 시각적 질의응답 데이터셋
+문서 이미지를 편지, 양식, 이메일, 손글씨, 광고, 과학 보고서 등 16개 클래스로 분류한다.
 
-#### DocVQA
-- 작업: 문서 이미지에 대한 질문에 답변
-- 평가 지표: Levenshtein 유사도(ANLS)
+![RVL-CDIP의 16개 문서 클래스 예시](https://i.imgur.com/tE1OE9Z.png)
 
-> [!Note]
-> Levenshtein Similarity는 다음과 같이 계산된다:
-> $$Similarity = 1 - \frac{Levenshtein Distance} {max(\text{length of string})}$$
-> 
-> Levenshtein Distance는 문자열 간의 "편집" 유사성을 측정하는 반면, Cosine Similarity는 벡터 간의 "방향적" 유사성을 측정한다. 문서 VQA 작업에서는 정확한 문자열 일치가 중요하기 때문에 Levenshtein 측정법이 사용된다.
+### DocVQA와 ANLS
 
----
+DocVQA는 문서 이미지를 보고 질문에 답하는 작업이다. 평가 지표 ANLS(Average Normalized Levenshtein Similarity)는 정답과 답변의 편집 거리를 길이로 정규화한 유사도의 평균이다.
 
-## LayoutLM 모델 발전 과정
+$$
+s = \begin{cases} 1 - NL & NL < 0.5 \\ 0 & NL \geq 0.5 \end{cases}, \qquad NL = \frac{\text{Levenshtein Distance}}{\max(\text{두 문자열의 길이})}
+$$
 
-### LayoutLM V1
+정답이 여러 개면 가장 높은 점수를 쓴다. OCR이 글자 몇 개를 틀려도 부분 점수를 주고, 절반 이상 다르면 0점으로 처리한다. 정의는 [ST-VQA 논문](https://arxiv.org/abs/1905.13648)에서 나왔고 [DocVQA](https://arxiv.org/abs/2007.00398)도 이를 쓴다.
 
-LayoutLM V1은 사전학습 과정에서 텍스트 정보와 레이아웃 정보를 모두 반영한 최초의 모델이다.
+## 활용 분야
 
-**주요 특징:**
-- BERT 아키텍처를 기반으로 2D 위치 임베딩 추가
-- 텍스트 토큰의 경계 상자 좌표를 활용한 레이아웃 정보 통합
-- 문서 이미지 분류, 양식 이해 등의 작업에서 기존 모델 대비 우수한 성능 달성
-
-**한계점:**
-- 사전학습 과정에서 시각적 정보를 완전히 활용하지 못함
-- 이미지 특징은 미세조정 단계에서만 사용
-
-> [!Note]
-> LayoutLM V1의 접근 방식은 표 특화 사전학습(Table-Specific Pre-training)과 유사하다. PDF 문서에서 테이블 구조를 인식하고 처리하는 문제는 복잡한 레이아웃을 다루는 LayoutLM의 핵심 과제 중 하나다.
-
----
-
-## 응용 분야 및 실제 활용
-
-LayoutLM은 다음과 같은 다양한 분야에서 활용될 수 있다:
-
-1. **자동 문서 처리**: 청구서, 송장, 계약서 등 비즈니스 문서의 자동 처리
-2. **정보 추출**: 양식에서 주요 필드와 값 추출
-3. **문서 분류**: 대량의 문서를 적절한 카테고리로 자동 분류
-4. **시각적 질의응답**: 문서 이미지에 관한 질문에 답변
-
-[[RAG용 PDF Loader 비교]] 문서에서 다룬 PDF 처리 기술과 결합하면 더 효과적인 문서 이해 시스템을 구축할 수 있다.
-
----
-
-## 결론
-
-LayoutLM은 문서 이해 분야에 텍스트, 레이아웃, 시각적 정보를 통합한 혁신적인 접근 방식을 제시했다. V1부터 V3까지의 발전 과정을 통해 다양한 문서 이해 작업에서 성능이 지속적으로 향상되었으며, 실제 비즈니스 환경에서 문서 자동화의 핵심 기술로 자리잡고 있다.
-
-향후 연구에서는 더 적은 학습 데이터로도 효과적인 성능을 발휘할 수 있는 모델 개발과, 복잡한 표와 그래프를 포함한 문서의 이해력 향상이 주요 과제로 남아있다.
-
-LayoutLM에 대한 추가 정보는 [[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구]]와 [[RAG용 PDF Loader 비교]] 문서를 참조하고, 관련 논문과 구현 코드를 확인하는 것이 좋다. 
+청구서와 계약서의 자동 처리, 양식의 필드 추출, 문서 분류, 문서 질의응답에 쓸 수 있다. 단어와 좌표가 입력이므로 스캔 문서에서는 OCR 품질이 결과에 영향을 준다. PDF에서 텍스트를 읽는 방법은 [[RAG용 PDF Loader 비교]]에, 표나 그림 같은 시각 자료를 추출하고 활용하는 방법은 [[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구]]에 정리했다.

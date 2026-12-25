@@ -10,61 +10,42 @@ tags:
 - obsidian
 draft: false
 enableToc: true
-description: Excalidraw를 활용한 시각적 Zettelkasten 시스템 구축
-summary: "Excalidraw 플러그인을 활용하여 Zettelkasten 시스템을 시각화하는 방법을 다룬다. 텍스트 기반 노트에 시각적 요소를 추가하여 지식 그래프를 만들고, 아이디어 간의 연결을 더 직관적으로 표현하는 Visual Zettelkasten 구축 방법을 설명한다."
+description: "Obsidian의 Excalidraw로 노트에 그림을 더해 생각의 연결을 표현하는 Visual Zettelkasten과 메모가 결과물로 이어지는 흐름을 정리한다."
+summary: "Visual Zettelkasten은 Obsidian 노트에 Excalidraw 그림을 더해 생각과 노트의 연결을 시각적으로 표현하는 지식 관리 방식이다. 노트만 쓰는 2D, 노트를 연결하는 3D, 그림까지 더한 4D PKM으로 구분하고, 임시 메모가 영구 메모와 문헌 메모, 토픽 노트, 아이디어 노트를 거쳐 결과물이 되는 과정을 그림으로 정리한다."
 published: 2024-08-25
-modified: 2024-08-25
+modified: 2026-12-26
 ---
-## Intro
+Visual Zettelkasten은 Excalidraw로 노트에 그림을 더해, 생각과 노트 사이의 연결을 시각적으로 표현하는 지식 관리 방식이다. 무의식 속의 수많은 그래프를 끄집어내 형상화하는 것이 목적이다. 바탕이 되는 노트 작성법은 [[2024-07-29-Zettelkasten|Zettelkasten 노트 작성 방법론]]에 정리했다.
 
-Visual Zettelkasten은 Excalidraw로 노트에 그림을 더해, 생각과 노트 사이의 연결을 시각적으로 표현하는 지식 관리 방식이다. PKM(Personal Knowledge Management, 개인 지식 관리)으로 보면 노트만 쓰는 방식이 2D, 노트를 서로 연결하는 옵시디안이 3D, 옵시디안에 그림까지 더한 것이 4D에 해당한다.
+## 2D, 3D, 4D PKM
 
-![](https://i.imgur.com/57noLAD.png)
+PKM(Personal Knowledge Management, 개인 지식 관리)은 노트를 다루는 방식에 따라 나눌 수 있다.
 
+| 구분 | 구성 |
+|---|---|
+| 2D PKM | 노트 |
+| 3D PKM | 노트를 서로 연결하는 Obsidian |
+| 4D PKM | Obsidian에 그림까지 더한 방식 |
 
-![](https://i.imgur.com/7eWgP45.png)
+![2D PKM은 문서, 3D PKM은 문서와 링크, 4D PKM은 링크된 문서에 그림을 더한 것으로 비교한 그림](https://i.imgur.com/PmtfNae.png)
 
+## 노트가 결과물이 되는 과정
 
-무의식속에 수많은 그래프를 끄집어내 형상화 시키는 목적을 갖고 있음
+팟캐스트, 책, 강의에서 얻은 입력은 노트로 처리한 뒤 새로운 결과물로 이어진다.
 
+![팟캐스트, 책, 강의를 입력으로 받아 노트로 처리하고 결과물을 만드는 흐름](https://i.imgur.com/57noLAD.png)
 
-백문이 불여일견: A picture is worth a thousand words
+노트를 나무 구조에 두면 무관해 보이던 내용이 우연히 만나고, 비교와 유사성, 연상으로 서로 연결된다. 아래 그림은 이 상호작용이 창의적인 통찰과 높은 수준의 결과물로 이어진다고 설명한다.
 
-
-![](https://i.imgur.com/PmtfNae.png)
-
-- 2D PKM: 노트
-- 3D PKM: 옵시디안(Connection of Notes)
-- 4D PKM: 옵시디안 + 그림까지 겸비
-
+![의외성과 상호작용이 창의적 통찰을 거쳐 뛰어난 결과물로 이어지는 단계를 아래에서 위로 그린 그림](https://i.imgur.com/7eWgP45.png)
 
 ## Part 1. 생각의 발산
 
+아래 그림은 입력, 처리, 출력(IPO) 단계와 수집, 정리, 추출, 표현(CODE) 단계를 나란히 놓았다. 앞의 두 단계에서 생각을 넓히고, 뒤의 두 단계에서 좁힌다.
 
-![](https://i.imgur.com/4cRkXRB.png)
+![IPO와 CODE 프레임워크에 맞춰 임시 메모가 영구 메모와 문헌 메모, 토픽 노트, 아이디어 노트를 거쳐 매체로 이어지는 흐름](https://i.imgur.com/4cRkXRB.png)
 
-
-
-==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this document. ⚠== You can decompress Drawing data with the command palette: 'Decompress current Excalidraw file'. For more info check in plugin settings under 'Saving'
-
-
-# Excalidraw Data
-## Text Elements
-Visual Zettelkasten ^AMqqvXYo
-
-%%
-## Drawing
-```compressed-json
-N4KAkARALgngDgUwgLgAQQQDwMYEMA2AlgCYBOuA7hADTgQBuCpAzoQPYB2KqATLZMzYBXUtiRoIACyhQ4zZAHoFAc0JRJQgEYA6bGwC2CgF7N6hbEcK4OCtptbErHALRY8RMpWdx8Q1TdIEfARcZgRmBShcZQUebQBmbQAGGjoghH0EDihmbgBtcDBQMBKIEm4IAEEAWQBHWvoADQBNNlSSyFhECqgsKHbSzG5nAEYANgB2bQmRkYBWCYAOeLGA
-
-ThGAFiSxvkLIGGGeGYTFkZ4x+In4nnWk8f5SihJ1bhHVuLG51cWxi/j4pJJJYPSCSBCEZTSbg8OYgiDWZTBbhJOHMKCkNgAawQAGE2Pg2KQKgBiEYIMlkgaQTS4bCY5QYoQcYh4glEiTo6zMOC4QLZKkQABmhHw+AAyrAkRJBB4BWiMdiAOrPSTQ1HorEICUwKXoGXlOGMyEccK5NAjOFsHnYNQHc2AuEM4RwACSxDNqDyAF04YLyJk3dwOEJRXD
-
-CMysBVcClDcJmSbmB7g6G9hAwghiK8NhNVitVmMkos4YwWOwuGgVsWmKxOAA5Thibi5+afCZJDZh5gAEXSvUzaEFBDCcM0ceIAFFgplskmQ/g4UI4MRcH3XhMeBs5oseNdCxsxnCiBxMUG54e2HSM9xB/hh6neph+hIAGqEZhCAioABaCBkQUxoS9FwhqUAAKn0FSvu+n4/n++AAWiWQCoKnBQGKhBGOIvAoqmKHZAAYrg+ginaqCwvefSVEQyjl
-
-ugwSCv0VakFA5gEFREK0dAVoCno2S4OGTCBmgybzqmhIQuGBDgY+kFvh++Dfr+vTwYBSFwrgQhQGwABK4QYVh6JCAgh4CQAEuCkJPqgIzaDChQAL7gD6dC4HAcASiuWHFJ0YKZBU1FQg8DCEAgFAAEK0vSjLMqyhIkoKCWJQMEDYCIfJQC6vT6BKCq4vicUSKS5LFclqWkOlmUZBFdJOkyLL5ey6Cchw3K8lkjGFClaXtZV+j4SK4qSlhab4ganV
-
-lRVWU5ZqyrEC8aC7KUE09VNGrYtquojbKQXLdkvXacIxqmq8O3dXtWUAPLWrarwOuNZ0ZVl+GoYRxH4KR5FLQ9vXPdk6GYdCOFfeVK0ZNJUDsTR/kIAxpXfatvIQ+VbAUGCuD9qgImnSD50ZOOzKVMjqMhBj8JE8lzDYBioqNNw66JDwG6LHM8RzC2MJBZT1P4M03AbKsczaD8PxzDuGyXJ9kBGGwBjcN5kD0AQRmvA52OTRkB11QmHoQNFmZBQy
-
-JD/VhWOdYb9VsnLqZhfipPEjiqwOw7Aq6coIa8iS45dl7XsQKr9042ha0IFdLGcLOKalHAgRmMIzAAOKkEb+mnpHkB+kRCC6RGSccMoVsdBgHC4JowQY4ZxmptgRBwNwFdwsXfloPXYmaUeBmkEZ/ulHYABWCDYDkYrF3A1RsMQCD4yXZfXkOCDgPZ/BCiK4Ry459lAA
-```
-%%
+1. 수집한 내용을 임시 메모(fleeting)에 적는다. 바로 영구 메모(zettel)나 문헌 메모(literature)로 쓰기도 한다.
+2. 임시 메모를 영구 메모나 문헌 메모로 정리한다.
+3. 영구 메모와 문헌 메모를 토픽, 키워드 노트로 묶고, 커지면 MOC(Map of Contents)로 발전시킨다.
+4. 토픽 노트에서 아이디어 노트를 만들어 매체에 맞는 결과물로 표현한다.

@@ -10,62 +10,50 @@ tags:
 - conversational-ai
 draft: false
 enableToc: true
-description: LangChain의 ConversationalRetrievalChain을 활용한 대화형 RAG 시스템 구현 방법과 주요 기능
-  설명
-summary: "ConversationalRetrievalChain은 LangChain에서 제공하는 대화형 정보 검색 시스템으로, 사용자 질의와 대화 이력을 바탕으로 관련 문서를 검색하고 적절한 응답을 생성한다. 이 시스템은 질문 이해, 정보 검색, 컨텍스트 유지, 응답 생성의 단계를 통합하여 자연스러운 대화형 정보 제공을 가능하게 한다."
+description: "이전 대화를 반영해 문서를 검색하는 LangChain의 ConversationalRetrievalChain이 동작하는 순서와 구현 방법, 현재의 대체 API를 정리한다."
+summary: "ConversationalRetrievalChain은 대화 기록과 후속 질문을 합쳐 독립된 질문을 만들고, 그 질문으로 문서를 검색한 뒤 답을 생성한다. 기본 구현과 질문 생성 프롬프트를 바꾸는 방법, 이 체인이 맞지 않는 경우, 2026년 12월 기준의 대체 API를 정리한다."
 published: 2024-04-11
-modified: 2024-04-11
+modified: 2026-12-26
 ---
-## 개요
+문서 챗봇에 "그럼 며칠인가요?"라고 물으면 이 문장만으로는 검색할 내용을 알 수 없다. LangChain의 `ConversationalRetrievalChain`은 이전 대화 기록과 새 질문을 합쳐 독립된 질문을 만든 뒤 문서를 검색하고 답한다. 이 글은 체인의 동작 순서와 구현 방법을 정리한다.
 
-`ConversationalRetrievalChain`은 LangChain에서 이전 대화 기록(`chat_history`)과 새 질문을 함께 받아 관련 문서를 검색하고 답을 만드는 체인이다. 이 글은 체인의 기본 구조와 구성 요소, 환경 설정부터 파라미터 설정까지의 구현 방법, 고급 사용 예시와 활용 사례를 정리한다.
+> [!note] 2026년 12월 기준
+> 이 체인은 LangChain 1.x의 `langchain` 패키지에서 빠지고 `langchain-classic`으로 옮겨졌다. 본문은 2024년 4월의 LangChain 0.1 코드이며, 대체 방법은 마지막 절에 적었다.
 
-[[RAG+Groq]]와 [[Agent 사용 RAG+Tavily]]와 같은 다른 RAG 구현 방식과 비교할 때, ConversationalRetrievalChain은 대화 컨텍스트를 유지하는 데 특화되어 있다.
+## 동작 순서
 
----
+```mermaid
+flowchart TB
+    I["대화 기록 + 후속 질문"] -->|LLM 호출| Q["독립된 질문"]
+    Q --> R["벡터 저장소 검색"]
+    R -->|LLM 호출| A["답변"]
+```
 
-## ConversationalRetrievalChain 기본 구조
+입력은 `chat_history`(이전 대화 기록)와 `question`(새 질문)이다.
 
-ConversationalRetrievalChain은 다음과 같은 주요 매개변수를 사용한다:
+1. 질문 생성: LLM이 대화 기록과 후속 질문을 독립된 질문 하나로 바꾼다. 대화 기록이 비어 있으면 이 단계를 건너뛴다.
+2. 검색: 독립된 질문으로 검색기(Retriever)에서 문서를 가져온다.
+3. 답변 생성: 검색한 문서와 질문을 프롬프트에 넣어 답을 만든다.
 
-- **chat_history**: 이전 대화 기록(메시지 리스트)
-- **new_question**: 사용자의 새로운 질문
+첫 질문 이후에는 답변마다 LLM을 두 번 호출하므로 비용과 지연 시간이 늘어난다. 질문을 잘못 바꾸면 검색 결과도 틀리므로, 답이 이상하면 `return_generated_question=True`로 생성된 질문을 먼저 확인한다.
 
-이 체인은 질문에 대한 답변을 반환하며, 내부적으로 여러 하위 체인을 조합하여 최종 결과를 생성한다.
-
-### 기능 및 구조
-
-`ConversationalRetrievalChain`은 다음과 같은 여러 구성 요소로 이루어져 있다:
-
-1. **질문 이해**: 사용자의 질문을 분석하고 이해하는 첫 단계로, NLP 기술을 활용하여 질문의 핵심 키워드와 의도를 파악
-2. **정보 검색**: 분석된 키워드와 의도를 바탕으로 데이터베이스나 인터넷과 같은 다양한 정보 소스에서 관련 정보를 검색
-3. **정보 가공 및 최적화**: 검색된 정보를 사용자가 이해하기 쉬운 형태로 가공하며, 불필요한 정보를 제거하고 중요한 정보를 강조
-4. **응답 생성**: 최종적으로 가공된 정보를 바탕으로 사용자에게 응답을 제공한다. 이 과정에서도 자연어 생성 기술을 활용하여 자연스러운 대화형 응답을 만들어낸다.
-
----
-
-## 구현 방법
+## 기본 구현
 
 ### 환경 설정
 
-ConversationalRetrievalChain을 사용하기 위해서는 먼저 필요한 환경을 설정해야 한다:
-
-1. **필요 라이브러리 설치**:
 ```bash
-pip install langchain langchain_openai
+pip install "langchain==0.1.16" "langchain-openai==0.1.3" chromadb tiktoken
 ```
 
-2. **API 키 설정**:
 ```python
 import os
 os.environ["OPENAI_API_KEY"] = "your-api-key"
 ```
 
-### 데이터 소스 연결
+### 벡터 저장소와 검색기
 
-정보 검색을 위한 데이터 소스와의 연결을 구성한다:
+`documents`는 문서 로더로 읽고 나눈 `Document` 목록이다.
 
-1. **벡터 저장소 설정**:
 ```python
 from langchain.vectorstores import Chroma
 from langchain.embeddings import OpenAIEmbeddings
@@ -75,7 +63,6 @@ embeddings = OpenAIEmbeddings()
 vectorstore = Chroma.from_documents(documents, embeddings)
 ```
 
-2. **검색기(Retriever) 설정**:
 ```python
 retriever = vectorstore.as_retriever(
     search_type="similarity",
@@ -83,9 +70,9 @@ retriever = vectorstore.as_retriever(
 )
 ```
 
-### 파라미터 설정
+`k`는 한 번에 가져올 문서 수다.
 
-다양한 파라미터를 사용자의 요구에 맞게 설정한다:
+### 체인 생성과 호출
 
 ```python
 from langchain.chains import ConversationalRetrievalChain
@@ -100,14 +87,26 @@ chain = ConversationalRetrievalChain.from_llm(
 )
 ```
 
-> [!Note]
-> `temperature` 값을 조정하여 응답의 창의성과 일관성 사이의 균형을 맞출 수 있다. 높은 값은 더 창의적인 응답을, 낮은 값은 더 일관된 응답을 생성한다.
+`temperature`를 높이면 표현이 다양해지고 낮추면 응답이 일정해진다. 문서 내용에 따라 답해야 하는 챗봇이라면 낮은 값에서 시작하는 편이 낫다.
 
----
+체인은 대화 기록을 스스로 저장하지 않는다. 호출할 때마다 질문과 답을 `chat_history`에 넣어 준다.
 
-## 고급 사용 예시
+```python
+question = "수습 기간에도 연차가 생기나요?"
+result = chain.invoke({"question": question, "chat_history": []})
 
-더 복잡한 ConversationalRetrievalChain 구현을 위한 코드 예시:
+chat_history = [(question, result["answer"])]
+result = chain.invoke({"question": "며칠인가요?", "chat_history": chat_history})
+
+print(result["answer"])
+print(result["source_documents"])
+```
+
+기록을 자동으로 쌓으려면 `memory`에 `ConversationBufferMemory`를 넘긴다. [[Chainlit]]의 예제가 이 방식을 쓴다.
+
+## 질문 생성 프롬프트 바꾸기
+
+독립된 질문을 만드는 방식을 바꾸려면 구성 요소를 직접 조립한다. 프롬프트의 입력 변수는 `chat_history`와 `question`이어야 한다. 아래 코드의 `...`는 각자 채울 부분이다.
 
 ```python
 from langchain.chains import (
@@ -140,26 +139,20 @@ chain = ConversationalRetrievalChain(
 )
 ```
 
-이 예시에서는 사용자 정의 질문 생성기를 통해 대화 이력과 후속 질문을 결합하여 독립적인 질문을 생성한 후, 이를 기반으로 문서를 검색하고 최종 응답을 생성한다.
+같은 용어를 다르게 부르는 도메인이라면 이 프롬프트에 용어 규칙을 넣어 검색 질문의 표기를 맞출 수 있다.
 
----
+## 맞는 경우와 다른 방식
 
-## 활용 사례
+고객 지원 문서, 사내 지식, 학습 자료처럼 검색할 곳이 하나로 정해진 문서 챗봇에 맞는다. 이 체인은 인사말에도 매번 검색하고, 검색 결과가 부족해도 다시 찾지 않는다. 검색 여부나 검색할 곳을 모델이 정해야 하면 [[Agent 사용 RAG+Tavily]]의 방식을 쓴다. 응답 속도가 문제라면 [[RAG+Groq]]처럼 생성 모델을 바꾸는 방법이 있다.
 
-ConversationalRetrievalChain은 다음과 같은 다양한 응용 분야에서 활용될 수 있다:
+## 2026년 12월 기준 대체 방법
 
-1. **고객 지원 챗봇**: 기업 문서나 FAQ를 기반으로 고객 질문에 정확하게 답변
-2. **교육용 튜터 시스템**: 학습 자료를 바탕으로 학생들의 질문에 맞춤형 답변 제공
-3. **연구 보조 도구**: 방대한 연구 논문이나 보고서에서 관련 정보를 신속하게 검색하고 답변
-4. **내부 지식 관리 시스템**: 기업 내부 문서와 지식을 효율적으로 검색하고 활용
+기존 코드를 유지하려면 `pip install langchain-classic` 후 가져오는 경로만 바꾼다.
 
-> [!Note]
-> 실제 구현 시 도메인 특화 프롬프트 설계와, 검색된 문서의 질을 평가하는 메커니즘을 추가하면 더 효과적인 시스템을 구축할 수 있다.
+```python
+from langchain_classic.chains import ConversationalRetrievalChain
+```
 
-## 결론
+체인 구조를 유지하면서 옮길 때는 같은 패키지의 `create_history_aware_retriever`와 `create_retrieval_chain`을 함께 쓴다. 클래스의 지원 중단 안내가 대안으로 지정한 조합이며, 질문 생성과 검색, 답변을 나눠 정의한다. 검색 여부까지 모델에 맡기려면 `create_agent`에 검색을 도구로 붙이고, 대화 기록은 [checkpointer](https://docs.langchain.com/oss/python/langchain/short-term-memory)에 저장한다.
 
-ConversationalRetrievalChain은 LangChain 생태계에서 대화형 정보 검색을 위한 강력한 도구다. 사용자의 질문 이력을 고려하여 맥락에 맞는 정보를 검색하고 응답함으로써, 단순한 질의응답 시스템보다 훨씬 자연스러운 대화 경험을 제공한다.
-
-이 체인은 [[LangChain]]의 다른 컴포넌트들과 결합하여 더 강력한 애플리케이션을 구축할 수 있으며, [[Agent 사용 RAG+Tavily]], [[RAG+Groq]]와 같은 다른 RAG 구현 방식과 함께 사용하면 더욱 다양한 사용 사례를 지원할 수 있다.
-
-더 자세한 정보와 API 문서는 [LangChain 공식 문서](https://api.python.langchain.com/en/latest/chains/langchain.chains.conversational_retrieval.base.ConversationalRetrievalChain.html)를 참조하자. 
+클래스의 매개변수는 [API 문서](https://api.python.langchain.com/en/latest/chains/langchain.chains.conversational_retrieval.base.ConversationalRetrievalChain.html)에 있다. 지금은 새 레퍼런스 첫 화면으로 이동하므로 [`langchain-classic` 레퍼런스](https://reference.langchain.com/python/langchain-classic)에서 찾는다. LangChain의 다른 구성 요소는 [[LangChain]]에 정리했다.

@@ -65,3 +65,7 @@
 ## [2026-12-25 14:51 UTC] ingest | 41 revised sources → 0 new, 10 updated
 - Updated: blog-seo.md, cursor-project-rules.md, github-actions-gcp-cicd.md, langflow.md, mac-dev-setup.md, misen.md, moonlight-ai.md, quartz-publishing.md, rag.md, vibe-coding.md
 - Reason: the owner-requested post revision corrected commands, file formats, operator names, and product status that these pages repeated. Sources cited by other pages kept their cited claims or are not cited.
+
+## [2026-12-25 15:59 UTC] ingest | 79 revised sources → 0 new, 8 updated
+- Updated: docker.md, git-basics.md, obsidian-notion-sync.md, rag.md, second-brain-rag.md, static-site-generators.md, ubuntu-server-setup.md, zettelkasten.md
+- Reason: the owner-requested post revision corrected how git rebase works, how Compose services address each other, how the Notion plugin uploads notes, and which commits count as contributions. Claims the revised sources no longer support were removed. Sources cited by other pages kept their cited claims or are not cited.

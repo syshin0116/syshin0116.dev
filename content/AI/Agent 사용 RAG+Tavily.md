@@ -11,55 +11,47 @@ tags:
 - Information-Retrieval
 draft: false
 enableToc: true
-description: LangChain Agent와 Tavily 검색 엔진을 활용한 고급 RAG 시스템 구현 방법과 활용 사례 분석
-summary: "LangChain Agent와 Tavily 검색 엔진을 결합한 RAG 시스템은 PDF 검색, 웹 검색 등 다양한 정보 소스를 통합하여 더 정확하고 신뢰할 수 있는 응답을 생성한다. 에이전트 기반 접근 방식은 복잡한 질의에 대해 단계적 추론과 정보 탐색이 가능하며, 특히 법률, 의학 등 전문 도메인에서 뛰어난 성능을 보인다."
+description: "LangChain Agent에 PDF 검색과 Tavily 웹 검색을 도구로 붙여, 질문에 따라 검색할 곳을 모델이 고르게 하는 RAG 구현을 정리한다."
+summary: "Agent 기반 RAG는 모델이 질문을 보고 PDF 검색과 웹 검색 중 쓸 도구를 고른다. 매번 한 번 검색하고 답하는 체인보다 유연하지만 호출 횟수와 지연 시간이 일정하지 않다. LangChain 0.1의 AgentExecutor로 PDF 검색 도구와 Tavily를 연결하는 코드와 실행 로그, 2026년 12월 기준으로 바뀐 API를 정리한다."
 published: 2024-05-05
-modified: 2024-05-05
+modified: 2026-12-26
 ---
-## 개요
+[[LLM Chain Chatbot + RAG]]처럼 체인으로 만든 RAG는 질문이 들어올 때마다 정해진 문서 저장소를 검색한다. Agent를 쓰면 모델이 질문을 보고 PDF를 찾을지, 웹을 찾을지, 검색을 더 할지 정한다. 이 글은 LangChain Agent에 PDF 검색 도구와 Tavily 웹 검색 도구를 붙이는 방법을 정리한다.
 
-RAG(Retrieval-Augmented Generation) 시스템은 LLM의 환각 현상(Hallucination)을 줄이고 최신 정보를 반영할 수 있는 효과적인 방법이다. 여기에 Agent 기반 접근 방식을 도입하면 더욱 강력한 정보 검색 및 추론 시스템을 구축할 수 있다. 이 문서에서는 LangChain Agent와 Tavily 검색 엔진을 결합한 고급 RAG 시스템 구현 방법과 실제 활용 사례를 살펴본다.
+> [!note] 2026년 12월 기준
+> 본문 코드는 2024년 5월의 LangChain 0.1을 기준으로 한다. `AgentExecutor`는 LangChain 1.x의 `langchain` 패키지에서 빠졌다. 새로 만든다면 마지막 절의 `create_agent`를 쓴다.
 
-[[LLM Chain Chatbot + RAG]]와 [[RAG+Groq]]에서 다룬 기본적인 RAG 시스템보다 더 발전된 접근 방식으로, 복잡한 질의에 대한 정교한 응답을 생성할 수 있다.
+## Agent가 적합한 경우
 
----
+| | 체인(2단계 RAG) | Agent RAG |
+|---|---|---|
+| 검색 시점 | 답하기 전에 항상 검색 | 모델이 검색 여부와 횟수를 결정 |
+| 지연 시간 | 짧고 예측하기 쉬움 | 도구 호출 횟수에 따라 달라짐 |
+| 맞는 작업 | FAQ, 문서 챗봇 | 여러 도구를 오가는 조사 |
 
-## Agent 기반 RAG의 개념과 구조
+표는 [LangChain 문서의 RAG 구조 비교](https://docs.langchain.com/oss/python/langchain/retrieval)를 옮긴 것이다. 검색할 곳이 하나이고 질문 유형이 비슷하면 체인이 단순하다. 사내 문서로 답할 수 없는 질문을 웹에서 찾아야 하거나, 첫 검색 결과를 보고 다시 검색해야 하면 Agent가 맞는다.
 
-### Agent란 무엇인가?
+```mermaid
+flowchart TB
+    Q["질문"] --> L["LLM: 다음 행동 결정"]
+    L -->|문서에 있을 내용| P["PDF 검색"]
+    L -->|최신 정보| W["Tavily 웹 검색"]
+    P -->|검색 결과| L
+    W -->|검색 결과| L
+    L -->|정보가 충분함| A["답변"]
+```
 
-Agent는 주어진 목표를 달성하기 위해 환경과 상호작용하며 자율적으로 의사결정을 수행하는 AI 시스템이다. LangChain에서 Agent는 다음과 같은 특징을 가진다:
+검색 결과가 다시 LLM으로 돌아가므로, 결과가 부족하면 검색어를 바꾸거나 다른 도구를 고를 수 있다.
 
-1. **도구 사용 능력**: 다양한 도구(검색, 계산, 코드 실행 등)를 활용할 수 있음
-2. **단계적 추론**: 복잡한 문제를 작은 단계로 나누어 해결
-3. **자율적 의사결정**: 어떤 도구를 언제 사용할지 스스로 결정
+Tavily는 LLM에 넣기 좋은 형태로 결과를 돌려주는 웹 검색 API다. [검색 API](https://docs.tavily.com/documentation/api-reference/endpoint/search)에서 검색 깊이(`search_depth`)와 주제(`topic`), 결과 수(`max_results`)를 정한다.
 
-### Tavily 검색 엔진
-
-Tavily는 AI에 최적화된 검색 API로, 다음과 같은 특징을 가진다:
-
-- 웹 검색 최적화: LLM과의 통합을 위해 설계된 검색 결과 제공
-- 다양한 검색 모드: 키워드 검색, 시맨틱 검색 등 지원
-- 컨텍스트 인식: 질문의 맥락을 이해하여 관련성 높은 결과 제공
-
-### Agent 기반 RAG 시스템의 구조
-
-Agent 기반 RAG 시스템은 다음과 같은 구성 요소로 이루어진다:
-
-1. **LLM**: 시스템의 두뇌 역할을 하는 언어 모델
-2. **도구(Tools)**: PDF 검색, 웹 검색 등 다양한 정보 소스에 접근하는 도구
-3. **Agent 프레임워크**: 도구와 LLM을 연결하고 의사결정을 조율
-4. **메모리 시스템**: 대화 이력과 중간 결과를 저장
-
----
-
-## 구현 방법
+## 구현
 
 ### 환경 설정
 
 ```python
 # 필요한 라이브러리 설치
-!pip install langchain langchain-openai tavily-python
+!pip install "langchain==0.1.16" "langchain-community==0.0.34" "langchain-openai==0.1.3" tavily-python pypdf faiss-cpu
 
 # API 키 설정
 import os
@@ -67,76 +59,76 @@ os.environ["OPENAI_API_KEY"] = "your-openai-api-key"
 os.environ["TAVILY_API_KEY"] = "your-tavily-api-key"
 ```
 
-### 기본 컴포넌트 설정
+### 도구 정의
+
+PDF 검색은 폴더의 PDF를 색인한 뒤 검색기를 도구로 감싸서 만든다. 모델은 도구의 `description`을 보고 어느 도구를 쓸지 정하므로, 어떤 질문에 쓰는 도구인지 적어 둔다.
 
 ```python
-from langchain_openai import ChatOpenAI
-from langchain.agents import AgentExecutor, create_react_agent
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from langchain.agents import AgentExecutor, create_openai_tools_agent
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.tools.retriever import create_retriever_tool
+from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_community.tools.tavily_search import TavilySearchResults
-from langchain_community.tools import PDFSearchTool
+from langchain_community.vectorstores import FAISS
 
 # LLM 설정
 llm = ChatOpenAI(model="gpt-4", temperature=0)
 
-# 도구 설정
+# 웹 검색 도구
 web_search = TavilySearchResults(max_results=3)
-pdf_search = PDFSearchTool(pdf_directory="documents/")
+
+# PDF 검색 도구: documents/ 폴더의 PDF를 색인하고 검색기를 도구로 감싼다
+docs = PyPDFDirectoryLoader("documents/").load()
+splits = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100).split_documents(docs)
+retriever = FAISS.from_documents(splits, OpenAIEmbeddings()).as_retriever()
+pdf_search = create_retriever_tool(
+    retriever,
+    name="pdf_search",
+    description="PDF 문서에서 관련 내용을 찾는다. 문서에 있을 만한 질문에는 이 도구를 먼저 사용한다.",
+)
 
 tools = [web_search, pdf_search]
 ```
 
-### Agent 생성 및 실행
+### Agent 생성과 실행
 
 ```python
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 # 프롬프트 템플릿 설정
-prompt_template = """
-당신은 사용자의 질문에 정확하고 도움이 되는 답변을 제공하는 AI 비서입니다.
-사용자의 질문에 답변하기 위해 제공된 도구를 사용하세요.
-
-{tools}
-
-사용할 수 있는 도구:
-{tool_names}
-
-질문: {input}
-{agent_scratchpad}
-"""
-
-prompt = PromptTemplate.from_template(prompt_template)
+prompt = ChatPromptTemplate.from_messages([
+    ("system",
+     "당신은 사용자의 질문에 정확하고 도움이 되는 답변을 제공하는 AI 비서입니다. "
+     "사용자의 질문에 답변하기 위해 제공된 도구를 사용하세요."),
+    ("human", "{input}"),
+    MessagesPlaceholder("agent_scratchpad"),
+])
 
 # Agent 생성
-agent = create_react_agent(
-    llm=llm,
-    tools=tools,
-    prompt=prompt
-)
+agent = create_openai_tools_agent(llm=llm, tools=tools, prompt=prompt)
 
 # Agent 실행기 생성
 agent_executor = AgentExecutor(
     agent=agent,
     tools=tools,
     verbose=True,
-    handle_parsing_errors=True
+    max_iterations=5,
+    handle_parsing_errors=True,
 )
 ```
 
----
+`create_openai_tools_agent`는 한 번의 응답에서 도구 호출을 여러 개 받을 수 있다. `AgentExecutor`는 `invoke`에서는 이 호출들을 차례로, `ainvoke`에서는 동시에 실행한다. 예전 방식인 `create_openai_functions_agent`는 한 번에 함수 하나만 호출한다.
 
-## 사용 예시
+`max_iterations`는 도구 호출이 끝없이 이어지지 않게 반복 횟수를 제한한다. 실행 시간으로 제한하려면 `max_execution_time`을 쓴다.
 
-다음은 법률 정보 검색에 Agent 기반 RAG 시스템을 활용한 예시다:
-
-### 외국인 고용보험 정보 검색
+## 실행 예: 외국인 고용보험 질문
 
 ```python
 response = agent_executor.invoke({
     "input": "외국인에 대한 고용보험법에 대해 설명해줘"
 })
 ```
-
-**실행 결과:**
 
 ```
 > Entering new AgentExecutor chain...
@@ -153,81 +145,52 @@ Invoking: `pdf_search` with `{'query': '외국인 고용보험'}`
 ...
 ```
 
-이 예시에서 Agent는 먼저 PDF 검색 도구를 사용하여 외국인 고용보험에 관한 정보를 찾았다. 검색 결과에서 관련된 법률 조항과 규정을 찾아 사용자 질문에 대한 응답을 구성했다.
+Agent는 웹 대신 PDF 검색을 골랐고, 질문에서 검색어 `외국인 고용보험`을 뽑아 관련 시행령 조항을 찾았다. `verbose=True`로 두면 이렇게 고른 도구와 검색어, 검색 결과가 로그에 남아 답의 근거를 확인할 수 있다.
 
-> [!Note]
-> Agent의 단계적 추론 과정이 `AgentExecutor` 실행 로그를 통해 투명하게 표시되어, 어떤 정보를 어떻게 찾았는지 확인할 수 있다.
+## 도구 추가
 
----
-
-## 고급 활용 방법
-
-### 다양한 도구 통합
-
-Agent 기반 RAG 시스템은 다양한 도구를 통합하여 더 강력한 정보 검색 능력을 가질 수 있다:
+도구 목록에 항목을 더하면 검색 대상을 넓힐 수 있다. 아래는 유튜브 검색과 SQL 조회를 추가한 예다.
 
 ```python
 from langchain_community.tools import YouTubeSearchTool
 from langchain_community.tools.sql_database.tool import QuerySQLDataBaseTool
+from langchain_community.utilities import SQLDatabase
 
 # 유튜브 검색 도구
 youtube_search = YouTubeSearchTool()
 
 # 데이터베이스 쿼리 도구
+db = SQLDatabase.from_uri("sqlite:///example.db")
 db_query = QuerySQLDataBaseTool(db=db)
 
 # 도구 확장
 tools = [web_search, pdf_search, youtube_search, db_query]
 ```
 
-### 병렬 정보 검색
+SQL 도구는 모델이 만든 쿼리를 그대로 실행하므로 읽기 전용 계정으로 연결한다. 도구가 늘면 모델이 잘못 고를 여지도 커지므로 용도가 겹치는 도구는 넣지 않는다.
 
-여러 정보 소스에서 동시에 검색을 수행하여 성능을 향상시킬 수 있다:
+이미지와 표가 많은 PDF는 텍스트만 색인하면 내용이 빠진다. 이런 문서의 추출 방법은 [[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구]]에 정리했다.
+
+## 2026년 12월 기준으로 바뀐 API
+
+| 본문 코드 | 현재 |
+|---|---|
+| `AgentExecutor`, `create_openai_tools_agent` | [`langchain.agents.create_agent`](https://docs.langchain.com/oss/python/migrate/langchain-v1) |
+| `TavilySearchResults` | [`langchain-tavily`의 `TavilySearch`](https://docs.langchain.com/oss/python/integrations/tools/tavily_search) |
+| `langchain-community`의 도구와 로더 | [개발 종료](https://github.com/langchain-ai/langchain-community/issues/674), 통합별 독립 패키지로 이전 |
+
+기존 코드를 당장 옮기기 어려우면 `langchain-classic`을 설치하고 `langchain_classic.agents`에서 `AgentExecutor`를 가져온다. 새 API에서는 Agent를 만들고 실행하는 코드가 다음처럼 줄어든다.
 
 ```python
-from langchain.agents import AgentExecutor, create_openai_functions_agent
-from langchain.tools.render import format_tool_to_openai_function
+from langchain.agents import create_agent
 
-# 도구를 OpenAI 함수 형식으로 변환
-functions = [format_tool_to_openai_function(t) for t in tools]
-
-# 병렬 실행 지원 Agent 생성
-agent = create_openai_functions_agent(
-    llm=ChatOpenAI(model="gpt-4", temperature=0, functions=functions),
-    tools=tools,
-    prompt=prompt
-)
-
-# 병렬 실행 설정으로 Agent 실행기 생성
-agent_executor = AgentExecutor(
-    agent=agent,
-    tools=tools,
-    verbose=True,
-    handle_parsing_errors=True,
-    max_iterations=5,
-    max_execution_time=30,
-    early_stopping_method="generate"
-)
+agent = create_agent(llm, tools=tools, system_prompt="제공된 도구로 질문에 답한다.")
+result = agent.invoke({"messages": [{"role": "user", "content": "외국인에 대한 고용보험법에 대해 설명해줘"}]})
+print(result["messages"][-1].content)
 ```
 
----
+## 관련 글
 
-## 응용 분야
-
-Agent 기반 RAG 시스템은 다음과 같은 다양한 분야에서 활용될 수 있다:
-
-1. **법률 자문**: 법률 문서와 판례를 검색하여 법적 질문에 대한 정보 제공
-2. **의료 정보 검색**: 의학 논문과 임상 가이드라인을 분석하여 의료 질문 답변
-3. **교육 지원**: 학습 자료와 교육 콘텐츠를 검색하여 학생들의 질문에 답변
-4. **기술 지원**: 기술 문서와 포럼을 검색하여 개발자 질문 해결
-5. **연구 보조**: 학술 논문과 데이터를 검색하여 연구자 지원
-
-특히 [[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구]]와 결합하면 이미지와 텍스트를 모두 포함한 문서에서도 효과적인 정보 추출이 가능하다.
-
----
-
-## 결론
-
-Agent 기반 RAG 시스템은 단순한 정보 검색을 넘어 복잡한 추론과 의사결정이 필요한 작업에서 강력한 성능을 발휘한다. LangChain의 Agent 프레임워크와 Tavily 검색 엔진을 결합함으로써, 더 정확하고 신뢰할 수 있는 정보 검색 시스템을 구축할 수 있다.
-
-이 접근 방식은 [[LangChain]], [[RAG+Groq]], [[LLM Chain Chatbot + RAG]]에서 다룬 기존 RAG 시스템을 확장하여, 더 복잡한 질의에 대응할 수 있는 지능형 시스템으로 발전시킨다. 향후 도구의 다양화와 Agent의 추론 능력 향상을 통해 더욱 발전된 정보 검색 시스템을 구현할 수 있을 것이다. 
+- [[2025-06-04-Agent Architecture Comparison|LLM 에이전트 아키텍처 비교]]: ReAct와 Plan-and-Execute, Supervisor의 선택 기준
+- [[2025-02-12-cot-web-search|CoT 기반 스마트 웹 검색]]: LangGraph와 Tavily로 검색 계획을 세우고 병렬로 검색하는 예
+- [[LangChain]], [[RAG+Groq]]

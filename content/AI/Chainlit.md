@@ -9,38 +9,38 @@ tags:
 - development
 draft: false
 enableToc: true
-description: 빠르게 대화형 AI 애플리케이션을 개발할 수 있는 Chainlit 라이브러리 사용법
-summary: "Chainlit은 빠르게 프로덕션 준비가 된 대화형 AI 애플리케이션을 개발할 수 있는 오픈소스 파이썬 패키지이다. LangChain과의 통합을 통해 문서에서 정보를 추출하고 질문에 답변하는 챗봇을 쉽게 만들 수 있다. 파일 업로드, 벡터 스토어 기반 검색, 대화 기록 관리 등의 기능을 제공하며, 직관적인 UI로 사용자 경험을 향상시킨다."
+description: "Chainlit으로 업로드한 문서에 답하는 챗봇을 만들고, Step으로 검색과 생성 과정을 화면에 표시하는 방법을 정리한다."
+summary: "Chainlit은 파이썬 함수에 데코레이터를 붙여 채팅 화면을 만드는 오픈소스 패키지다. PDF나 텍스트 파일을 올리면 색인한 뒤 질문에 답하고 출처를 보여주는 챗봇을 LangChain과 함께 구현한다. 처리 과정을 보여주는 Step의 사용법과 2026년 12월 기준으로 달라진 부분도 정리한다."
 published: 2024-08-13
-modified: 2024-08-13
+modified: 2026-12-26
 ---
-## 개요
+Chainlit은 파이썬 코드만으로 대화형 AI 화면을 만드는 오픈소스 패키지다. `@cl.on_chat_start`, `@cl.on_message`를 붙인 함수를 작성하면 채팅 화면, 파일 업로드, 스트리밍을 프론트엔드 코드 없이 쓸 수 있다. 이 글은 LangChain과 함께 업로드한 문서에 답하는 RAG 챗봇을 만들고, 처리 과정을 `Step`으로 보여주는 방법을 정리한다.
 
-Chainlit은 오픈소스 파이썬 패키지로, 빠르게 프로덕션 준비가 된 대화형 AI 애플리케이션을 개발하는 데 도움을 준다. 특히 LangChain과 같은 라이브러리와 통합하여 RAG(Retrieval-Augmented Generation) 기반 챗봇을 쉽게 구현할 수 있다.
+> [!note] 2026년 12월 기준
+> 본문 코드는 2024년 8월에 쓴 것이다. 이후 Chainlit은 원 개발팀이 2025년 5월에 손을 떼고 [커뮤니티가 유지보수](https://github.com/Chainlit/chainlit)한다. 사라진 API와 LangChain의 바뀐 경로는 글 끝에 모았다.
 
-## 시스템 설정 및 초기화
+## 문서 질의응답 챗봇의 흐름
 
-### 필요 라이브러리 설치
-
-Chainlit과 관련 라이브러리를 설치하는 방법은 다음과 같다:
-
-```bash
-pip install chainlit langchain openai chroma
+```mermaid
+flowchart TB
+    A["채팅 시작: 파일 업로드"] --> B["문서 분할"]
+    B --> C["임베딩 후 Chroma에 저장"]
+    C --> D["검색 체인을 세션에 저장"]
+    D --> E["메시지마다 검색하고 답변"]
+    E --> F["답변과 출처 표시"]
 ```
 
-### 기본 코드 구조
+파일 처리와 체인 생성은 채팅을 시작할 때 한 번만 하고, 이후 메시지는 `cl.user_session`에 저장한 체인을 꺼내 쓴다. 사용자마다 세션이 나뉘므로 대화 기록과 문서도 섞이지 않는다.
 
-Chainlit 기반 챗봇의 주요 구성 요소는 다음과 같다:
+### 설치와 초기화
 
-- **문서 로더**: PDF와 텍스트 파일에서 데이터를 로드
-- **텍스트 분할기**: 긴 텍스트를 일정한 크기로 나눠 처리
-- **임베딩 및 벡터 스토어**: 텍스트 데이터를 벡터화하고 검색 가능한 형태로 저장
-- **대화형 검색 체인**: 사용자 입력에 따라 관련 정보를 검색하고 응답을 생성
-
-### 초기화 코드 예시
+```bash
+pip install chainlit langchain langchain-community openai tiktoken chromadb pypdf
+```
 
 ```python
 import chainlit as cl
+from chainlit.types import AskFileResponse
 from langchain.document_loaders import PyPDFLoader, TextLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.embeddings import OpenAIEmbeddings
@@ -65,12 +65,12 @@ collections = set()
 welcome_message = "안녕하세요! 문서에 대해 질문하려면 PDF 또는 텍스트 파일을 업로드해주세요."
 ```
 
-## 문서 처리 및 챗봇 실행
+### 파일을 벡터 스토어에 저장
 
-### 파일 처리 함수
+`process_file`은 업로드한 PDF나 텍스트 파일을 읽어 나눈다.
 
 ```python
-def process_file(file: cl.AskFileResponse):
+def process_file(file: AskFileResponse):
     if file.type == "text/plain":
         Loader = TextLoader
     elif file.type == "application/pdf":
@@ -82,12 +82,10 @@ def process_file(file: cl.AskFileResponse):
     return docs
 ```
 
-이 함수는 사용자가 업로드한 PDF 또는 텍스트 파일을 로드하여 텍스트로 변환하고 특정 크기로 나눈 문서 목록을 반환한다.
-
-### 벡터 스토어 초기화
+`get_docsearch`는 나눈 문서를 Chroma에 저장한다. 이미 저장한 파일이면 기존 컬렉션을 쓴다.
 
 ```python
-def get_docsearch(file: cl.AskFileResponse):
+def get_docsearch(file: AskFileResponse):
     docs = process_file(file)
     cl.user_session.set("docs", docs)
     collection_name = file.id
@@ -105,11 +103,9 @@ def get_docsearch(file: cl.AskFileResponse):
     return docsearch
 ```
 
-이 함수는 문서를 처리하고 벡터 스토어에 저장하여 사용자가 질문할 때 검색할 수 있도록 설정한다.
+### 채팅 시작
 
-## 대화 세션 관리
-
-### 챗봇 세션 시작
+`get_docsearch`는 동기 함수라 그대로 부르면 임베딩이 끝날 때까지 다른 사용자의 요청도 멈춘다. `cl.make_async`로 감싸 별도 스레드에서 실행한다.
 
 ```python
 @cl.on_chat_start
@@ -152,9 +148,9 @@ async def start():
     cl.user_session.set("chain", chain)
 ```
 
-이 함수는 사용자가 파일을 업로드하면 해당 파일을 처리하고 대화형 검색 체인을 초기화한다.
+`ConversationalRetrievalChain`이 이전 대화와 새 질문을 합쳐 검색하는 방식은 [[LLM Chain Chatbot + RAG]]에서 설명했다.
 
-### 사용자 메시지 처리
+### 메시지 처리와 출처 표시
 
 ```python
 @cl.on_message
@@ -162,7 +158,7 @@ async def main(message: cl.Message):
     chain = cl.user_session.get("chain")  # type: ConversationalRetrievalChain
     cb = cl.AsyncLangchainCallbackHandler()
 
-    async with cl.Step(name="ConversatinalRetrievalChain", type="retriever") as step:
+    async with cl.Step(name="ConversationalRetrievalChain", type="retriever") as step:
         step.input = message.content
         res = await chain.ainvoke(message.content, callbacks=[cb])
         for source in res["source_documents"]:
@@ -191,21 +187,20 @@ async def main(message: cl.Message):
     await cl.Message(content=answer, elements=text_elements).send()
 ```
 
-이 함수는 사용자 입력을 기반으로 적절한 응답을 생성하고 관련 소스 문서를 함께 제공한다.
+`display="side"`로 만든 `cl.Text`는 메시지 본문에 그 이름이 있어야 [링크로 바뀐다](https://docs.chainlit.io/concepts/element). 답변 끝에 `source_0` 같은 이름을 붙이는 이유다. 이름을 누르면 검색된 원문이 옆에 열린다.
 
-## Step 클래스 활용
+코드를 `app.py`로 저장하고 `chainlit run app.py -w`로 실행한다. `-w`를 붙이면 코드를 고칠 때마다 다시 불러온다.
 
-Chainlit의 `Step` 클래스는 챗봇 응답 과정을 단계별로 보여주기 위한 컨텍스트 관리자다.
+## Step으로 처리 과정 표시
 
-### Step 클래스의 주요 매개변수
+`cl.Step`은 검색이나 LLM 호출 같은 중간 단계를 채팅 화면에 보여주는 컨텍스트 관리자다. 블록에 들어갈 때 단계가 생기고, 나올 때 결과가 화면에 반영된다. 자주 쓰는 매개변수는 다음과 같다.
 
-- **name**: 단계의 이름
-- **type**: 단계의 유형(retriever, llm 등)
-- **elements**: 단계에 첨부할 요소의 리스트
-- **root**: 단계의 계층 구조를 설정(True면 최상위 단계)
-- **language**: 출력의 언어를 지정
+- `name`: 단계의 이름
+- `type`: 단계의 유형(`retrieval`, `llm`, `tool` 등)
+- `elements`: 단계에 첨부할 요소의 리스트
+- `language`: 출력의 언어. 코드 강조에 쓴다
 
-### 기본 사용 예시
+입력과 출력을 지정하는 기본 형태다.
 
 ```python
 @cl.on_message
@@ -215,12 +210,12 @@ async def main():
         step.output = "world"
 ```
 
-### 스트림 출력 예시
+LLM의 응답은 `stream_token`으로 받는 대로 표시한다. `client`는 OpenAI의 `AsyncOpenAI()` 인스턴스다.
 
 ```python
 @cl.on_message
 async def main(msg: cl.Message):
-    async with cl.Step(name="gpt4", type="llm", root=True) as step:
+    async with cl.Step(name="gpt4", type="llm") as step:
         step.input = msg.content
 
         stream = await client.chat.completions.create(
@@ -236,7 +231,7 @@ async def main(msg: cl.Message):
                 await step.stream_token(delta.content)
 ```
 
-### 단계 중첩 예시
+`with` 블록을 중첩하면 안쪽 단계가 바깥 단계의 하위 단계가 된다.
 
 ```python
 @cl.on_chat_start
@@ -251,26 +246,18 @@ async def main():
         parent_step.output = "Parent step output"
 ```
 
-## Chainlit UI 요소
+## 화면 요소
 
-Chainlit은 다양한 UI 요소를 제공하여 사용자 경험을 향상시킨다:
+메시지에 붙이는 요소와 설정 화면의 입력 위젯은 따로 있다.
 
-### 메시지 요소
+- 메시지 요소: `Text`, `Image`, `Pdf`, `File`, `Dataframe`(pandas 데이터프레임), `TaskList`(작업 목록)
+- 설정 입력 위젯(`chainlit.input_widget`): `Select`(드롭다운), `Slider`, `Switch`, `TextInput`
+- 파일 받기: `AskFileMessage`
 
-- **Text**: 텍스트 컨텐츠를 표시
-- **Image**: 이미지 표시
-- **Avatar**: 사용자 아바타 설정
-- **TaskList**: 작업 목록 표시
+## 2026년 12월 기준으로 바뀐 점
 
-### 인터랙티브 요소
+- 예전 예제에 나오는 `cl.Step`의 `root`와 `cl.Avatar`는 [1.1.300](https://docs.chainlit.io/guides/migration/1.1.300)에서 사라졌다. 최상위에 보일 응답은 `cl.Message`로 보내고, 아바타 이미지는 `/public/avatars`에 둔다.
+- `Step`은 기본으로 접힌 상태로 표시된다. 처음부터 펼치려면 2.3.0에서 추가된 [`default_open=True`](https://docs.chainlit.io/api-reference/step-class)를 쓴다.
+- LangChain 1.x에서는 `langchain.chains`와 `langchain.memory`를 [`langchain-classic`](https://docs.langchain.com/oss/python/migrate/langchain-v1)에서 가져온다. 벡터 스토어와 모델은 `langchain-chroma`, `langchain-openai`에 있다.
 
-- **Select**: 드롭다운 메뉴
-- **Slider**: 슬라이더 컨트롤
-- **FileSelector**: 파일 선택 도구
-- **Pandas Dataframe**: 데이터프레임 표시
-
-## 결론
-
-Chainlit은 대화형 AI 애플리케이션을 빠르게 개발하기 위한 강력한 도구다. LangChain과의 통합을 통해 문서 기반 질의응답 시스템을 구축하는 과정을 간소화하며, 직관적인 UI 요소와 비동기 프로그래밍 지원을 통해 사용자 경험을 향상시킨다.
-
-관련 문서로는 [[LangChain]], [[LLM Chain Chatbot + RAG]], [[Agent 사용 RAG+Tavily]]를 참조하자. 
+Chainlit에 붙일 Agent는 [[Agent 사용 RAG+Tavily]]에서, LangChain의 기본 구성은 [[LangChain]]에서 다룬다.

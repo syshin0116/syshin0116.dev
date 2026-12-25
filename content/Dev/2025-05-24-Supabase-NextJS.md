@@ -14,7 +14,7 @@ summary: "Supabase의 with-supabase 템플릿은 쿠키 기반 인증과 TypeScr
 published: 2025-05-24
 modified: 2026-12-25
 ---
-[[Hostit 개요|Hostit]]이라는 사이드 프로젝트를 빠르게 진행하면서 최신 기술도 써 보려고 조사하다가 Supabase와 Next.js 조합을 골랐다. Hostit은 LangChain의 Model Context Protocol(MCP)을 활용한 AI 도구 관리 플랫폼이라 사용자 인증, 사용자별 프로필 저장, 서버 관리, 실시간 채팅이 필요했다([[Hostit 구조|Hostit의 구조]]). Supabase는 PostgreSQL 위에 인증, 스토리지, 실시간 구독을 함께 제공해 이 요구를 한 서비스로 처리할 수 있었다.
+[[Hostit 개요|Hostit]]이라는 사이드 프로젝트를 빠르게 진행하면서 최신 기술도 써 보려고 조사하다가 Supabase와 Next.js 조합을 골랐다. Hostit은 Model Context Protocol(MCP)을 활용한 AI 도구 관리 플랫폼이라 사용자 인증, 사용자별 프로필 저장, 서버 관리, 실시간 채팅이 필요했다([[Hostit 구조|Hostit의 구조]]). Supabase는 PostgreSQL 위에 인증, 스토리지, 실시간 구독을 함께 제공해 이 요구를 한 서비스로 처리할 수 있었다.
 
 새 프로젝트라면 `with-supabase` 템플릿으로 시작하는 것이 가장 빠르다. 로그인 화면과 세션 처리는 템플릿에 들어 있으므로, 직접 정해야 할 것은 테이블마다 누가 어떤 행을 읽고 쓸지 제한하는 RLS(Row Level Security) 정책이다.
 

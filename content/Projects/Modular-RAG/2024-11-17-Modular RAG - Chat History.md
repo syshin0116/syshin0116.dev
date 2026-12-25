@@ -10,49 +10,31 @@ tags:
 - scalability
 draft: false
 enableToc: true
-description: 효율적인 채팅 기록 저장과 확장 가능한 구조 설계 - Chat Session과 Messages 분리
-summary: "Modular RAG 챗봇의 효율적인 채팅 기록 저장 방식을 설계한 내용이다. Chat Session과 Chat Messages를 분리하여 저장하는 구조, 일반 챗봇과 카카오톡 봇 모두에 적합한 설계, 확장 가능한 데이터베이스 스키마, 그리고 실시간 채팅과 히스토리 조회를 모두 지원하는 아키텍처를 포함한다."
+description: "챗봇의 대화를 Chat Session, Chat Messages, Chat Summary 테이블로 나눠 저장하고, 오래된 메시지를 요약해 관리하는 설계를 정리한다."
+summary: "Modular RAG 챗봇의 대화 기록을 저장하는 테이블 설계다. 세션과 메시지를 나누고, 일정 같은 중요 정보는 세션의 메타데이터에, 긴 대화의 요약은 별도 테이블에 저장한다. SQLAlchemy 모델과 요약 함수, 메타데이터 방식의 한계를 함께 정리한다."
 published: 2024-11-17
-modified: 2024-11-17
+modified: 2026-12-26
 ---
-## 효율적인 Chat History 저장과 확장 가능한 구조 설계
+챗봇을 설계하다가 채팅 기록을 저장하는 방식을 고민하게 됐다. 대화를 세션(Chat Session)과 메시지(Chat Messages)로 나눠 저장하고, 중요 정보와 요약을 더하는 구조로 정했다. 일반적인 챗봇과 카카오톡 봇에서 함께 쓰는 것을 염두에 둔 설계다.
 
-챗봇을 설계하다, 기본적인 채팅 기록 저장 방식에 대해 고민하게 되었다. 일반적으로 채팅 기록을 저장하는 방법은 **Chat Session**과 **Chat Messages**로 나눌 수 있다. 기본적인 저장 방식에 추가로 고려한 기능, 이를 구현하기 위한 구조, 그리고 일반적인 챗봇과 카카오톡 봇 모두에 적합한 설계를 정리해 보았다.
+## 저장 구조
 
+```mermaid
+flowchart TB
+    U["users"] -->|1:N| S["chat_sessions: 대화 단위와 메타데이터"]
+    S -->|1:N| M["chat_messages: 발신자, 내용, 시각"]
+    S -->|1:N| Y["chat_summaries: 기간별 요약"]
+```
 
-### 기본적인 Chat History 저장 방법
-#### 1. Chat Session
-- 채팅 세션 단위로 저장
-- 각 세션은 시작 시간, 참여자, 그리고 채팅방에 대한 내용을 포함
-- ex) 사용자와 봇 간의 대화는 하나의 세션으로 기록
+세션은 사용자와 봇의 대화 한 묶음이다. 시작 시간과 참여자, 채팅방 정보를 담는다. 메시지는 하나씩 독립된 행으로 저장하고, 세션 ID를 외래 키로 두어 어느 세션에 속하는지 연결한다.
 
-#### 2. Chat Messages
-- 각 메시지를 독립적으로 저장
-- 메시지는 대화의 흐름을 기록하며, 발신자(사용자 또는 봇), 내용, 타임스탬프 등의 정보를 기록
-- 세션 ID를 외래 키로 사용해, 각 메시지가 어떤 세션에 속해 있는지 명확히 연결
+여기에 다음 기능을 추가하고 싶었다.
 
-### 추가 기능
+- 메타데이터 관리: 일정, 준비물 같은 중요 정보를 세션에 저장한다. 대화 중 일정이 언급되면 자동으로 뽑아 추가한다.
+- 요약: 메시지가 많아지면 이전 메시지를 요약해 기록을 짧게 유지한다.
+- 기억: 사용자가 기억해 달라고 한 정보를 저장해 뒤에 이어지는 대화에서 쓴다. “내가 22일에 회의가 있다고 했지?” 같은 질문에 답하기 위해서다.
 
-기본적인 저장 방식 외에도, 효율적이고 확장 가능한 구조를 위해 다음과 같은 기능을 추가하고 싶었다.
-
-#### 1. 메타데이터 관리
-
-- 각 세션에 메타데이터를 추가하여 요약, 중요 정보, 일정, 준비물 등을 저장할 수 있도록 설계
-	- ex) 대화 중 중요한 일정이 언급되면 이를 자동으로 추출해 메타데이터에 추가
-
-#### 2. 요약 기능
-
-- 메시지가 많아질 경우, 이전 메시지를 요약해 세션에 저장하여 대화 기록을 간결하게 관리
-- 요약은 세션의 메타데이터로 저장되며, 필요할 때 이를 참조
-
-#### 3. 기억 기능
-
-- 사용자가 특정 정보를 기억해 달라고 요청할 경우, 이를 메타데이터에 추가하여 후속 대화에서 활용할 수 있도록 기록
-	- ex) “내가 22일에 회의가 있다고 했지?“라는 질문에 대답할 수 있도록 저장된 정보를 활용
-
-## 구현을 위한 DB 테이블 구조
-
-### Chat Session
+## Chat Session
 
 ```python
 class ChatSession(Base):
@@ -61,15 +43,17 @@ class ChatSession(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
     description = Column(JSON, nullable=True)  # 대화 세션에 대한 간단 정보
-    metadata = Column(JSON, nullable=True)  # 일정, 준비물, 중요 정보 등 추가 정보
+    session_metadata = Column("metadata", JSON, nullable=True)  # 일정, 준비물, 중요 정보 등 추가 정보
     start_time = Column(DateTime(timezone=True), server_default=func.now())
 ```
 
-> metadata 필드에 다수의 중요 데이터를 저장할 수 있도록 설계. agent에게 이를 활용법을 tool로 줄 예정인데 잘 할지는 테스트 해봐야 함
+SQLAlchemy의 선언형 모델에서 `metadata`는 예약된 이름이라 2.0에서 속성 이름으로 쓰면 `InvalidRequestError`가 난다. 속성은 `session_metadata`로 두고 컬럼 이름만 `metadata`로 [지정한다](https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html#naming-declarative-mapped-columns-explicitly).
 
-#### 사용 사례
+메타데이터는 Agent가 도구로 읽고 쓰게 할 예정이다. Agent가 이 도구를 잘 쓸지는 테스트해 봐야 한다.
 
-#### 대화 내용
+### 메타데이터 저장 예
+
+아래 대화에서 일정과 할 일을 뽑는다.
 
 ```
 User: 우리 22일에 프로젝트 발표 있어.
@@ -78,8 +62,6 @@ User: 회의실 1이야.
 Bot: 알겠습니다. 준비물이나 역할을 추가하시겠어요?
 User: 발표 자료는 내가 준비하고, 회의실 예약은 김팀장님이 맡아줘.
 ```
-
-#### 메타데이터 저장 정보
 
 ```
 {
@@ -107,10 +89,21 @@ User: 발표 자료는 내가 준비하고, 회의실 예약은 김팀장님이 
 }
 ```
 
-> 고려사항: 다수의 일정과 관련 데이터를 metadata로 충분히 관리할 수 있다. 다만, 데이터가 매우 많아지거나 일정/준비물 중심의 대규모 처리가 필요해지면 테이블 분리를 고려해야 한다. 
+예시의 `time` 값은 대화에 나오지 않는다. 실제로 저장할 때는 대화에 없는 값을 비워 두어야 잘못된 일정을 기억하지 않는다.
 
+일정을 추가할 때는 기존 딕셔너리를 수정하지 말고 새 딕셔너리를 대입한다. 일반 `JSON` 컬럼은 안쪽 값만 바꾸면 변경을 감지하지 못해 저장되지 않는다.
 
-### Chat Messages
+```python
+data = chat_session.session_metadata or {}
+chat_session.session_metadata = {
+    **data,
+    "schedules": [*data.get("schedules", []), new_schedule],
+}
+```
+
+일정과 관련 데이터가 많지 않으면 메타데이터로 충분히 관리할 수 있다. 데이터가 매우 많아지거나 일정, 준비물을 중심으로 대량 처리해야 하면 테이블 분리를 고려해야 한다.
+
+## Chat Messages
 
 ```python
 class ChatMessage(Base):
@@ -124,10 +117,9 @@ class ChatMessage(Base):
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
 ```
 
+## Chat Summary
 
-### Chat Summary
-
-위 중요사항들과 같이 metadata에 간단하게 저장할 수 있지만, chat summary의 경우는 모든 챗에 적용할 수 있기에 테이블로 따로 구현하였다.
+요약도 메타데이터에 넣을 수 있지만, 일정과 달리 모든 대화에 생기므로 별도 테이블로 만들었다. 요약한 메시지의 시작과 종료 시간을 함께 저장해 어느 구간의 요약인지 알 수 있다.
 
 ```python
 class ChatSummary(Base):
@@ -141,8 +133,9 @@ class ChatSummary(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())  # 요약 생성 시간
 ```
 
+### 요약 생성
 
-#### 요약 함수 예시
+메시지가 `message_limit`에 이르면 오래된 메시지부터 그만큼 요약하고, 원본은 삭제하거나 요약했다고 표시한다. `db`는 SQLAlchemy 세션이고 `summarize_text`는 LLM으로 요약하는 함수다.
 
 ```python
 def summarize_chat(session_id, message_limit=100):
@@ -172,10 +165,13 @@ def summarize_chat(session_id, message_limit=100):
         db.commit()
 ```
 
+원본을 처리하는 방식에 따라 필요한 작업이 다르다.
 
-#### 데이터 흐름 요약
-1. **채팅 메시지 저장**: 새로운 메시지가 들어오면 ChatMessage에 저장.
-2. **요약 조건 확인**:  메시지 수가 일정 개수를 초과하거나 시간이 경과하면 요약 생성
-3. **요약 데이터 저장**: 별도 테이블(ChatSummary)에 저장하거나 ChatSession.metadata에 누적
-4. **원본 메시지 관리**: 요약된 메시지는 삭제하거나 플래그로 처리해 데이터 크기 최소화
+- 삭제: 저장량이 줄지만 사용자가 이전 대화를 다시 볼 수 없고, 요약이 틀려도 원본으로 확인할 수 없다.
+- 표시: `ChatMessage`에 `is_summarized` 컬럼을 추가하고, 메시지를 조회할 때 표시되지 않은 것만 가져와야 한다. 그러지 않으면 같은 메시지를 다시 요약한다.
 
+개수 대신 경과 시간을 기준으로 요약할 수도 있다. 위 함수는 개수만 확인한다.
+
+## 이어지는 글
+
+저장소를 고르는 기준은 [[2024-11-25-Modular RAG - RDBMS vs NoSQL|RDBMS와 NoSQL 선택]]에서, 대화방 안팎의 기억을 나누는 방법은 [[2024-12-22-Modular RAG - Short Term, Long Term Memory|단기 기억과 장기 기억]]에서 다룬다.

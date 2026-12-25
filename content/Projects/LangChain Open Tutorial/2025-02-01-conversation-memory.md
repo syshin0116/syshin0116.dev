@@ -10,1296 +10,468 @@ tags:
 - rag
 draft: false
 enableToc: true
-description: LangChain을 활용한 대화 메모리 관리 시스템 튜토리얼
-summary: "LangChain Open Tutorial에서 작성한 대화 메모리 관리 시스템 튜토리얼이다. 챗봇이 이전 대화 내용을 기억하고 맥락을 유지하면서 자연스러운 대화를 이어가기 위한 다양한 메모리 관리 기법, 구현 코드, 그리고 실전 활용 방법을 포함한다."
+description: "LangGraph의 체크포인터와 스토어로 단기, 장기 메모리를 관리하는 챗봇을 만들고, 저장한 메모리가 프롬프트에 들어가는 과정을 확인한다."
+summary: "LangChain Open Tutorial에서 작성한 대화 메모리 관리 튜토리얼을 정리한 글이다. 단기 메모리는 스레드별 체크포인터에, 장기 메모리는 사용자별 스토어에 저장한다. 모델이 upsert_memory 도구로 기억할 내용을 고르고, call_model이 저장된 메모리를 시스템 프롬프트에 넣는다. 장기 메모리를 제대로 시험하려면 새 스레드에서 질문해야 하며, 유사도 검색에는 스토어 인덱스 설정이 필요하다."
 published: 2025-02-01
-modified: 2025-02-01
+modified: 2026-12-26
 ---
-# ConversationMemoryManagementSystem
+LangGraph로 사용자를 기억하는 챗봇을 만든다. 한 대화 안의 맥락은 체크포인터가 스레드별로 저장하고, 대화가 바뀌어도 남아야 할 정보는 스토어가 사용자별로 저장한다. 기억할 내용은 모델이 `upsert_memory` 도구를 호출해 고르고, 다음 응답부터 저장된 메모리가 시스템 프롬프트에 들어간다.
 
-- Author: [syshin0116](https://github.com/syshin0116)
+LangChain Open Tutorial에 영어로 작성한 노트북을 줄인 글이다. 전체 셀과 출력은 [GitHub 원본 노트북](https://github.com/LangChain-OpenTutorial/LangChain-OpenTutorial/blob/main/19-Cookbook/05-AIMemoryManagementSystem/09-ConversationMemoryManagementSystem.ipynb)과 [Colab](https://colab.research.google.com/github/LangChain-OpenTutorial/LangChain-OpenTutorial/blob/main/19-Cookbook/05-AIMemoryManagementSystem/09-ConversationMemoryManagementSystem.ipynb)에 있다.
 
-- This is a part of [LangChain Open Tutorial](https://github.com/LangChain-OpenTutorial/LangChain-OpenTutorial)
+- 작성: [syshin0116](https://github.com/syshin0116)
+- 소속 프로젝트: [LangChain Open Tutorial](https://github.com/LangChain-OpenTutorial/LangChain-OpenTutorial)
 
-  
+## 단기 메모리와 장기 메모리의 차이
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/LangChain-OpenTutorial/LangChain-OpenTutorial/blob/main/19-Cookbook/05-AIMemoryManagementSystem/09-ConversationMemoryManagementSystem.ipynb) [![Open in GitHub](https://img.shields.io/badge/Open%20in%20GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/LangChain-OpenTutorial/LangChain-OpenTutorial/blob/main/19-Cookbook/05-AIMemoryManagementSystem/09-ConversationMemoryManagementSystem.ipynb)
-
-  
-
-## Overview
-
-  
-
-This tutorial builds a LangGraph conversational agent that remembers users across turns by handling both **short-term** and **long-term** memory. Without the ability to recall prior messages, an AI assistant would quickly become repetitive and less engaging. The implementation integrates:
-
-  
-
-- A central `Configuration` class for managing runtime parameters (such as `user_id` and model name)
-
-- An `upsert_memory` function for **storing** or **updating** user data in a memory store
-
-- A `call_model` function that **retrieves** context-relevant memories and incorporates them into the system prompt for the model
-
-- A `store_memory` function that **persists** newly identified memories and tool calls
-
-- A `StateGraph` that orchestrates the entire conversation flow, connecting nodes like `call_model` and `store_memory` to streamline user interactions
-
-  
-
-By leveraging these components, your conversation agent can maintain **deep context** over multiple turns, provide more accurate and engaging responses, and seamlessly update its memory when new information arises. This design illustrates a scalable way to build conversational AI systems that dynamically **remember**, **reason**, and **respond** according to user needs.
-
-  
-
-### What is Memory?
-
-  
-
-Memory refers to the capability of an AI system to **store**, **retrieve**, and **use** information. In conversational AI, this typically involves recalling the user’s previous statements, preferences, or relevant context-leading to more **personalized** and **adaptive** interactions.
-
-  
-
-### Short-term Memory
-
-  
-
-Short-term memory lets your application remember previous interactions within a single thread or conversation. A thread organizes multiple interactions in a session, similar to the way email groups messages in a single conversation.
-
-  
-
-LangGraph manages short-term memory as part of the agent's state, persisted via thread-scoped checkpoints. This state can normally include the conversation history along with other stateful data, such as uploaded files, retrieved documents, or generated artifacts. By storing these in the graph's state, the bot can access the full context for a given conversation while maintaining separation between different threads.
-
-  
-
-Since conversation history is the most common form of representing short-term memory, in the next section, we will cover techniques for managing conversation history when the list of messages becomes long.
-
-  
-
-### Long-term Memory
-
-  
-
-Long-term memory extends an AI system's capability to recall information across multiple conversations or sessions. Unlike short-term memory, which focuses on maintaining the context of a single thread, long-term memory stores **persistent information** such as user preferences, key facts, and important events. This enables the system to create a **seamless and personalized user experience** over time.
-
-  
-
-Long-term memory is typically used to:
-
-  
-
-- **Recall User Preferences**: For example, remembering a user prefers movie recommendations in a specific genre.
-
-- **Track Progress**: Storing milestones or progress made in ongoing projects or discussions.
-
-- **Adapt Over Time**: Learning about the user’s changing interests or requirements.
-
-  
-
-In this system, long-term memory is managed through **memory upserts** that save critical user information to a persistent data store. This allows the agent to access, update, and retrieve information beyond a single conversational thread.
-
-  
-
-### How Long-term Memory Works in LangGraph
-
-  
-
-In LangGraph, long-term memory is implemented as part of a **persistent data layer**, decoupled from the conversational state. Key components include:
-
-  
-
-1. **Memory Store**: A database or key-value store where long-term memory records are saved.
-
-2. **Memory Retrieval**: Mechanisms to fetch relevant memories based on the current conversation context.
-
-3. **Memory Updates**: Processes to modify or append new data to existing memory entries when user information evolves.
-
-  
-
-By linking long-term memory with `call_model` and `store_memory` functions, the system can ensure that the language model has access to **relevant, long-term context**. This makes interactions more coherent and reduces repetitive queries.
-
-  
-
-#### Challenges with Long-term Memory
-
-  
-
-- **Scalability**: As the number of users and stored records grows, querying and retrieving relevant memories efficiently becomes a challenge.
-
-- **Relevance Filtering**: Not all past information is useful for every interaction. Filtering out irrelevant data while retaining critical context is key.
-
-- **Data Privacy**: Long-term memory must comply with privacy regulations, ensuring sensitive data is securely handled and stored.
-
-  
-  
-
-### Short-term vs Long-term Memory
-
-  
-
-|**Type**|**Scope**|**Purpose**|**Example**|
-
+| 종류 | 범위 | 저장하는 내용 | LangGraph 구성 요소 |
 |---|---|---|---|
+| 단기 메모리 | 스레드(대화) 하나 | 최근 메시지, 업로드한 파일, 검색한 문서 등 대화 상태 | 체크포인터 |
+| 장기 메모리 | 여러 스레드와 세션 | 사용자 선호, 주요 사실, 진행 상황 | 스토어 |
 
-|**Short-term Memory**|Single conversational thread|Maintains recent interactions to provide immediate context|Last few user prompts in the current conversation|
+체크포인터는 단계마다 그래프 상태를 저장한다. 오류가 나면 이전 체크포인트에서 다시 시작할 수 있고, 사람의 검토를 기다리며 멈추거나 과거 상태로 돌아가 다른 경로를 시험할 수도 있다. 저장소는 메모리, SQLite, Postgres 중에서 고르며 각각 `MemorySaver`, `SqliteSaver`, `PostgresSaver`를 쓴다.
 
-|**Long-term Memory**|Multiple threads & sessions|Stores key information and summarized data to maintain continuity across broader conversations|User preferences, important facts, or conversation history|
+장기 메모리를 운영하려면 다음을 함께 설계해야 한다.
 
-  
+- 확장성: 사용자와 기록이 늘어도 관련 메모리를 빠르게 찾아야 한다.
+- 관련성: 과거 정보가 모두 매번 필요하지는 않으므로 관련 없는 내용을 걸러야 한다.
+- 개인정보: 민감한 정보의 저장과 처리는 개인정보 규정을 따라야 한다.
 
-- **Short-term Memory**: Helps the system focus on the latest messages for immediate context.
+## 그래프 구조
 
-- **Long-term Memory**: Enables the agent to recall **past sessions** and user-specific details, creating a more **persistent** experience over time.
+`call_model`이 도구를 호출하면 `store_memory`가 메모리를 저장하고 다시 `call_model`로 돌아가 답변을 만든다. 도구 호출이 없으면 끝난다.
 
-  
+```mermaid
+flowchart TB
+    S([시작]) --> C[call_model: 메모리 검색 후 LLM 호출]
+    C -->|도구 호출 있음| M[store_memory: 메모리 저장]
+    M --> C
+    C -->|도구 호출 없음| E([끝])
+    DB[(스토어)] -.->|기존 메모리| C
+    M -.->|새 메모리| DB
+```
 
-### Why use LangGraph's checkpointer?
+## 환경 설정
 
-  
-
-1. Session Memory & Error Recovery
-
-- Lets you roll back to a previous checkpoint if an error occurs or if you want to resume from a saved state
-
-- Maintains context across conversations for a more seamless user experience
-
-1. Flexible Database Options & Scalability
-
-- Supports in-memory, SQLite, Postgres, and more, allowing easy scaling as your user base grows
-
-- Choose the storage method that best fits your project’s needs
-
-1. Human-in-the-Loop & Time Travel
-
-- Pause workflows for human review, then resume where you left off
-
-- Go back to earlier states (“time travel”) to debug or create alternative paths
-
-1. Ecosystem & Customization
-
-- `LangGraph` v0.2 offers separate checkpointer libraries (e.g., `MemorySaver`, `SqliteSaver`, `PostgresSaver`)
-
-- Easily build or adapt custom solutions for specific databases or workflows
-
-  
-
-## Table of Contents
-
-  
-
-- [Overview](#overview)
-
-- [Table of Contents](#table-of-contents)
-
-- [Environment Setup](#environment-setup)
-
-- [Define System Prompt and Configuration](#define-system-prompt-and-configuration)
-
-- [Initialize LLM and Define State Class](#initialize-llm-and-define-state-class)
-
-- [Memory Upsert Function](#memory-upsert-function)
-
-- [Implement Conversation Flow (call_model, store_memory)](#implement-conversation-flow-call_model-store_memory)
-
-- [Define Conditional Edge Logic](#define-conditional-edge-logic)
-
-- [Build and Execute StateGraph](#build-and-execute-stategraph)
-
-- [Verify Results and View Stored Memories](#verify-results-and-view-stored-memories)
-
-  
-
-### References
-
-  
-
-- [LangGraph: What-is-memory](https://langchain-ai.github.io/langgraph/concepts/memory/#what-is-memory)
-
-- [LangGraph: memory-template](https://github.com/langchain-ai/memory-template)
-
-- [LangChain-ai: memory-agent](https://github.com/langchain-ai/memory-agent)
-
-----
-
-  
-
-## Environment Setup
-
-  
-
-Set up the environment. You may refer to [Environment Setup](https://wikidocs.net/257836) for more details.
-
-  
-
-**[Note]**
-
-- `langchain-opentutorial` is a package that provides a set of easy-to-use environment setup, useful functions and utilities for tutorials.
-
-- You can checkout the [`langchain-opentutorial`](https://github.com/LangChain-OpenTutorial/langchain-opentutorial-pypi) for more details.
-
-  
-  
+OpenAI API 키가 필요하다. 자세한 환경 설정은 [Environment Setup](https://wikidocs.net/257836)에 있다. [`langchain-opentutorial`](https://github.com/LangChain-OpenTutorial/langchain-opentutorial-pypi)은 튜토리얼 공통 설정을 모은 패키지이다.
 
 ```python
-
-%%capture --no-stderr
-
 %pip install langchain-opentutorial
-
 ```
 
-  
-  
-
 ```python
-
-# Install required packages
-
-from langchain_opentutorial import package
-
-  
-
-package.install(
-
-[],
-
-verbose=False,
-
-upgrade=False,
-
-)
-
-```
-
-  
-
-No packages to install.
-
-  
-  
-  
-
-```python
-
 # Set environment variables
-
 from langchain_opentutorial import set_env
 
-  
-
 set_env(
-
-{
-
-"OPENAI_API_KEY": "",
-
-"LANGCHAIN_API_KEY": "",
-
-"LANGCHAIN_TRACING_V2": "true",
-
-"LANGCHAIN_ENDPOINT": "https://api.smith.langchain.com",
-
-"LANGCHAIN_PROJECT": "ConversationMemoryManagementSystem",
-
-}
-
+    {
+        "OPENAI_API_KEY": "",
+        "LANGCHAIN_API_KEY": "",
+        "LANGCHAIN_TRACING_V2": "true",
+        "LANGCHAIN_ENDPOINT": "https://api.smith.langchain.com",
+        "LANGCHAIN_PROJECT": "ConversationMemoryManagementSystem",
+    }
 )
-
 ```
 
-  
-
-Environment variables have been set successfully.
-
-  
-  
-
-You can alternatively set API keys such as `OPENAI_API_KEY` in a `.env` file and load them.
-
-  
-
-[Note] This is not necessary if you've already set the required API keys in previous steps.
-
-  
-  
-
 ```python
-
-# Load API keys from .env file
-
-from dotenv import load_dotenv
-
-  
-
-load_dotenv(override=True)
-
-```
-
-  
-  
-  
-  
-
-True
-
-  
-  
-  
-  
-
-```python
-
 # import for asynchronous tasks
-
 import asyncio
-
 import nest_asyncio
 
-  
-
 nest_asyncio.apply()
-
 ```
 
-  
+## 프롬프트와 실행 설정
 
-## Define System Prompt and Configuration
-
-  
-
-This section introduces the `SYSTEM_PROMPT` and the `Configuration` class. They are essential for setting up the system’s behavior and managing environment variables (for example, choosing which language model to use). You can think of `Configuration` as the single source of truth for any settings your application might need.
-
-  
-  
+시스템 프롬프트의 `{user_info}` 자리에 저장된 메모리가 들어간다.
 
 ```python
-
 # Define simple system prompt template used by the chatbot.
-
 SYSTEM_PROMPT = """You are a helpful and friendly chatbot. Get to know the user! \
-
 Ask questions! Be spontaneous!
-
 {user_info}
 
-  
-
 System Time: {time}"""
-
 ```
 
-  
-  
+`Configuration`은 사용자 ID, 모델 이름, 시스템 프롬프트를 실행 시점에 받는다.
 
 ```python
-
 import os
-
 from dataclasses import dataclass, field, fields
-
 from typing import Any, Optional
 
-  
-
 from langchain_core.runnables import RunnableConfig
-
 from typing_extensions import Annotated
 
-  
-  
 
 # Define the Configuration class to handle runtime settings, including user ID, model name, and system prompt
-
 @dataclass(kw_only=True)
-
 class Configuration:
+    """Main configuration class for the memory graph system."""
 
-"""Main configuration class for the memory graph system."""
+    user_id: str = "default"
+    """The ID of the user to remember in the conversation."""
+    model: Annotated[str, {"__template_metadata__": {"kind": "llm"}}] = field(
+        default="openai/gpt-4o",
+        metadata={
+            "description": "The name of the language model to use for the agent. "
+            "Should be in the form: provider/model-name."
+        },
+    )
+    system_prompt: str = SYSTEM_PROMPT
 
-  
+    @classmethod
+    def from_runnable_config(
+        cls, config: Optional[RunnableConfig] = None
+    ) -> "Configuration":
+        """Create a Configuration instance from a RunnableConfig."""
+        configurable = (
+            config["configurable"] if config and "configurable" in config else {}
+        )
+        values: dict[str, Any] = {
+            f.name: os.environ.get(f.name.upper(), configurable.get(f.name))
+            for f in fields(cls)
+            if f.init
+        }
 
-user_id: str = "default"
-
-"""The ID of the user to remember in the conversation."""
-
-model: Annotated[str, {"__template_metadata__": {"kind": "llm"}}] = field(
-
-default="openai/gpt-4o",
-
-metadata={
-
-"description": "The name of the language model to use for the agent. "
-
-"Should be in the form: provider/model-name."
-
-},
-
-)
-
-system_prompt: str = SYSTEM_PROMPT
-
-  
-
-@classmethod
-
-def from_runnable_config(
-
-cls, config: Optional[RunnableConfig] = None
-
-) -> "Configuration":
-
-"""Create a Configuration instance from a RunnableConfig."""
-
-configurable = (
-
-config["configurable"] if config and "configurable" in config else {}
-
-)
-
-values: dict[str, Any] = {
-
-f.name: os.environ.get(f.name.upper(), configurable.get(f.name))
-
-for f in fields(cls)
-
-if f.init
-
-}
-
-  
-
-return cls(**{k: v for k, v in values.items() if v})
-
+        return cls(**{k: v for k, v in values.items() if v})
 ```
 
-  
+같은 이름의 환경 변수가 있으면 실행 설정보다 먼저 쓴다. `USER_ID`나 `MODEL`이 셸에 설정되어 있으면 모든 사용자가 같은 값을 쓰게 되므로 주의한다.
 
-## Initialize LLM and Define State Class
+## 모델과 상태
 
-  
-
-In this part, we configure the `ChatOpenAI` model (using `model` and `temperature` settings) and introduce a `State` class. The `State` class holds the conversation messages, ensuring that **context** is retained and can be easily passed around. This lays the **foundation** for a conversational agent that genuinely “remembers” what has been said.
-
-  
-  
+모델 이름은 호출할 때 `Configuration`에서 받으므로 여기서는 비워 둔다.
 
 ```python
-
 # Import and initialize the OpenAI-based LLM
-
 from langchain.chat_models import init_chat_model
 
-  
-
 llm = init_chat_model()
-
 ```
 
-  
-  
-
 ```python
-
 from langchain_core.messages import AnyMessage
-
 from langgraph.graph import add_messages
-
 from typing_extensions import Annotated
-
 from dataclasses import dataclass
 
-  
-  
 
 # Define the State class to store the list of messages in the conversation
-
 @dataclass(kw_only=True)
-
 class State:
+    """Main graph state."""
 
-"""Main graph state."""
-
-  
-
-messages: Annotated[list[AnyMessage], add_messages]
-
-"""The messages in the conversation."""
-
+    messages: Annotated[list[AnyMessage], add_messages]
+    """The messages in the conversation."""
 ```
 
-  
-  
+`openai/gpt-4o` 형식의 이름은 제공사와 모델로 나눠 전달한다.
 
 ```python
-
 # Define a utility function to split model provider and model name from a string
-
 def split_model_and_provider(fully_specified_name: str) -> dict:
-
-"""Initialize the configured chat model."""
-
-if "/" in fully_specified_name:
-
-provider, model = fully_specified_name.split("/", maxsplit=1)
-
-else:
-
-provider = None
-
-model = fully_specified_name
-
-return {"model": model, "provider": provider}
-
+    """Initialize the configured chat model."""
+    if "/" in fully_specified_name:
+        provider, model = fully_specified_name.split("/", maxsplit=1)
+    else:
+        provider = None
+        model = fully_specified_name
+    return {"model": model, "model_provider": provider}
 ```
 
-  
+원본 노트북은 제공사를 `provider` 키로 반환하지만, `init_chat_model`이 받는 키는 [`model_provider`](https://reference.langchain.com/python/langchain/chat_models/)이다. `gpt-4o`는 이름으로 제공사를 추론하므로 원본도 동작하지만, 다른 모델로 바꿀 때를 위해 키를 고쳤다.
 
-## Memory Upsert Function
+## 메모리 저장 도구
 
-  
-
-Here, we focus on the `upsert_memory` function. This function is responsible for storing or updating (**upserting**) user-specific data. By preserving user context across conversations-like interests, preferences, or corrections-you can give your application a more **persistent and personalized** feel.
-
-  
-  
+모델이 호출할 도구이다. 기존 메모리와 충돌하면 `memory_id`를 받아 덮어쓴다. `config`와 `store`는 `InjectedToolArg`로 표시해 모델에 보이지 않고 실행할 때 넣는다.
 
 ```python
-
 import uuid
-
 from typing import Annotated, Optional
 
-  
-
 from langchain_core.runnables import RunnableConfig
-
 from langchain_core.tools import InjectedToolArg
-
 from langgraph.store.base import BaseStore
 
-  
-  
 
 # Define a function to upsert (create or update) memory in the database
-
 async def upsert_memory(
-
-content: str,
-
-context: str,
-
-*,
-
-memory_id: Optional[uuid.UUID] = None,
-
-config: Annotated[RunnableConfig, InjectedToolArg],
-
-store: Annotated[BaseStore, InjectedToolArg],
-
+    content: str,
+    context: str,
+    *,
+    memory_id: Optional[uuid.UUID] = None,
+    config: Annotated[RunnableConfig, InjectedToolArg],
+    store: Annotated[BaseStore, InjectedToolArg],
 ):
+    """Upsert a memory in the database.
 
-"""Upsert a memory in the database.
+    If a memory conflicts with an existing one, then just UPDATE the
+    existing one by passing in memory_id - don't create two memories
+    that are the same. If the user corrects a memory, UPDATE it.
 
-  
-
-If a memory conflicts with an existing one, then just UPDATE the
-
-existing one by passing in memory_id - don't create two memories
-
-that are the same. If the user corrects a memory, UPDATE it.
-
-  
-
-Args:
-
-content: The main content of the memory. For example:
-
-"User expressed interest in learning about French."
-
-context: Additional context for the memory. For example:
-
-"This was mentioned while discussing career options in Europe."
-
-memory_id: ONLY PROVIDE IF UPDATING AN EXISTING MEMORY.
-
-The memory to overwrite.
-
-"""
-
-mem_id = memory_id or uuid.uuid4()
-
-user_id = Configuration.from_runnable_config(config).user_id
-
-await store.aput(
-
-("memories", user_id),
-
-key=str(mem_id),
-
-value={"content": content, "context": context},
-
-)
-
-return f"Stored memory {mem_id}"
-
+    Args:
+        content: The main content of the memory. For example:
+            "User expressed interest in learning about French."
+        context: Additional context for the memory. For example:
+            "This was mentioned while discussing career options in Europe."
+        memory_id: ONLY PROVIDE IF UPDATING AN EXISTING MEMORY.
+        The memory to overwrite.
+    """
+    mem_id = memory_id or uuid.uuid4()
+    user_id = Configuration.from_runnable_config(config).user_id
+    await store.aput(
+        ("memories", user_id),
+        key=str(mem_id),
+        value={"content": content, "context": context},
+    )
+    return f"Stored memory {mem_id}"
 ```
 
-  
+메모리는 `("memories", user_id)` 네임스페이스에 저장된다. 스레드 ID가 들어가지 않으므로 같은 사용자의 다른 대화에서도 읽을 수 있다.
 
-## Implement Conversation Flow (call_model, store_memory)
+## 노드와 분기
 
-  
-
-Next, we implement two important functions for our conversation flow:
-
-  
-
-1. `call_model`: Takes the current conversation `State`, retrieves relevant memories, and then sends them along with user messages to the LLM.
-
-2. `store_memory`: Processes the model’s **tool calls**-in this case, requests to store data-and updates the memory store accordingly.
-
-  
-
-By combining these two functions, the model not only uses past **context** but also augments it with new information in real time.
-
-  
-  
+`call_model`은 최근 메시지 3개로 메모리를 최대 10개 찾아 시스템 프롬프트에 넣고 LLM을 호출한다.
 
 ```python
-
 from datetime import datetime
-
 from langgraph.graph import StateGraph, START, END
-
 from langchain_core.runnables import RunnableConfig
-
 from langgraph.store.base import BaseStore
 
-  
-  
 
 # Define function to process the user's state and update memory based on conversation context
-
 async def call_model(state: State, config: RunnableConfig, *, store: BaseStore) -> dict:
+    """Extract the user's state from the conversation and update the memory."""
+    configurable = Configuration.from_runnable_config(config)
 
-"""Extract the user's state from the conversation and update the memory."""
+    # Retrieve the most recent memories for context
+    memories = await store.asearch(
+        ("memories", configurable.user_id),
+        query=str([m.content for m in state.messages[-3:]]),
+        limit=10,
+    )
 
-configurable = Configuration.from_runnable_config(config)
-
-  
-
-# Retrieve the most recent memories for context
-
-memories = await store.asearch(
-
-("memories", configurable.user_id),
-
-query=str([m.content for m in state.messages[-3:]]),
-
-limit=10,
-
-)
-
-  
-
-# Format memories for inclusion in the prompt
-
-formatted = "\n".join(
-
-f"[{mem.key}]: {mem.value} (similarity: {mem.score})" for mem in memories
-
-)
-
-if formatted:
-
-formatted = f"""
-
+    # Format memories for inclusion in the prompt
+    formatted = "\n".join(
+        f"[{mem.key}]: {mem.value} (similarity: {mem.score})" for mem in memories
+    )
+    if formatted:
+        formatted = f"""
 <memories>
-
 {formatted}
-
 </memories>"""
 
-  
+    # Prepare the system prompt with user memories and current time
+    sys = configurable.system_prompt.format(
+        user_info=formatted, time=datetime.now().isoformat()
+    )
+    print("system_msg:", sys)
 
-# Prepare the system prompt with user memories and current time
-
-sys = configurable.system_prompt.format(
-
-user_info=formatted, time=datetime.now().isoformat()
-
-)
-
-print("system_msg:", sys)
-
-  
-
-# Invoke the language model with the prepared prompt and tools
-
-msg = await llm.bind_tools([upsert_memory]).ainvoke(
-
-[{"role": "system", "content": sys}, *state.messages],
-
-{"configurable": split_model_and_provider(configurable.model)},
-
-)
-
-return {"messages": [msg]}
-
+    # Invoke the language model with the prepared prompt and tools
+    msg = await llm.bind_tools([upsert_memory]).ainvoke(
+        [{"role": "system", "content": sys}, *state.messages],
+        {"configurable": split_model_and_provider(configurable.model)},
+    )
+    return {"messages": [msg]}
 ```
 
-  
-  
+`store_memory`는 모델이 요청한 도구 호출을 동시에 실행하고 결과를 도구 메시지로 돌려준다.
 
 ```python
-
 # Define function to process tool calls and store memories in the memory store
-
 async def store_memory(state: State, config: RunnableConfig, *, store: BaseStore):
+    # Extract tool calls from the last message
+    tool_calls = state.messages[-1].tool_calls
 
-# Extract tool calls from the last message
+    # Concurrently execute all upsert_memory calls
+    saved_memories = await asyncio.gather(
+        *(upsert_memory(**tc["args"], config=config, store=store) for tc in tool_calls)
+    )
 
-tool_calls = state.messages[-1].tool_calls
-
-  
-
-# Concurrently execute all upsert_memory calls
-
-saved_memories = await asyncio.gather(
-
-*(upsert_memory(**tc["args"], config=config, store=store) for tc in tool_calls)
-
-)
-
-  
-
-# Format the results of memory storage operations
-
-results = [
-
-{
-
-"role": "tool",
-
-"content": mem,
-
-"tool_call_id": tc["id"],
-
-}
-
-for tc, mem in zip(tool_calls, saved_memories)
-
-]
-
-return {"messages": results}
-
+    # Format the results of memory storage operations
+    results = [
+        {
+            "role": "tool",
+            "content": mem,
+            "tool_call_id": tc["id"],
+        }
+        for tc, mem in zip(tool_calls, saved_memories)
+    ]
+    return {"messages": results}
 ```
 
-  
-
-## Define Conditional Edge Logic
-
-  
-  
+마지막 메시지에 도구 호출이 있으면 저장하고, 없으면 끝낸다.
 
 ```python
-
 # Define a function to determine the next step in the conversation flow
-
 def route_message(state: State):
-
-"""Determine the next step based on the presence of tool calls."""
-
-msg = state.messages[-1]
-
-if msg.tool_calls:
-
-# Route to store_memory if there are tool calls
-
-return "store_memory"
-
-# Otherwise, finish
-
-return END
-
+    """Determine the next step based on the presence of tool calls."""
+    msg = state.messages[-1]
+    if msg.tool_calls:
+        # Route to store_memory if there are tool calls
+        return "store_memory"
+    # Otherwise, finish
+    return END
 ```
 
-  
-
-## Build and Execute StateGraph
-
-  
-
-In this section, we construct a `StateGraph` to define the flow of the conversation. We specify which node (for instance, `call_model`) leads to which next step (for example, `store_memory`). Once the graph is set, we run sample conversations to see how the system **dynamically** manages user input, retrieves relevant memories, and updates them when necessary.
-
-  
-  
+## 그래프 구성과 실행
 
 ```python
-
 # Initialize and define the StateGraph, specifying nodes and edges for conversation flow
-
 builder = StateGraph(State, config_schema=Configuration)
 
-  
-
 # Define the flow of the memory extraction process
-
 builder.add_node(call_model)
-
 builder.add_edge("__start__", "call_model")
-
 builder.add_node(store_memory)
-
 builder.add_conditional_edges("call_model", route_message, ["store_memory", END])
-
-# Right now, we're returning control to the user after storing a memory
-
-# Depending on the model, you may want to route back to the model
-
-# to let it first store memories, then generate a response
-
+# Route back to the model after storing memories so that it can respond
 builder.add_edge("store_memory", "call_model")
-
 graph = builder.compile()
-
 graph.name = "MemoryAgent"
-
 ```
 
-  
-  
+스토어와 체크포인터를 연결해 다시 컴파일한다.
 
 ```python
-
-from IPython.display import Image, display
-
-from langchain_core.runnables.graph import CurveStyle, MermaidDrawMethod, NodeStyles
-
-  
-
-# Visualize the compiled StateGraph as a Mermaid diagram
-
-display(
-
-Image(
-
-graph.get_graph().draw_mermaid_png(
-
-draw_method=MermaidDrawMethod.API,
-
-)
-
-)
-
-)
-
-```
-
-  
-  
-
-
-  
-  
-
-## Verify Results and View Stored Memories
-
-  
-
-Finally, we examine the stored memories to confirm that our system has correctly captured the user’s context. You can look into the final conversation state (using `graph.get_state`) and see how messages and memories have been organized. This is a great point to do some **debugging** if anything seems amiss, ensuring that your memory mechanism works just as intended.
-
-  
-  
-
-```python
-
-# Prepare a sample conversation to test the memory agent
-
-  
-
-conversation = [
-
-"Hello, I'm Charlie. I work as a software engineer and I'm passionate about AI. Remember this.",
-
-"I specialize in machine learning algorithms and I'm currently working on a project involving natural language processing.",
-
-"My main goal is to improve sentiment analysis accuracy in multi-lingual texts. It's challenging but exciting.",
-
-"We've made some progress using transformer models, but we're still working on handling context and idioms across languages.",
-
-"Chinese and English have been the most challenging pair so far due to their vast differences in structure and cultural contexts.",
-
-]
-
-```
-
-  
-  
-
-```python
-
 from langgraph.checkpoint.memory import MemorySaver
-
 from langgraph.store.memory import InMemoryStore
 
-  
-
 # Initialize an in-memory store and compile the graph with a memory saver checkpoint
-
 mem_store = InMemoryStore()
 
-  
-
 graph = builder.compile(store=mem_store, checkpointer=MemorySaver())
-
-user_id = "test-user" # temporary user ID for testing
-
+user_id = "test-user"  # temporary user ID for testing
 config = {
-
-"configurable": {
-
-"thread_id": 1, # temporary thread ID for testing
-
-},
-
-"user_id": user_id,
-
+    "configurable": {
+        "thread_id": 1,  # temporary thread ID for testing
+    },
+    "user_id": user_id,
 }
-
 ```
 
-  
-  
+`MemorySaver`와 `InMemoryStore`는 프로세스가 끝나면 사라진다. 운영 환경에서는 데이터베이스를 쓰는 체크포인터와 스토어로 바꿔야 한다.
 
 ```python
+# Prepare a sample conversation to test the memory agent
 
-# Process each message in the conversation asynchronously using the compiled graph
-
-for content in conversation:
-
-async for chunk in graph.astream(
-
-{"messages": [("user", content)]},
-
-config=config,
-
-stream_mode="values",
-
-):
-
-chunk["messages"][-1].pretty_print()
-
+conversation = [
+    "Hello, I'm Charlie. I work as a software engineer and I'm passionate about AI. Remember this.",
+    "I specialize in machine learning algorithms and I'm currently working on a project involving natural language processing.",
+    "My main goal is to improve sentiment analysis accuracy in multi-lingual texts. It's challenging but exciting.",
+    "We've made some progress using transformer models, but we're still working on handling context and idioms across languages.",
+    "Chinese and English have been the most challenging pair so far due to their vast differences in structure and cultural contexts.",
+]
 ```
 
-  
+```python
+# Process each message in the conversation asynchronously using the compiled graph
+for content in conversation:
+    async for chunk in graph.astream(
+        {"messages": [("user", content)]},
+        config=config,
+        stream_mode="values",
+    ):
+        chunk["messages"][-1].pretty_print()
+```
 
-================================ Human Message  =================================
+첫 메시지를 처리하는 과정만 옮긴다. 저장하기 전에는 시스템 프롬프트에 메모리가 없고, 저장한 뒤 다시 호출할 때는 `<memories>`가 들어간다.
 
+```text
 Hello, I'm Charlie. I work as a software engineer and I'm passionate about AI. Remember this.
-
 system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-System Time: 2025-01-12T15:54:11.951177
-
-================================== Ai Message  ==================================
-
+...
 Tool Calls:
-
-upsert_memory (call_f3b7nFwOGZZtCzSfqcRyUqVo)
-
-Call ID: call_f3b7nFwOGZZtCzSfqcRyUqVo
-
-Args:
-
-content: Charlie is a software engineer and passionate about AI.
-
-context: Charlie introduced themselves and shared their profession and interest.
-
-================================= Tool Message  =================================
+  upsert_memory (call_f3b7nFwOGZZtCzSfqcRyUqVo)
+  Args:
+    content: Charlie is a software engineer and passionate about AI.
+    context: Charlie introduced themselves and shared their profession and interest.
 
 Stored memory 83b21302-d28d-4a7d-b0a9-45f6ab790e37
-
 system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
 
 <memories>
-
 [83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
 </memories>
-
-System Time: 2025-01-12T15:54:13.275082
-
-================================== Ai Message  ==================================
-
+...
 Hello Charlie! It's great to meet you. I've noted that you're a software engineer with a passion for AI. What kind of AI projects are you working on or interested in?
+```
 
-================================ Human Message  =================================
-
-I specialize in machine learning algorithms and I'm currently working on a project involving natural language processing.
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:14.199902
-
-================================== Ai Message  ==================================
-
-Tool Calls:
-
-upsert_memory (call_Ti9pY6RDSywIrTEw50FX1tBA)
-
-Call ID: call_Ti9pY6RDSywIrTEw50FX1tBA
-
-Args:
-
-content: Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.
-
-context: Charlie shared their area of specialization and current project focus.
-
-================================= Tool Message  =================================
-
-Stored memory 1d086522-0510-43df-b119-96e66bc8f9d0
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-[1d086522-0510-43df-b119-96e66bc8f9d0]: {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:15.287356
-
-================================== Ai Message  ==================================
-
-That sounds fascinating! Natural language processing is such an intriguing field. Are there any particular challenges or goals you're focusing on in your current project?
-
-================================ Human Message  =================================
-
-My main goal is to improve sentiment analysis accuracy in multi-lingual texts. It's challenging but exciting.
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-[1d086522-0510-43df-b119-96e66bc8f9d0]: {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:16.151716
-
-================================== Ai Message  ==================================
-
-Tool Calls:
-
-upsert_memory (call_bSldwiluscIOp2RmsiHacmHc)
-
-Call ID: call_bSldwiluscIOp2RmsiHacmHc
-
-Args:
-
-content: Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.
-
-context: Charlie described the primary goal and challenge of their current project involving natural language processing.
-
-================================= Tool Message  =================================
-
-Stored memory 427e0614-8768-44f4-8a01-f01c3cf933d3
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-[1d086522-0510-43df-b119-96e66bc8f9d0]: {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'} (similarity: None)
-
-[427e0614-8768-44f4-8a01-f01c3cf933d3]: {'content': "Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.", 'context': 'Charlie described the primary goal and challenge of their current project involving natural language processing.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:18.056567
-
-================================== Ai Message  ==================================
-
-Improving sentiment analysis accuracy in multi-lingual texts sounds like a challenging yet rewarding task. The nuances of different languages can definitely make it complex. How do you tackle the challenges of working with multiple languages? Are there any particular techniques or tools you find especially helpful?
-
-================================ Human Message  =================================
-
-We've made some progress using transformer models, but we're still working on handling context and idioms across languages.
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-[1d086522-0510-43df-b119-96e66bc8f9d0]: {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'} (similarity: None)
-
-[427e0614-8768-44f4-8a01-f01c3cf933d3]: {'content': "Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.", 'context': 'Charlie described the primary goal and challenge of their current project involving natural language processing.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:19.171699
-
-================================== Ai Message  ==================================
-
-Transformer models are indeed powerful for capturing context, but idioms can be tricky since they often don't translate directly. It's impressive that you're tackling such a complex issue! Are there any specific languages you're focusing on, or are you working with a broad range?
-
-================================ Human Message  =================================
-
-Chinese and English have been the most challenging pair so far due to their vast differences in structure and cultural contexts.
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-[1d086522-0510-43df-b119-96e66bc8f9d0]: {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'} (similarity: None)
-
-[427e0614-8768-44f4-8a01-f01c3cf933d3]: {'content': "Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.", 'context': 'Charlie described the primary goal and challenge of their current project involving natural language processing.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:20.297475
-
-================================== Ai Message  ==================================
-
-Chinese and English do pose a unique set of challenges due to their linguistic and cultural differences. It's intriguing to see how you're addressing these complexities. Have you found any particular strategies effective in bridging these differences, or are there cultural nuances that you're still exploring?
-
-  
-  
-  
+## 저장된 메모리 확인
 
 ```python
-
 from pprint import pprint
 
-  
-
 # Search and check stored memories for the user
-
 namespace = ("memories", user_id)
-
 memories = mem_store.search(namespace)
-
 pprint(memories)
-
 ```
 
-  
+메시지 5개를 보냈지만 저장된 메모리는 3개이다.
 
-[Item(namespace=['memories', 'test-user'], key='83b21302-d28d-4a7d-b0a9-45f6ab790e37', value={'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'}, created_at='2025-01-12T06:54:13.274005+00:00', updated_at='2025-01-12T06:54:13.274006+00:00', score=None),
+| 순서 | 저장된 `content` |
+|---|---|
+| 1 | Charlie is a software engineer and passionate about AI. |
+| 2 | Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing. |
+| 3 | Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts. |
 
-Item(namespace=['memories', 'test-user'], key='1d086522-0510-43df-b119-96e66bc8f9d0', value={'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'}, created_at='2025-01-12T06:54:15.285755+00:00', updated_at='2025-01-12T06:54:15.285763+00:00', score=None),
+transformer 모델을 쓴다는 네 번째 메시지와 중국어, 영어 쌍이 어렵다는 다섯 번째 메시지에서는 모델이 도구를 호출하지 않았다. 저장 여부를 모델이 정하므로 꼭 남겨야 할 정보가 있다면 프롬프트에 저장 기준을 적거나 별도 추출 단계를 두어야 한다.
 
-Item(namespace=['memories', 'test-user'], key='427e0614-8768-44f4-8a01-f01c3cf933d3', value={'content': "Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.", 'context': 'Charlie described the primary goal and challenge of their current project involving natural language processing.'}, created_at='2025-01-12T06:54:18.054776+00:00', updated_at='2025-01-12T06:54:18.054780+00:00', score=None)]
+## 기억 회상 시험
 
-  
-  
-  
+원본 노트북은 같은 스레드에서 이름을 묻는다.
 
 ```python
-
 # Test memory recall by asking a question. Notice the memory the agent recalls.
+async for chunk in graph.astream(
+    {"messages": [("user", "Whats my name?")]},
+    config=config,
+    stream_mode="values",
+):
+    chunk["messages"][-1].pretty_print()
+```
+
+응답은 `Your name is Charlie.`이다. 다만 `thread_id`가 같아 첫 메시지가 대화 이력에 그대로 있으므로, 이 결과만으로는 장기 메모리가 동작했다고 볼 수 없다. 새 스레드에서 물으면 이력 없이 스토어의 메모리만 전달된다.
+
+```python
+new_thread = {
+    "configurable": {"thread_id": 2},
+    "user_id": user_id,
+}
 
 async for chunk in graph.astream(
-
-{"messages": [("user", "Whats my name?")]},
-
-config=config,
-
-stream_mode="values",
-
+    {"messages": [("user", "Whats my name?")]},
+    config=new_thread,
+    stream_mode="values",
 ):
-
-chunk["messages"][-1].pretty_print()
-
+    chunk["messages"][-1].pretty_print()
 ```
 
-  
+## 유사도 검색을 위한 인덱스 설정
 
-================================ Human Message  =================================
-
-Whats my name?
-
-system_msg: You are a helpful and friendly chatbot. Get to know the user! Ask questions! Be spontaneous!
-
-<memories>
-
-[83b21302-d28d-4a7d-b0a9-45f6ab790e37]: {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'} (similarity: None)
-
-[1d086522-0510-43df-b119-96e66bc8f9d0]: {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'} (similarity: None)
-
-[427e0614-8768-44f4-8a01-f01c3cf933d3]: {'content': "Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.", 'context': 'Charlie described the primary goal and challenge of their current project involving natural language processing.'} (similarity: None)
-
-</memories>
-
-System Time: 2025-01-12T15:54:21.511105
-
-================================== Ai Message  ==================================
-
-Your name is Charlie.
-
-  
-  
-  
+앞의 출력에서 메모리마다 `similarity: None`이 붙은 이유는 `InMemoryStore()`에 임베딩 인덱스를 설정하지 않았기 때문이다. 이 상태에서는 `query`를 넘겨도 순위에 반영되지 않는다. 메모리가 `limit`인 10개를 넘으면 질문과 관련 있는 메모리가 빠질 수 있다. [LangGraph 문서](https://docs.langchain.com/oss/python/langgraph/add-memory)의 방법대로 인덱스를 설정하면 유사도 순으로 찾는다.
 
 ```python
+from langchain.embeddings import init_embeddings
 
-# Retrieve and print the final state of the conversation
-
-graph.get_state(config).values["messages"]
-
+mem_store = InMemoryStore(
+    index={
+        "embed": init_embeddings("openai:text-embedding-3-small"),
+        "dims": 1536,
+    }
+)
 ```
 
-  
-  
-  
-  
+> [!note] 2026년 12월 기준
+> 위 코드는 LangGraph 1.x에서도 실행되지만 `StateGraph(config_schema=...)`는 deprecated 경고가 나오며 2.0에서 제거될 예정이다. 새 코드에서는 `context_schema`를 쓰고 노드에서 `Runtime`의 `context`로 `user_id`를 읽는 [현재 문서의 방식](https://docs.langchain.com/oss/python/langgraph/add-memory)을 따른다.
 
-[HumanMessage(content="Hello, I'm Charlie. I work as a software engineer and I'm passionate about AI. Remember this.", additional_kwargs={}, response_metadata={}, id='58ecf148-30bf-402e-8554-707cda5df3e5'),
+## 참고 자료
 
-AIMessage(content='', additional_kwargs={'tool_calls': [{'id': 'call_f3b7nFwOGZZtCzSfqcRyUqVo', 'function': {'arguments': '{"content":"Charlie is a software engineer and passionate about AI.","context":"Charlie introduced themselves and shared their profession and interest."}', 'name': 'upsert_memory'}, 'type': 'function'}], 'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 37, 'prompt_tokens': 233, 'total_tokens': 270, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'tool_calls', 'logprobs': None}, id='run-c10af4fa-75c9-4a8d-8acc-c9ad89343b42-0', tool_calls=[{'name': 'upsert_memory', 'args': {'content': 'Charlie is a software engineer and passionate about AI.', 'context': 'Charlie introduced themselves and shared their profession and interest.'}, 'id': 'call_f3b7nFwOGZZtCzSfqcRyUqVo', 'type': 'tool_call'}], usage_metadata={'input_tokens': 233, 'output_tokens': 37, 'total_tokens': 270, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-ToolMessage(content='Stored memory 83b21302-d28d-4a7d-b0a9-45f6ab790e37', id='e33883d4-617f-4263-8ce5-2f452cec0839', tool_call_id='call_f3b7nFwOGZZtCzSfqcRyUqVo'),
-
-AIMessage(content="Hello Charlie! It's great to meet you. I've noted that you're a software engineer with a passion for AI. What kind of AI projects are you working on or interested in?", additional_kwargs={'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 37, 'prompt_tokens': 374, 'total_tokens': 411, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'stop', 'logprobs': None}, id='run-71394dc8-9891-4991-a712-4687219040dc-0', usage_metadata={'input_tokens': 374, 'output_tokens': 37, 'total_tokens': 411, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-HumanMessage(content="I specialize in machine learning algorithms and I'm currently working on a project involving natural language processing.", additional_kwargs={}, response_metadata={}, id='8f044596-eeff-40f4-92a8-24fa751af3ba'),
-
-AIMessage(content='', additional_kwargs={'tool_calls': [{'id': 'call_Ti9pY6RDSywIrTEw50FX1tBA', 'function': {'arguments': '{"content":"Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.","context":"Charlie shared their area of specialization and current project focus."}', 'name': 'upsert_memory'}, 'type': 'function'}], 'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 46, 'prompt_tokens': 435, 'total_tokens': 481, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'tool_calls', 'logprobs': None}, id='run-8f6e1dab-c3f7-4a06-9af6-819a76d1177f-0', tool_calls=[{'name': 'upsert_memory', 'args': {'content': 'Charlie specializes in machine learning algorithms and is currently working on a project involving natural language processing.', 'context': 'Charlie shared their area of specialization and current project focus.'}, 'id': 'call_Ti9pY6RDSywIrTEw50FX1tBA', 'type': 'tool_call'}], usage_metadata={'input_tokens': 435, 'output_tokens': 46, 'total_tokens': 481, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-ToolMessage(content='Stored memory 1d086522-0510-43df-b119-96e66bc8f9d0', id='563e8710-170b-446e-bee5-a0bdd1c91cce', tool_call_id='call_Ti9pY6RDSywIrTEw50FX1tBA'),
-
-AIMessage(content="That sounds fascinating! Natural language processing is such an intriguing field. Are there any particular challenges or goals you're focusing on in your current project?", additional_kwargs={'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 30, 'prompt_tokens': 582, 'total_tokens': 612, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'stop', 'logprobs': None}, id='run-5abf4334-5fa2-4dbe-93bd-4cb6b3110e58-0', usage_metadata={'input_tokens': 582, 'output_tokens': 30, 'total_tokens': 612, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-HumanMessage(content="My main goal is to improve sentiment analysis accuracy in multi-lingual texts. It's challenging but exciting.", additional_kwargs={}, response_metadata={}, id='c6a9869a-3d21-491f-9fd4-59eed893ab4c'),
-
-AIMessage(content='', additional_kwargs={'tool_calls': [{'id': 'call_bSldwiluscIOp2RmsiHacmHc', 'function': {'arguments': '{"content":"Charlie\'s main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.","context":"Charlie described the primary goal and challenge of their current project involving natural language processing."}', 'name': 'upsert_memory'}, 'type': 'function'}], 'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 54, 'prompt_tokens': 639, 'total_tokens': 693, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'tool_calls', 'logprobs': None}, id='run-4a927456-ea41-4ec6-af8a-936f340bc8e8-0', tool_calls=[{'name': 'upsert_memory', 'args': {'content': "Charlie's main goal in their current project is to improve sentiment analysis accuracy in multi-lingual texts.", 'context': 'Charlie described the primary goal and challenge of their current project involving natural language processing.'}, 'id': 'call_bSldwiluscIOp2RmsiHacmHc', 'type': 'tool_call'}], usage_metadata={'input_tokens': 639, 'output_tokens': 54, 'total_tokens': 693, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-ToolMessage(content='Stored memory 427e0614-8768-44f4-8a01-f01c3cf933d3', id='1cc43a3f-bd34-4cc4-a0d9-e12b241a92be', tool_call_id='call_bSldwiluscIOp2RmsiHacmHc'),
-
-AIMessage(content='Improving sentiment analysis accuracy in multi-lingual texts sounds like a challenging yet rewarding task. The nuances of different languages can definitely make it complex. How do you tackle the challenges of working with multiple languages? Are there any particular techniques or tools you find especially helpful?', additional_kwargs={'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 56, 'prompt_tokens': 804, 'total_tokens': 860, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'stop', 'logprobs': None}, id='run-6d35cedc-258d-4154-b6d3-8f2745e05602-0', usage_metadata={'input_tokens': 804, 'output_tokens': 56, 'total_tokens': 860, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-HumanMessage(content="We've made some progress using transformer models, but we're still working on handling context and idioms across languages.", additional_kwargs={}, response_metadata={}, id='b9ac5c3b-ad4d-4e60-bced-ec0de8a71024'),
-
-AIMessage(content="Transformer models are indeed powerful for capturing context, but idioms can be tricky since they often don't translate directly. It's impressive that you're tackling such a complex issue! Are there any specific languages you're focusing on, or are you working with a broad range?", additional_kwargs={'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 52, 'prompt_tokens': 887, 'total_tokens': 939, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'stop', 'logprobs': None}, id='run-858ab2a9-9b1c-4a69-a311-3eb59ac4e358-0', usage_metadata={'input_tokens': 887, 'output_tokens': 52, 'total_tokens': 939, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-HumanMessage(content='Chinese and English have been the most challenging pair so far due to their vast differences in structure and cultural contexts.', additional_kwargs={}, response_metadata={}, id='e7975af6-0cef-4fba-b164-b50bfd9a2b9e'),
-
-AIMessage(content="Chinese and English do pose a unique set of challenges due to their linguistic and cultural differences. It's intriguing to see how you're addressing these complexities. Have you found any particular strategies effective in bridging these differences, or are there cultural nuances that you're still exploring?", additional_kwargs={'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 52, 'prompt_tokens': 967, 'total_tokens': 1019, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'stop', 'logprobs': None}, id='run-a65311a7-e301-4422-b2b0-ceaf5b8f230a-0', usage_metadata={'input_tokens': 967, 'output_tokens': 52, 'total_tokens': 1019, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}}),
-
-HumanMessage(content='Whats my name?', additional_kwargs={}, response_metadata={}, id='21b8072f-ee35-45f3-8558-63a726605f67'),
-
-AIMessage(content='Your name is Charlie.', additional_kwargs={'refusal': None}, response_metadata={'token_usage': {'completion_tokens': 7, 'prompt_tokens': 1029, 'total_tokens': 1036, 'completion_tokens_details': {'accepted_prediction_tokens': 0, 'audio_tokens': 0, 'reasoning_tokens': 0, 'rejected_prediction_tokens': 0}, 'prompt_tokens_details': {'audio_tokens': 0, 'cached_tokens': 0}}, 'model_name': 'gpt-4o-2024-08-06', 'system_fingerprint': 'fp_703d4ff298', 'finish_reason': 'stop', 'logprobs': None}, id='run-15b1800c-2b57-445f-8d6a-5bfdd2e17424-0', usage_metadata={'input_tokens': 1029, 'output_tokens': 7, 'total_tokens': 1036, 'input_token_details': {'audio': 0, 'cache_read': 0}, 'output_token_details': {'audio': 0, 'reasoning': 0}})]
+- [LangGraph: What is memory](https://langchain-ai.github.io/langgraph/concepts/memory/#what-is-memory)
+- [LangChain: memory-template](https://github.com/langchain-ai/memory-template)
+- [LangChain: memory-agent](https://github.com/langchain-ai/memory-agent)

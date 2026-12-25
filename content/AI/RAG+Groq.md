@@ -9,59 +9,47 @@ tags:
 - groq
 draft: false
 enableToc: true
-description: Groq LPU 모델을 활용한 RAG 시스템 구축 및 성능 특징 설명
-summary: "이 문서는 RAG(Retrieval-Augmented Generation) 시스템에 Groq의 고성능 LPU(Language Processing Unit)를 결합한 아키텍처를 설명한다. Groq는 GenAI 추론 속도의 새로운 기준을 제시하며, 특히 LPU는 언어 처리와 같은 순차적 특성을 가진 계산 집약적 애플리케이션에 최적화된 처리 유닛이다. 이 조합을 통해 높은 처리 속도와 정확성을 동시에 달성할 수 있는 방법을 소개한다."
+description: "RAG의 생성 모델을 Groq API로 바꿔 응답 시간을 줄이는 구성과, LPU가 LLM 추론을 빠르게 하는 이유를 정리한다."
+summary: "Groq는 LLM 추론용 칩인 LPU로 모델을 실행하는 API를 제공한다. RAG에서 생성 모델만 Groq로 바꾸면 답변 생성 시간이 줄지만 검색 품질은 달라지지 않는다. LPU의 특징과 적용 구성, 2026년 12월 기준의 모델과 서비스 상황을 정리한다."
 published: 2024-04-29
-modified: 2024-04-29
+modified: 2026-12-26
 ---
-## 개요
+RAG의 응답 시간은 검색과 LLM의 답변 생성으로 나뉜다. 생성 모델을 Groq API로 바꾸면 이 가운데 생성 시간이 줄어든다. 검색 결과는 그대로이므로 답의 정확도는 문서 분할과 임베딩, 검색, 선택한 모델에 달려 있다. 이 글은 [Groq로 웹 문서 RAG를 만드는 영상](https://www.youtube.com/watch?v=p42BzKKAO74&t=20s)을 보고 구성을 정리한 것이다.
 
-RAG(Retrieval-Augmented Generation)와 Groq의 고성능 LPU(Language Processing Unit)를 결합하여 빠르고 정확한 정보 검색 및 생성 시스템을 구축하는 방법을 살펴본다.
+## 구성
 
-### 참고자료
-- **YouTube**: [RAG+Groq 소개 영상](https://www.youtube.com/watch?v=p42BzKKAO74&t=20s)
+![웹 문서를 불러와 임베딩하고 Astra DB에 저장한 뒤, 비슷한 내용을 찾아 프롬프트에 넣고 Groq로 답을 생성하는 구성](https://i.imgur.com/HDQW885.png)
 
----
+문서 수집부터 검색까지는 일반적인 RAG와 같고, 마지막 추론만 Groq API가 맡는다.
 
-## RAG+Groq 아키텍처
+1. 문서를 수집해 청크로 나눈다.
+2. 임베딩을 만들어 벡터 저장소에 저장한다.
+3. 질문과 관련된 문서를 검색한다.
+4. 검색 결과와 질문을 프롬프트에 넣어 Groq API로 답을 생성한다.
 
-RAG와 Groq을 결합한 시스템의 기본 아키텍처는 다음과 같다:
+[[LLM Chain Chatbot + RAG]]의 구현에서는 `llm`만 바꾸면 된다. 임베딩 모델은 따로 정한다.
 
-![RAG+Groq 아키텍처](https://i.imgur.com/HDQW885.png)
+```python
+# pip install langchain-groq, 환경 변수 GROQ_API_KEY 설정
+from langchain_groq import ChatGroq
 
-이 아키텍처는 문서 검색과 생성 모델의 장점을 결합하여 더 정확하고 빠른 응답을 제공한다.
+llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0)
+```
 
----
+코드의 모델은 2026년 12월 기준이다. 2024년에 쓰던 `llama3-70b-8192`와 `mixtral-8x7b-32768`은 [2025년에 종료됐다](https://console.groq.com/docs/deprecations). 모델이 자주 바뀌므로 이름을 설정값으로 빼 두고 [모델 목록](https://console.groq.com/docs/models)을 확인한다.
 
-## Groq 특징
+## LPU가 빠른 이유
 
-Groq은 GenAI 추론 속도에 있어 새로운 표준을 제시하는 플랫폼이다.
+LPU(Language Processing Unit)는 Groq가 LLM 추론용으로 설계한 칩이다. LLM은 토큰을 하나씩 차례로 만들고, 토큰마다 모델 가중치를 메모리에서 읽는다. 그래서 메모리에서 데이터를 가져오는 속도가 생성 속도를 크게 좌우한다. [Groq의 설명](https://groq.com/blog/the-groq-lpu-explained)에 따르면 LPU는 두 가지로 이 시간을 줄인다.
 
-### LPU (Language Processing Unit)
-- 언어 처리 유닛으로, AI 언어 애플리케이션과 같은 순차적 특성을 가진 계산 집약적 애플리케이션을 위한 최고 속도의 추론을 제공
-- 기존 GPU와 달리 언어 처리에 최적화된 아키텍처 설계
-- 순차적 처리가 필요한 LLM 작업에서 탁월한 성능 발휘
+- 가중치를 칩 안의 SRAM에 둔다. Groq는 SRAM 대역폭을 초당 80TB 이상, GPU의 외부 메모리(HBM)를 초당 약 8TB로 비교한다.
+- 컴파일러가 연산과 데이터 이동 순서를 실행 전에 모두 정한다. 실행 중에 자원을 기다리는 시간이 생기지 않는다.
 
-### 성능 장점
-- 낮은 지연 시간: 거의 실시간 응답 가능
-- 높은 처리량: 동시에 많은 요청 처리 가능
-- 비용 효율성: 기존 GPU 기반 솔루션 대비 경제적
+수치는 제조사가 공개한 값이다. 비용과 동시 처리량은 요금제와 [요청 한도](https://console.groq.com/docs/rate-limits)에 따라 달라지므로, 도입하기 전에 자기 질문과 문서 길이로 직접 재는 편이 정확하다.
 
----
+## 맞는 경우
 
-## RAG+Groq 구현 방법
+음성 대화나 실시간 상담처럼 답이 바로 나와야 하는 서비스, 한 질문에 LLM을 여러 번 부르는 [[Agent 사용 RAG+Tavily|Agent RAG]]에서 효과가 크다. 검색이 느리거나 검색 결과가 틀린 상황에서는 생성 모델을 바꿔도 나아지지 않는다. Groq가 제공하는 모델만 쓸 수 있다는 점도 확인해야 한다. LangChain의 기본 구성은 [[LangChain]]에 정리했다.
 
-[[LLM Chain Chatbot + RAG]]와 유사하게 구현할 수 있으며, Groq의 API를 활용하여 생성 모델 부분을 대체한다.
-
-### 기본 구현 단계
-1. 문서 수집 및 청크 분할
-2. 임베딩 생성 및 벡터 저장소 구축
-3. Groq API 연결 설정
-4. 사용자 쿼리 처리 및 관련 문서 검색
-5. Groq LPU를 통한 응답 생성
-
----
-
-## 결론
-
-RAG와 Groq의 결합은 정보 검색 및 생성 시스템의 성능을 크게 향상시킬 수 있다. 특히 Groq의 LPU는 기존 GPU 기반 솔루션보다 더 빠른 추론 속도를 제공하여, 실시간 응답이 중요한 애플리케이션에 이상적이다. 이 기술 조합은 [[LangChain]]과 같은 프레임워크와 함께 사용하면 더욱 강력한 AI 솔루션을 구축할 수 있다. 
+> [!note] 2026년 12월 기준
+> Groq는 2025년 12월 NVIDIA와 추론 기술의 [비독점 라이선스 계약](https://groq.com/newsroom/groq-and-nvidia-enter-non-exclusive-inference-technology-licensing-agreement-to-accelerate-ai-inference-at-global-scale)을 맺었고, 창업자 Jonathan Ross를 비롯한 일부 인력이 NVIDIA로 옮겼다. GroqCloud는 계속 운영된다고 발표했다.
