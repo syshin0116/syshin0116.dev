@@ -1137,7 +1137,7 @@ def test_real_docker_qrel_pins_tree_and_reproduces_baseline_then_fix(
     )[:13]
     legacy_recall = len(relevant & {doc_id for _, doc_id in legacy_ranking})
     assert legacy_recall == qrel["behavioral_baseline"]["expected_recall_at_13"]
-    assert legacy_recall == 1
+    assert legacy_recall == 2
     assert legacy_ranking[0][1] == qrel["behavioral_baseline"]["top_doc_id"]
     assert legacy_ranking[0][0] > 0.0
 
