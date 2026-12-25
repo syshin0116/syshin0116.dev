@@ -56,11 +56,13 @@ reading the suggestions first pulls the judgements toward them. Afterwards, comp
 two, look again at the posts where they differ, and note in the review PR how many
 matched and how many judgements you changed.
 
-The `topic-v2` pool also takes the top 20 of every registered dense candidate and of its
-BM25 fusion. On content tree `dd7a5e17`, the dense candidates widened the pool from 1,920
-to 2,637 query-document pairs over 46 queries, and their fusions added 64 more that no
-other method returned. Without those, the fusions would be scored on unjudged posts. The
-seed needs all of their pinned model snapshots in the local Hugging Face cache. Set
+The `topic-v2` pool takes the top 10 of every method in its seed, including each
+registered dense candidate and its BM25 fusion. Metrics are reported at cutoffs up to 10,
+so every scored position is judged. On content tree `24f00504` that is 1,398
+query-document pairs over 46 queries, against 2,665 at a depth of 20. The shallower pool
+finds fewer relevant posts beyond rank 10, so recall is relative to a smaller known set:
+of the draft labels, it covers 213 of 239 instead of 225, and 95 of the 96 marked as
+core. Do not report cutoffs above 10 on this set. The seed needs all of their pinned model snapshots in the local Hugging Face cache. Set
 `BLOGEVAL_EMBEDDING_ARTIFACT_DIR` before generating or validating, or each command embeds
 the corpus again.
 
