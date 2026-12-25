@@ -17,7 +17,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-25
-updated: 2026-11-15
+updated: 2026-12-25
 draft: false
 ---
 
@@ -26,8 +26,9 @@ draft: false
 - 모든 Block은 `dict → dict` 인터페이스를 구현한다. Tool이든 Skill이든 Pipeline이든 동일하므로 어떤 Block이든 조합 가능하고, 조합 결과도 다시 Block으로 재사용된다(닫힘 성질).[^1]
 - Sequential 연산자는 각 블록의 output을 input에 누적 merge하며 체인한다. 공유 State 대신 독립 입출력을 선택해 각 Block이 특정 키에 종속되지 않도록 했다.[^1]
 - Parallel 연산자는 동일 키 충돌 전략을 `"last"(기본)`, `"first"`, `"error"` 세 가지로 설정 가능하다.[^1]
-- core는 영원히 Pure Python으로 유지한다. Rust는 CPU-bound 데이터 처리(텍스트 청킹, 토큰 카운팅, HWP 파싱 등)에만 적용하며 Python fallback을 함께 제공한다.[^1]
-- Phase 2에서 `guided(prompt, [A,B,C])`(LLM이 선택지 중 고름), `free(prompt, tools=[...])`(LLM에 완전 위임) 연산자가 추가될 예정이다.[^1]
+- core는 Pure Python으로 유지한다. Rust는 CPU-bound 데이터 처리(텍스트 청킹, 토큰 카운팅, HWP 파싱)에만 쓸 계획이었고, 이후 README에서 빠졌다.[^1]
+- 계획 당시의 `guided`와 `free` 연산자는 2026년 4월 6일에 `select`(LLM이 선택지 중 하나를 고름)와 `agent`(LLM이 도구를 골라 반복 실행)로 구현됐다.[^1]
+- PyPI의 `misen`은 이 프로젝트와 관계없는 패키지이므로 GitHub 저장소에서 설치해야 한다.[^1]
 - Config는 생성자 인자(정적 설정), Input은 `run()` 인자(런타임 데이터)로 명확히 분리한다.[^1]
 
 ## Examples / Code
@@ -83,19 +84,20 @@ misen/
 │   ├── operators.py
 │   └── runner.py
 ├── tools/         # 기본 제공 블록
-└── adapters/      # 플랫폼 연동 (Phase 4)
+└── adapters/      # 플랫폼 연동 (계획, 이후 만들지 않음)
 ```
 
-**연산자 로드맵 (from source)**
+**연산자 (from source)**
 
 | 연산자 | 설명 | 상태 |
 |---|---|---|
 | `sequential(A, B, C)` | A → B → C 순차 실행 | Phase 1 완료 |
 | `parallel(A, B)` | 동시 실행, 결과 merge | Phase 1 완료 |
-| `guided(prompt, [A,B,C])` | LLM이 선택지 중 고름 | Phase 2 예정 |
-| `free(prompt, tools=[...])` | LLM에게 완전 위임 | Phase 2 예정 |
-| `branch(condition, A, B)` | 조건 분기 | Phase 2 예정 |
-| `loop(A, until=condition)` | 반복 | Phase 2 예정 |
+| `select(llm, prompt, [A, B])` | LLM이 선택지 중 하나를 고름 | 구현 |
+| `agent(llm, prompt, tools)` | LLM이 도구를 골라 반복 실행 | 구현 |
+| `branch(cond, A, B)` | 조건 분기 | 구현 |
+| `loop(A, until=cond)` | 조건을 만족할 때까지 반복 | 구현 |
+| `map_each(A, over_key=...)` | 리스트의 각 원소에 동시 적용 | 구현 |
 
 ## Footnotes
 

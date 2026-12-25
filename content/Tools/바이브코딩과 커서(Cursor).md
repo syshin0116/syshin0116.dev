@@ -11,107 +11,77 @@ tags:
 - 개발도구
 draft: false
 enableToc: true
-description: 바이브코딩이란 무엇인지, 그리고 AI 코딩 도구인 Cursor를 활용하는 방법과 사용 후기에 대한 글이다.
-summary: "바이브코딩은 코딩에 대한 즐거움과 몰입을 중시하는 개발 철학으로, AI 도구를 활용하여 개발 생산성을 높이는 방식이다. Cursor는 이러한 바이브코딩을 지원하는 AI 코딩 도구로, VS Code 기반에 강력한 AI 기능을 더해 개발자 경험을 향상시킨다. 업스테이지에서는 많은 개발자가 Cursor를 활용해 생산성을 높이고 있다."
+description: "바이브코딩의 개념과 한계, Cursor의 규칙 파일과 @ 멘션, MCP 활용법을 업스테이지 세미나 내용과 직접 써 본 경험으로 정리한다."
+summary: "바이브코딩은 원하는 것을 자연어로 설명하고 구현을 AI 코딩 에이전트에 맡기는 개발 방식이다. 처음 써 보는 NextJS와 React로 배포까지 마친 경험, 업스테이지 세미나에서 소개한 Cursor 사용 수준 5단계, 규칙 파일과 @ 멘션, MCP 활용법을 정리한다. Cursor는 2026년 11월 30일 Grok Build로 이름이 바뀌었다."
 published: 2025-06-02
-modified: 2025-06-02
+modified: 2026-12-25
 ---
-## 바이브코딩이란?
+바이브코딩(Vibe Coding)은 개발자가 코드를 직접 짜는 대신 AI 코딩 에이전트에 자연어로 원하는 것을 설명하고 구현을 맡기는 개발 방식이다. 나는 이 방식으로 처음 써 보는 NextJS와 React 프로젝트를 배포까지 마쳤다. 이 글은 그 경험과 바이브코딩의 한계, 대표 도구인 Cursor의 기능과 MCP 활용법을 정리한다.
 
-바이브코딩(Vibe Coding)은 개발자가 코드를 직접 짜는 대신 AI 코딩 에이전트에 자연어로 원하는 것을 설명하고 구현을 맡기는 개발 방식이다. 이 글은 바이브코딩의 개념과 장점, 직접 겪은 경험을 소개하고, 대표 도구인 Cursor의 기능과 고급 활용법, MCP 활용까지 정리한다.
+> [!note] 2026년 12월 기준
+> Cursor는 2026년 11월 30일 [Grok Build로 이름이 바뀌었다](https://grok.com/news/cursor-is-now-grok-build). 발표문은 앱의 핵심 사용 경험은 그대로라고 설명한다. 본문은 작성 당시 이름인 Cursor를 쓰고, 달라진 기능은 해당 절에 덧붙였다.
 
-바이브코딩은 전 Tesla AI 디렉터이자 OpenAI의 설립 멤버인 Andrej Karpathy가 처음 사용한 용어로, "코딩에 별로 공수를 들이지 않고 LLM에게 다 시켜서 바이브대로 간다"는 의미를 담고 있다. 이것이 가능해진 이유는 Cursor와 같은 도구가 발전했고, 최근 LLM 모델들의 코딩 능력이 크게 향상되었기 때문이다.
+## 바이브코딩의 정의
+
+전 Tesla AI 디렉터이자 OpenAI의 설립 멤버인 Andrej Karpathy가 [2025년 2월 X에 올린 글](https://x.com/karpathy/status/1886192184808149383)에서 처음 쓴 용어다. "코딩에 별로 공수를 들이지 않고 LLM에게 다 시켜서 바이브대로 간다"는 뜻으로, Cursor 같은 도구와 LLM의 코딩 능력이 함께 좋아지면서 가능해졌다.
 
 > [!info] Andrej Karpathy: 
 > "There's a new kind of coding I call "vibe coding", where you fully give in to the vibes, embrace exponentials, and forget that the code even exists. It's possible because the LLMs (e.g. Cursor Composer w Sonnet) are getting too good. Also I just talk to Composer with SuperWhisper so I barely even touch the keyboard. I ask for the dumbest things like "decrease the padding on the sidebar by half" because I'm too lazy to find it. I "Accept All" always, I don't read the diffs anymore. When I get error messages I just copy paste them in with no comment, usually that fixes it. The code grows beyond my usual comprehension, I'd have to really read through it for a while. Sometimes the LLMs can't fix a bug so I just work around it or ask for random changes until it goes away. It's not too bad for throwaway weekend projects, but still quite amusing. I'm building a project or webapp, but it's not really coding - I just see stuff, say stuff, run stuff, and copy paste stuff, and it mostly works."
 
-바이브코딩은 개발자가 AI 도구와 협업하여 코드를 작성하는 방식을 의미한다. 여기서 '바이브(Vibe)'는 작업의 흐름이나 집중 상태를 뜻하며, AI가 반복적인 로직 구현, 구문 검토, 오류 수정 등을 지원해 개발자가 창의적 문제 해결에 집중할 수 있도록 돕는 개념이다. 개발자가 AI 코딩 에이전트와 자연어로 대화하며 원하는 프로그램을 설명하면, AI가 코딩을 통해 이를 구현한다.
+Karpathy의 원래 정의는 diff를 읽지 않고 모두 수락하는 방식이고, 그가 든 용도도 쓰고 버릴 주말 프로젝트다. 요즘은 AI 에이전트와 대화하며 개발하는 방식 전반을 바이브코딩이라 부르기도 한다. 이 글도 넓은 뜻으로 쓴다. 반복적인 구현과 오류 수정은 AI에 맡기고, 개발자는 문제 해결과 설계에 집중하는 방식이다.
 
-바이브코딩의 주요 특징은 다음과 같다:
-- 몰입감 있는 코딩 경험 추구
-- AI 도구를 활용한 반복 작업 자동화
-- 개발자의 의도와 생각을 코드로 빠르게 구현
-- 코드 작성보다 문제 해결과 설계에 집중
-### 바이브코딩의 장점
+## 바이브코딩의 장점과 한계
 
-- **생산성 향상**: 반복적인 코드 작성이 자동화되어 **개발 속도** 크게 향상된다.
-- **진입 장벽 감소**: 프로그래밍 경험이 적은 사람도 복잡한 소프트웨어 개발이 가능해진다.
-- **코드 일관성 유지**: AI가 제공하는 코드는 일관된 스타일과 패턴을 유지할 수 있다.
-- **지식 격차 해소**: 최신 라이브러리나 프레임워크에 대한 지식 부족 시에도 효율적인 개발이 가능하다.
-- **프로토타이핑 가속화**: 아이디어에서 실제 구현까지 시간이 대폭 단축된다.
+### 장점
 
+- 반복적인 코드 작성을 자동화해 개발 속도가 빨라진다.
+- 프로그래밍 경험이 적은 사람도 소프트웨어를 만들어 볼 수 있다.
+- 익숙하지 않은 라이브러리나 프레임워크로도 개발을 시작할 수 있다.
+- 아이디어를 프로토타입으로 만드는 시간이 짧아진다.
 
-#### 바이브코딩 경험담: 새로운 기술 스택 도전기
+### 처음 쓰는 기술 스택으로 배포까지
 
-나는 Java 기반의 Spring 웹프레임워크와 Python 기반의 FastAPI, Flask 등을 주로 사용해본 경험이 있다. 하지만 바이브코딩을 통해 처음으로 NextJS와 React를 시도해볼 수 있었다. 이전에는 생소했던 이 기술 스택을 사용하여 CI/CD 설정부터 환경 구성, 그리고 최종 배포까지 한 번에 완료할 수 있었다.
+나는 Java 기반의 Spring과 Python 기반의 FastAPI, Flask를 주로 써 왔다. 바이브코딩으로 처음 NextJS와 React를 써 봤고, CI/CD 설정부터 환경 구성, 최종 배포까지 한 번에 마쳤다.
 
-특히 프론트엔드 개발에 있어서는 기본적으로 HTML, CSS, JavaScript만 알고 있었는데, Cursor 에이전트와의 협업(때로는 싸움처럼 느껴지기도 했다)을 통해 컴포넌트 생성 및 관리, 상태 관리, SSR(Server-Side Rendering), CSR(Client-Side Rendering) 등의 복잡한 개념 익히면서 동시에 실제 구현해볼 수 있었다. 
+프론트엔드는 HTML, CSS, JavaScript만 알고 있었다. Cursor 에이전트와 협업하면서(때로는 싸움처럼 느껴지기도 했다) 컴포넌트 생성과 관리, 상태 관리, SSR(Server-Side Rendering), CSR(Client-Side Rendering) 같은 개념을 익히고 동시에 구현해 볼 수 있었다.
 
-회사에서 진행한 프로젝트는 보안상 공개할 수 없지만, 현재 비슷한 방식으로 개발 중인 프로젝트로 [HostIt](https://hostit-web.vercel.app/)이 있다. HostIt은 누구나 쉽게 MCP 도구를 조합해보고, 사용하고, 공유할 수 있는 오픈 소스 플랫폼이다. 바이브코딩이 아니었다면, 이러한 새로운 기술 영역에 도전하는 것이 훨씬 더 어려웠을 것이다.
+회사에서 진행한 프로젝트는 보안상 공개할 수 없지만, 비슷한 방식으로 개발 중인 프로젝트로 [HostIt](https://hostit-web.vercel.app/)이 있다. 누구나 MCP 도구를 조합하고, 사용하고, 공유할 수 있는 오픈 소스 플랫폼이다. 바이브코딩이 없었다면 새로운 기술 영역에 도전하기가 훨씬 어려웠을 것이다.
 
-HostIt 랜딩페이지:
+![HostIt 랜딩 페이지. "Anyone can easily use and share AI tools"라는 문구와 Get Started, Explore Tools 버튼이 있다](https://i.imgur.com/Zg7JMSX.png)
 
-![](https://i.imgur.com/Zg7JMSX.png)
+### 한계
 
+![영화 장면에 "Say vibe coding one more time" 문구를 넣은 밈과 비슷비슷한 AI 앱 빌더 화면을 모은 이미지](https://i.imgur.com/eNUbD6f.png)
 
-### 바이브코딩의 단점
+- AI에 지나치게 의존하면 문제 해결 능력이 약해지고 기본 원리를 이해하지 못한 채 넘어갈 수 있다.
+- 생성된 코드가 어떻게 동작하는지 파악하지 못한 상태로 쌓일 수 있다.
+- 생성된 코드에 품질 문제나 보안 취약점이 있을 수 있다.
 
-![](https://i.imgur.com/eNUbD6f.png)
+보안 문제는 조사 결과로도 나타난다. Veracode가 100개가 넘는 LLM으로 Java, Python, C#, JavaScript 코드를 생성해 검사한 [2025년 보고서](https://www.veracode.com/resources/genai-code-security-report/)에서는 코드 샘플의 45%가 보안 테스트를 통과하지 못했다. 인증, 결제, 개인정보를 다루는 코드는 생성된 diff를 직접 검토해야 한다.
 
+## Cursor의 특징
 
-- **개발자의 주도적인 창의성 저하 가능성**: AI에 과도하게 의존할 경우 문제 해결 능력이 약화될 수 있다.
-- **AI에 대한 과도한 의존성**: 기본 원리를 이해하지 못한 채 AI에만 의존하게 될 우려가 있다.
-- **코드 품질과 보안 문제**: AI가 생성한 코드에 품질 문제나 보안 취약점이 존재할 가능성이 있다.
-- **코드 작동 원리에 대한 깊이 있는 이해 부족**: 생성된 코드의 동작 원리를 완전히 파악하지 못할 수 있다.
+![Cursor 로고](https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/4d55a7c5-055b-4429-91a9-fc5a7717b22e/Court_Rules_Against_AI_Artwork___1_.gif?t=1725288411)
 
+Cursor는 VS Code의 오픈소스 버전을 포크해 만든 AI 코딩 도구다. 업스테이지의 하현수 개발자님은 테마, 익스텐션, 키바인딩 같은 기존 설정을 그대로 가져올 수 있어 VS Code 사용자의 진입 장벽이 낮다고 설명한다.
 
+초기 GitHub Copilot이 자동 완성과 코드 제안에 초점을 맞췄다면, Cursor는 프로젝트 전체의 컨텍스트와 파일 간 관계를 파악해 여러 파일을 함께 생성하고 수정한다. 주요 기능은 다음과 같다.
 
-## Cursor: AI 기반 코딩 도구
+- 자연어 명령으로 코드 생성, 맥락을 반영한 자동 완성
+- `@` 멘션으로 폴더 전체를 참조하고 여러 파일을 함께 수정
+- 리팩토링 제안, 잠재적 버그 식별, 성능 최적화 제안
+- 대화하며 코드를 설명받고 문서화
 
-![](https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/4d55a7c5-055b-4429-91a9-fc5a7717b22e/Court_Rules_Against_AI_Artwork___1_.gif?t=1725288411)
+같은 용도의 도구로는 다음이 있다.
 
-
-Cursor는 바이브코딩을 실현할 수 있는 대표적인 AI 코딩 도구이다. VS Code를 기반으로 하면서 강력한 AI 기능을 통합하여, 개발자가 코드를 더 빠르고 효율적으로 작성할 수 있도록 지원한다. 
-
-GitHub Copilot과 같은 1세대 코딩 어시스턴트와 달리, Cursor는 훨씬 더 강력하고 폭넓은 기능을 제공한다. Copilot이 주로 간단한 자동 완성과 코드 제안에 초점을 맞췄다면, Cursor는 전체 프로젝트 컨텍스트를 이해하고 다양한 파일 간의 관계를 파악하여 더 정교한 코드 생성 및 수정이 가능하다.
-
-업스테이지의 하현수 개발자님은 Cursor가 VS Code의 오픈소스 버전을 포크하여 만들어졌기 때문에 VS Code 사용자들이 익숙한 환경에서 바로 사용할 수 있다고 설명한다. 테마, 익스텐션, 키바인딩 등 기존 설정을 모두 그대로 가져와 사용할 수 있어 진입 장벽이 낮은 것이 큰 장점이다.
-
-### Cursor의 주요 기능
-
-1. **AI 코드 생성 및 완성**
-   - 자연어 명령으로 코드 블록 생성
-   - 맥락을 이해한 코드 자동 완성
-   - 다양한 프로그래밍 언어 지원
-
-2. **멀티파일 컨텍스트 지원**
-   - 폴더 전체를 AI에게 참조시킬 수 있는 '@' 멘션 기능
-   - 여러 파일에 걸친 코드 이해 및 수정
-   - 프로젝트 전반의 맥락을 고려한 코드 생성
-
-3. **리팩토링 및 디버깅 지원**
-   - 코드 개선 제안
-   - 잠재적 버그 식별
-   - 성능 최적화 제안
-
-4. **페어 프로그래밍 경험**
-   - AI와의 대화형 코딩
-   - 코드 설명 및 문서화 지원
-   - 학습과 개발을 동시에
-
-## 바이브코딩 관련 주요 도구들
-
-바이브코딩을 지원하는 도구들은 Cursor 외에도 다양하게 있다:
-
-- **GitHub Copilot**: GitHub와 OpenAI가 공동 개발한 AI 코딩 도구로, 다양한 IDE에 통합하여 사용할 수 있다.
-- **Codeium**: 다양한 IDE에 통합하여 사용할 수 있는 AI 코딩 도우미로, 무료 버전도 제공한다.
-- **Tabnine**: 머신러닝 기반 코드 자동 완성 도구로, 작업 패턴을 학습하여 정확한 제안을 제공한다.
+- GitHub Copilot: GitHub와 OpenAI가 공동 개발한 도구로, 여러 IDE에 통합해 쓴다.
+- Codeium: 여러 IDE에 통합해 쓰며 무료 버전도 있다. 이후 Windsurf를 거쳐 2026년 12월 기준 이름은 [Devin Desktop](https://devin.ai/desktop)이다.
+- Tabnine: 머신러닝 기반 코드 자동 완성 도구로, 작업 패턴을 학습해 제안한다.
 
 ## 업스테이지의 Cursor 활용 사례
 
-업스테이지에서는 많은 개발자들이 Cursor를 활용하여 생산성을 크게 향상시키고 있다. 하현수 개발자님의 내부 인터뷰 결과에 따르면, 개발자들의 Cursor에 대한 업무 의존도는 상당히 높은 편이다. 5점 만점에 4~5점을 준 사용자가 대다수였으며, 일부는 "Cursor 없으면 차라리 연차를 쓰겠다"는 농담을 할 정도로 의존도가 높았다.
+[업스테이지 커서 세미나](https://www.youtube.com/live/-Efpu0hdRMc)에서 하현수 개발자님이 소개한 내부 인터뷰 결과에 따르면, 업무에서 Cursor에 의존하는 정도를 5점 만점에 4~5점으로 답한 사용자가 대다수였다. "Cursor 없으면 차라리 연차를 쓰겠다"는 농담도 나왔다고 한다. 주요 활용 사례는 다음과 같다.
 
-업스테이지 개발자들이 Cursor를 활용하는 주요 사례들은 다음과 같다:
 - 간단한 POC나 데모 빠르게 구현
 - 오픈소스 분석 및 수정 (코드 이해 없이도 가능)
 - 러스트와 같이 익숙하지 않은 언어로 작업할 때
@@ -119,95 +89,76 @@ GitHub Copilot과 같은 1세대 코딩 어시스턴트와 달리, Cursor는 훨
 - 테스트 코드 자동 생성
 - 반복적인 API 연동 작업 자동화
 
-## Cursor 활용 수준에 따른 단계별 분류
+### Cursor 사용 수준 5단계
 
+세미나에서는 Cursor 사용 수준을 5단계로 나눴다. 컨텍스트를 직접 골라 넣기 시작하면 3단계, 규칙과 인덱싱 범위까지 관리하면 4단계, MCP로 기능을 확장하면 5단계다.
 
-업스테이지의 하현수 개발자님은 Cursor 사용 수준을 5단계로 분류했다:
+![Cursor 사용자 레벨 발표 자료. Level 1 기본 코딩, Level 2 Copilot 활용 수준, Level 3 Cursor Agent 활용, Level 4 Cursor 전문가, Level 5 MCP 연동을 통한 Agent 활용](https://i.imgur.com/iU0HQDl.png)
 
-![](https://i.imgur.com/iU0HQDl.png)
+나는 Level 3인 것 같다. `@` 기능과 `Agent` 기능은 활발히 사용하지만, `cursorrules`는 쓰긴 하되 적극적으로 활용하지는 않는다. `cursorignore`는 지금까지 써 볼 생각이 없었는데, 큰 프로젝트, 특히 monorepo 구조에서 AI가 불필요하게 참조하는 파일을 제한하는 데 유용할 것 같다.
 
+사실 고백하자면, 이 블로그 글도 커서로 작성하고 있다ㅎㅎ
 
-## Cursor 고급 기능 활용하기
+![Cursor에서 이 글의 마크다운 파일을 열고 오른쪽 에이전트 창으로 경험담을 추가하는 화면](https://i.imgur.com/ucwHctO.png)
 
-### 1. Cursor Rules
+## Cursor에 컨텍스트를 주는 방법
 
-Cursor Rules은 Cursor가 사용하는 LLM에게 전달되는 프롬프트로, 프로젝트의 기술 스택, 폴더 구조, 코딩 컨벤션 등을 명시할 수 있다. 두 가지 종류의 Rules이 있다:
+### 규칙 파일
 
-- **유저 Rules**: 계정에 로그인하면 모든 프로젝트에 적용되는 개인 설정
-- **프로젝트 Rules**: .cursor-rules 또는 .mdc 파일을 통해 특정 프로젝트에만 적용되는 설정
+Rules는 Cursor가 사용하는 LLM에 전달하는 프롬프트로, 프로젝트의 기술 스택, 폴더 구조, 코딩 컨벤션 등을 적는다.
 
-팀 단위로 프로젝트 Rules을 Git 저장소에 포함시키면 모든 팀원이 동일한 프롬프트가 적용된 환경에서 작업할 수 있어, 코드 일관성을 유지하는 데 도움이 된다. GitHub에는 "awesome-cursor-rules"라는 저장소도 있어, 다양한 프로그래밍 언어나 프레임워크별 좋은 Rule 템플릿을 찾아볼 수 있다.
+- 유저 Rules: 계정에 로그인하면 모든 프로젝트에 적용되는 개인 설정
+- 프로젝트 Rules: `.cursor/rules/` 아래의 `.mdc` 파일로, 특정 프로젝트에만 적용되는 설정
 
-### 2. .cursor-ignore
+프로젝트 Rules를 Git 저장소에 포함시키면 모든 팀원이 같은 프롬프트로 작업할 수 있다. 적용 방식과 작성 예시는 [[Cursor-Project-Rules|Cursor Project Rules 글]]에 정리했다.
 
-Cursor는 코드베이스를 이해하기 위해 각 코드 파일을 인덱싱하는데, 불필요한 파일이나 데이터 파일이 인덱싱되면 부정확한 답변이 생성될 수 있다. .cursor-ignore 파일을 만들어 .gitignore와 유사한 방식으로 특정 파일이나 패턴을 제외하면 정확도를 높일 수 있다.
+### `.cursorignore`
 
-### 3. 폴더 멘션(@)
+Cursor는 코드베이스를 이해하기 위해 각 코드 파일을 인덱싱하는데, 불필요한 파일이나 데이터 파일이 인덱싱되면 부정확한 답변이 나올 수 있다. 프로젝트 루트에 `.cursorignore` 파일을 만들고 `.gitignore`와 같은 문법으로 제외할 파일을 적는다.
 
-Cursor의 가장 유용한 기능 중 하나는 '@' 기호를 사용한 폴더 멘션 기능이다. 이를 통해 AI에게 필요한 컨텍스트를 쉽게 제공할 수 있다.
+`.cursorignore`에 적은 파일은 에이전트와 자동 완성, `@` 멘션에서도 접근이 막힌다. 다만 에이전트가 실행하는 터미널과 MCP 도구의 접근까지는 막지 못하므로([공식 문서](https://docs.grok.com/build/agents-window/reference/ignore-file)), 비밀 값을 보호하는 유일한 수단으로 쓰면 안 된다.
 
-예를 들어, @폴더명 형태로 폴더를 통째로 컨텍스트에 추가하고 "이 에어플로우 DAG에서 문제 생기면 슬랙 알람 보내기 기능을 추가하고 싶어"라고 요청하면, Cursor는 해당 폴더 내에서 관련 코드를 찾아 슬랙 알람 기능을 추가해준다.
+### `@` 멘션
 
-### 4. Docs 멘션
+`@` 기호로 필요한 컨텍스트를 직접 지정한다. Cursor에서 가장 유용한 기능 중 하나다.
 
-공식 문서를 바탕으로 답변을 생성하도록 @docs 멘션을 사용할 수 있다. 이를 통해 할루시네이션(환각)을 줄이고 최신 라이브러리에 맞는 코드를 생성할 수 있다. 새 문서를 추가하려면 "Add New Doc" 버튼을 눌러 문서 링크와 프리픽스를 입력하면 된다.
+| 멘션 | 용도 |
+|---|---|
+| `@폴더명` | 폴더를 통째로 컨텍스트에 추가 |
+| `@docs` | 공식 문서를 바탕으로 답변. "Add New Doc" 버튼으로 문서 링크와 프리픽스를 등록 |
+| `@web` | IDE를 벗어나지 않고 웹 검색 |
+| `@URL` | 기술 블로그 같은 특정 웹페이지를 컨텍스트로 추가 |
 
-### 5. Web 멘션과 URL 멘션
+예를 들어 `@폴더명`을 추가하고 "이 에어플로우 DAG에서 문제 생기면 슬랙 알람 보내기 기능을 추가하고 싶어"라고 요청하면, Cursor가 그 폴더에서 관련 코드를 찾아 알람 기능을 추가한다. `@docs`는 환각을 줄이고 최신 라이브러리에 맞는 코드를 만드는 데 도움이 된다.
 
-개발 중 정보가 필요할 때 IDE를 벗어나 검색할 필요 없이, @web 멘션을 통해 Cursor 내에서 웹 검색을 할 수 있다. 또한 @URL 형식으로 특정 웹페이지(예: 기술 블로그)를 컨텍스트로 추가할 수도 있다.
+2026년 12월 기준 [공식 문서의 멘션 목록](https://docs.grok.com/build/agents-window/agent/prompting)에는 파일과 폴더, 터미널 출력, 이전 대화, Git diff, 브라우저가 있고 `@docs`와 `@web`은 없다.
 
-### 6. Cursor 설정 최적화
+### 설정
 
-성능 향상을 위한 몇 가지 중요 설정은 다음과 같다:
+작성 당시 성능 향상에 중요하다고 본 설정이다. 이름과 위치는 버전에 따라 다르다.
+
 - Include Project Structure: 프로젝트 폴더 구조를 자동으로 컨텍스트에 포함 (베타)
 - Large Context: 컨텍스트 길이를 증가시켜 더 많은 코드 파일 이해
 - Web Search Tool: 모델이 모르는 정보를 웹 검색으로 보완
 - 모델 설정: Claude 4.1 또는 Sonnet 3.7 Thinking으로 설정하면 정확도가 크게 향상
 
+## MCP로 외부 도구 연결하기
 
-나는 Level 3인 것 같다. `@` 기능과 `Agent` 기능을 활발히 사용하는 것은 확실하지만, `cursorrules`는 사용하긴 하되 적극적으로 활용하진 않는 편이다. 또한 `cursorignore`는 지금까지 사용해볼 생각이 없었는데, 큰 프로젝트, 특히 monorepo 구조에서는 AI가 불필요하게 참조하는 파일들을 제한함으로써 실용성을 높이고 유용하게 활용될 수 있을 것 같다.
+5단계 활용의 바탕인 MCP(Model Context Protocol)는 앤트로픽(Anthropic)이 제시한 표준 프로토콜이다. LLM 호스트(Cursor, Claude)와 외부 애플리케이션(슬랙, Gmail, 캘린더 등)을 연결하므로, 에이전트가 데이터베이스 테이블을 만들거나 슬랙에 메시지를 보낼 수 있다. 자세한 구조는 [[MCP(Model Context Protocal)]]에서 다룬다.
 
-사실 고백하자면, 이 블로그 글도 커서로 작성하고 있다ㅎㅎ
+세미나에서는 TaskMaster MCP를 인기 있는 도구로 소개했다. PM 역할을 맡아 요구사항 명세서를 작업으로 나누고 우선순위를 정하는 도구다. 직접 써 보니 효과는 기대보다 작았다. 다만 접근 방식은 내가 프로젝트를 시작할 때 하는 일과 비슷하다. 나도 먼저 커서와 대화하며 다음과 같은 문서를 정리해 둔다.
 
-![](https://i.imgur.com/ucwHctO.png)
+![docs 폴더의 파일 목록. 보고서 관리 및 공유, 비로그인 사용자 데모 아이디어, 요구사항명세서, 파일시스템 설계, 프로젝트 개요서, 화면 구조 문서가 있다](https://i.imgur.com/SEhAd9W.png)
 
-## Model Context Protocol (MCP) 활용하기
+내게는 이 문서를 참고하며 커서로 코딩하는 방식이 더 효율적이었다.
 
-> [!info]
-> MCP에 대한 글 [[MCP(Model Context Protocal)]]
+내가 개발자들에게 추천하는 MCP는 [Context7](https://smithery.ai/server/@upstash/context7-mcp)이다. 라이브러리나 프레임워크의 최신 문서를 직접 참조하므로 오래된 API로 코드를 짜는 일을 줄여 준다. Smithery 링크는 2026년 12월 기준 열리지 않으니 [Context7 저장소](https://github.com/upstash/context7)를 참고하면 된다.
 
-레벨 5 수준의 Cursor 활용은 MCP(Model Context Protocol)를 통해 가능하다. MCP는 엔트로픽(Anthropic)이 제시한 개념으로, LLM이 다양한 애플리케이션과 상호작용할 수 있도록 하는 표준화된 프로토콜이다.
+## 앞으로의 전망
 
-USB-C 포트와 같이, MCP는 LLM 호스트(Cursor, Claude)와 다양한 애플리케이션(슬랙, Gmail, 캘린더 등)을 연결하는 인터페이스 역할을 한다. 이를 통해 AI 에이전트는 필요에 따라 데이터베이스 테이블을 생성하거나 슬랙에 메시지를 보내는 등의 작업을 수행할 수 있다.
+나는 바이브코딩 도구가 산업이나 도메인별로 전문화되고, 설계부터 배포까지 AI가 지원하는 환경이 만들어질 것으로 예상한다. 코딩 교육도 문법 학습에서 AI와 협업하는 방식으로 옮겨 가고, AI와의 상호작용에 맞춘 새로운 프로그래밍 언어가 나올 가능성도 있다.
 
-특히 이를 활용하면 복잡한 개발 작업도 AI 에이전트가 자동으로 처리할 수 있다.
-
-업스테이지 개발자님은 TaskMaster MCP를 최근 인기 있는 도구로, PM 역할을 수행하며 요구사항 명세서를 받아 작업을 세분화하고 우선순위를 정하는 기능을 제공한다라고 소개하셨지만, 사실 내가 사용해본 결과 체감 효과는 기대했던 것보다 좋지 않았다. 하지만 흥미로운 점은 TaskMaster의 접근 방식이 내가 프로젝트 시작단계에서 하는 방식과 매우 유사하다는 것이다.
-
-나도 프로젝트를 시작할 때 먼저 커서와 대화하며 다음과 같은 문서들을 정리해 둔다:
-
-![](https://i.imgur.com/SEhAd9W.png)
-
-이렇게 문서화해둔 내용을 참고하며 커서로 코딩을 진행하는 방식이 내게는 더 효율적이었다.
-
-오히려 내가 개발자들에게 추천하고 싶은 MCP는 [Context7](https://smithery.ai/server/@upstash/context7-mcp)이다. 이 MCP는 라이브러리나 프레임워크의 최신 문서를 직접 참조할 수 있어 더 정확하고 최신 정보에 기반한 코드를 작성하는 데 도움이 된다.
-
-## 바이브코딩의 미래
-
-바이브코딩은 AI 기술 발전과 함께 새로운 소프트웨어 개발 패러다임으로 자리 잡고 있으며, 앞으로 다음과 같은 방향으로 발전할 것으로 예상된다:
-
-- **도메인별 전문화**: 특정 산업이나 도메인에 최적화된 바이브 코딩 도구들이 등장할 것이다.
-- **완전 자동화된 코드 생성**: 설계 단계부터 배포까지 AI가 지원하는 엔드투엔드 개발 환경이 구축될 것이다.
-- **교육 방식 변화**: 코딩 교육이 문법 학습에서 AI와의 협업 방식으로 전환될 것이다.
-- **새로운 프로그래밍 언어 탄생**: AI와의 상호작용에 최적화된 새로운 프로그래밍 언어가 등장할 가능성이 있다.
-
-## 결론
-
-바이브코딩과 Cursor의 조합은 개발자의 창의성과 AI의 효율성을 결합하여 더 즐겁고 생산적인 코딩 경험을 제공한다. 코드 작성의 반복적이고 지루한 부분은 AI에게 맡기고, 개발자는 더 높은 수준의 문제 해결과 설계에 집중할 수 있게 되었다.
-
-업스테이지의 사례에서 볼 수 있듯이, Cursor의 다양한 기능을 제대로 활용하면 생산성이 크게 향상된다. 특히 레벨 4와 레벨 5 수준으로 Cursor를 활용하는 개발자들은 단순한 코딩 보조 도구를 넘어, AI와 함께 개발하는 새로운 패러다임을 경험하고 있다.
-
-개발자의 업무 트렌드는 매우 빠르게 변화하고 있으며, AI를 잘 활용하여 개인화된 워크플로우를 정의할 수 있는 사람과 그렇지 못한 사람 사이에는 생산성의 압도적인 차이가 발생할 것이다. 코딩 자체에 시간을 줄이고 좋은 구조 설계와 적절한 도구 활용 방법을 끊임없이 고민하는 것이 미래 개발자의 중요한 역량이 될 것이다.
+AI를 활용해 자신의 워크플로우를 정의할 수 있는 사람과 그렇지 못한 사람의 생산성 차이는 압도적으로 벌어질 것이다. 코딩에 들이는 시간을 줄이고 구조 설계와 도구 활용법을 고민하는 것이 개발자의 중요한 역량이 된다고 본다.
 
 ## 참고 자료
 - [Cursor 공식 웹사이트](https://cursor.sh/)

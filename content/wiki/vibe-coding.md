@@ -16,7 +16,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-25
 draft: false
 ---
 
@@ -25,7 +25,7 @@ draft: false
 - Vibe coding은 전 Tesla AI 디렉터이자 OpenAI 설립 멤버인 Andrej Karpathy가 2025년 처음 사용한 용어다. "코딩에 별로 공수를 들이지 않고 LLM에게 다 시켜서 바이브대로 간다"는 의미.[^1]
 - Karpathy의 원문 정의: "fully give in to the vibes, embrace exponentials, and forget that the code even exists." diff를 읽지 않고, 오류 메시지를 복붙해 넣고, AI가 고칠 때까지 랜덤 변경을 요청하는 방식.[^1]
 - 이 접근이 가능해진 이유는 Cursor Composer + Claude Sonnet 조합 등 LLM 코딩 능력이 급격히 향상됐기 때문이다.[^1]
-- [[cursor-project-rules|Cursor]]는 VS Code 기반 AI 코딩 에디터다. Tab(인라인 자동완성), Chat(맥락 기반 Q&A), Composer(멀티 파일 편집)의 세 레이어로 구성된다.[^1]
+- [[cursor-project-rules|Cursor]]는 VS Code의 오픈소스 버전을 포크해 만든 AI 코딩 도구다. 프로젝트 전체의 컨텍스트와 파일 간 관계를 파악해 여러 파일을 함께 생성하고 수정한다. 2026년 11월 30일 Grok Build로 이름이 바뀌었다.[^1]
 - Upstage 사례: 많은 개발자가 Cursor를 활용해 생산성을 높이고 있다고 보고된다.[^1]
 - 소규모 프로토타입·주말 프로젝트에 적합하지만, 코드가 개발자 이해 범위를 벗어나므로 프로덕션 적용에는 주의가 필요하다.[^1]
 

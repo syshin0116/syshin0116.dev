@@ -17,7 +17,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-25
 draft: false
 ---
 
@@ -27,8 +27,8 @@ draft: false
 - CD(Continuous Deployment): CI를 통과한 코드를 자동으로 프로덕션에 배포한다.[^1]
 - GitHub Actions는 `.github/workflows/` 디렉터리의 YAML 파일로 워크플로우를 정의하며, push/PR 등의 이벤트가 트리거다.[^2]
 - 전체 파이프라인: 코드 push → Actions 실행 → [[docker|Docker]] 이미지 빌드 → Docker Hub push → SSH로 GCP 서버 접속 → 기존 컨테이너 중지 → 신규 이미지 pull → 컨테이너 재시작.[^2]
-- GCP Compute Engine 사전 준비: VM 생성, Docker + Docker Compose 설치, 필요 포트 오픈(80/443/8000/3306), SSH 키 설정.[^2]
-- GitHub Secrets 필요 항목: `DOCKER_HUB_USERNAME`, `DOCKER_HUB_ACCESS_TOKEN`, `GCP_SSH_PRIVATE_KEY`, `GCP_SERVER_IP`, `GCP_USERNAME`.[^2]
+- GCP Compute Engine 사전 준비: VM 생성, Docker + Docker Compose 설치, 웹 포트 오픈(80/443, 8000과 3306은 외부에 열 필요 없음), SSH 키 설정.[^2]
+- GitHub Secrets 필요 항목: `DOCKER_USERNAME`, `DOCKER_PASSWORD`(액세스 토큰 권장), `GCP_IP`, `GCP_USERNAME`, `GCP_SSH_KEY`.[^2]
 - Docker Hub 이미지 보안: Private 레포지토리를 권장한다.[^2]
 
 ## Examples / Code
@@ -51,26 +51,27 @@ jobs:
       - name: Login to Docker Hub
         uses: docker/login-action@v2
         with:
-          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
       
       - name: Build and push Docker image
         run: |
-          docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:latest .
-          docker push ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:latest
+          docker build -t ${{ secrets.DOCKER_USERNAME }}/myapp:latest .
+          docker push ${{ secrets.DOCKER_USERNAME }}/myapp:latest
       
       - name: Deploy to GCP via SSH
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@v1
         with:
-          host: ${{ secrets.GCP_SERVER_IP }}
+          host: ${{ secrets.GCP_IP }}
           username: ${{ secrets.GCP_USERNAME }}
-          key: ${{ secrets.GCP_SSH_PRIVATE_KEY }}
+          key: ${{ secrets.GCP_SSH_KEY }}
           script: |
-            docker pull ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:latest
+            set -e
+            docker pull ${{ secrets.DOCKER_USERNAME }}/myapp:latest
             docker stop myapp || true
             docker rm myapp || true
             docker run -d --name myapp -p 8000:8000 \
-              ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:latest
+              ${{ secrets.DOCKER_USERNAME }}/myapp:latest
 ```
 
 ## Footnotes

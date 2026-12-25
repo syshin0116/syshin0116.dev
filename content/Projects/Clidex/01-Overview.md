@@ -1,7 +1,7 @@
 ---
 title: "Clidex: AI 에이전트를 위한 CLI 도구 검색 시스템"
 date: 2026-03-14
-modified: 2026-03-14
+modified: 2026-12-25
 tags:
   - Projects
   - Rust
@@ -11,50 +11,33 @@ tags:
   - BM25
 draft: false
 enableToc: true
-description: AI 에이전트가 CLI 도구를 발견하고, 비교하고, 설치할 수 있도록 설계한 CLI 도구 인덱스. 검색 전략 선택 과정과 BM25 기반 구현 결과를 기록한다.
-summary: "Claude Code, Codex, Gemini CLI 같은 AI 에이전트들이 \"CSV를 JSON으로 변환하는 도구가 뭐가 있지?\"라고 물었을 때 답을 줄 수 있는 시스템이 없었다. 사람이 구글링하듯 에이전트도 CLI 도구를 검색할 수 있어야 한다고 생각했고, 구조화된 출력(YAML/JSON)으로 도구 메타데이터를 반환하는 CLI 도구 인덱스를 Rust로 만들었다. 검색 전략으로 임베딩 모델과 BM25를 비교 검토했고, 결론적으로 BM25 + 시노님 확장 + 카테고리 부스트 조합이 배포 크기 대비 최적이었다. 21개 실사용 쿼리 기준 100% recall을 달성했다."
+description: AI 에이전트가 CLI 도구를 찾고, 비교하고, 설치할 수 있게 만든 검색기 Clidex의 첫 버전 기록. 임베딩 대신 BM25를 고른 이유와 데이터 수집, 랭킹 구현을 다룬다.
+summary: "AI 에이전트가 CSV를 JSON으로 변환하는 도구처럼 필요한 CLI 도구를 찾고 바로 설치할 수 있도록, 도구 메타데이터를 YAML/JSON으로 반환하는 검색기를 Rust로 만들었다. 임베딩 모델과 BM25를 비교해 배포 크기가 작은 BM25에 시노님 확장과 카테고리 부스트를 더하는 방식을 골랐다. 440개 도구 인덱스에서 실사용 쿼리 21개를 모두 통과했지만, 이후 외부 도구 목록으로 다시 재면서 커버리지 문제가 드러났다."
 ---
 ![Clidex Logo](https://raw.githubusercontent.com/syshin0116/clidex/main/assets/logo.gif)
 
-Clidex는 LLM과 AI 에이전트를 위한 CLI 도구 검색기다. 에이전트는 `grep`이나 `find` 같은 기본 명령어는 자연스럽게 쓰지만, `ripgrep`, `fd`, `bat` 같은 더 좋은 대안 도구의 존재를 모른다. Clidex는 어떤 도구가 있고 어떻게 설치하는지를 구조화된 데이터로 알려줘서, 에이전트가 웹 검색 없이 도구를 찾아 바로 설치할 수 있게 한다.
+Clidex는 LLM과 AI 에이전트를 위한 CLI 도구 검색기다. 어떤 도구가 있고 어떻게 설치하는지를 YAML/JSON으로 반환해서, 에이전트가 웹 검색 없이 도구를 찾아 바로 설치할 수 있다. 검색은 임베딩 모델 대신 BM25에 시노님 확장과 카테고리 부스트를 더해 구현했다. 440개 도구에는 이 방식으로 충분했고, 바이너리를 ~2MB로 유지할 수 있었다.
 
----
+이 글은 2026년 3월에 만든 첫 버전(v0.2.0)의 기록이다. 수치와 명령어 출력은 모두 그때 기준이며, 이후 바뀐 내용은 [끝부분](#이후-바뀐-점)에 정리했다.
 
-## 동기
+## 에이전트에게 도구 검색기가 필요한 이유
 
-MCP(Model Context Protocol)의 등장 이후 AI 에이전트와 외부 도구의 연동이 화두가 되면서, CLI 도구들도 새롭게 주목받기 시작했다. [cli-anything](https://github.com/chenfan0/cli-anything) 같은 CLI 카탈로그가 생겨나고, 에이전트가 직접 터미널 명령을 실행하는 흐름이 자리 잡고 있다.
+Claude Code로 코딩하다 보면 에이전트가 `grep`이나 `find` 같은 기본 명령어는 자연스럽게 쓰지만, `grep` 대신 `ripgrep`을, `find` 대신 `fd`를, `cat` 대신 `bat`을 쓸 수 있다는 점은 잘 떠올리지 못한다. 에이전트가 이런 대안을 알면 작업 효율이 올라간다.
 
-물론 에이전트도 웹 검색을 할 수 있다. "best CLI tool for CSV to JSON"을 검색하면 답은 나온다. 하지만 웹 검색에는 비용이 따른다:
+에이전트도 웹 검색으로 답을 찾을 수는 있다. 하지만 "best CLI tool for CSV to JSON"을 검색하면 다음 비용이 따른다.
 
-- **느리다**: 웹 검색 API 호출 → 결과 페이지 파싱 → 관련 정보 추출의 왕복이 필요하다
-- **비용이 든다**: 검색 API 토큰이나 크레딧을 소모한다
-- **비결정적이다**: 같은 쿼리라도 SEO, 광고, 시점에 따라 결과가 달라진다
-- **구조화되지 않았다**: 블로그 글이나 Reddit 댓글에서 설치 명령어를 추출해야 한다
+| | 웹 검색 | 로컬 CLI 검색 |
+|---|---|---|
+| 속도 | API 호출, 페이지 파싱, 정보 추출의 왕복 필요 | 로컬 인덱스에서 바로 응답 |
+| 비용 | 검색 API 토큰이나 크레딧 소모 | 쿼리당 비용 없음 |
+| 재현성 | SEO, 광고, 시점에 따라 결과가 달라짐 | 인덱스가 같으면 결과도 같음 |
+| 결과 형태 | 블로그 글이나 Reddit 댓글에서 설치 명령어 추출 | 항상 같은 스키마 |
 
-반면 로컬 CLI 도구라면 즉시 응답하고, 항상 같은 스키마의 구조화된 결과를 반환하며, 오프라인에서도 동작한다. Claude Code로 코딩하다 보면 에이전트가 `grep`이나 `find` 같은 기본 명령어는 자연스럽게 쓰지만, **더 좋은 대안 도구의 존재를 모른다.** `grep` 대신 `ripgrep`을, `find` 대신 `fd`를, `cat` 대신 `bat`을 쓸 수 있다는 걸 에이전트가 알면 작업 효율이 올라간다.
-
-에이전트가 필요로 하는 건:
-
-1. **검색**: "CSV를 JSON으로 변환하는 도구?" → `jq`, `miller`, `csvkit`
-2. **메타데이터**: 설치 방법, GitHub stars, 문서 링크
-3. **비교**: `jq` vs `dasel` vs `yq` - 뭐가 다른지
-4. **구조화된 출력**: 사람이 읽는 텍스트가 아니라, 파싱 가능한 YAML/JSON
-
-이 네 가지를 해결하는 **LLM/에이전트를 위한 CLI 도구 검색기**를 만들기로 했다.
+로컬 검색은 오프라인에서도 동작한다. 대신 인덱스에 없는 도구는 찾을 수 없고, 인덱스를 갱신하지 않으면 정보가 낡는다.
 
 ### 기존 카탈로그와의 차이
 
-cli-anything이나 awesome-cli-apps 같은 기존 카탈로그는 **사람이 브라우징하는 것**을 전제로 만들어져 있다. LLM이 마크다운을 읽는 건 어렵지 않지만, 문제는 **구조화된 메타데이터가 없다**는 것이다. 설치 명령어, stars, 문서 링크 같은 정보가 파싱 가능한 형태로 제공되지 않으면 에이전트가 "이 도구를 설치해서 써보자"는 판단을 자동화하기 어렵다.
-
-AI 에이전트가 CLI 도구를 활용하려면 아래 흐름을 **자동으로** 수행할 수 있어야 한다:
-
-![Clidex Demo](https://raw.githubusercontent.com/syshin0116/clidex/main/assets/demo.gif)
-
-에이전트가 `clidex "csv to json"`을 실행하면 구조화된 YAML 결과를 받고, `install` 필드에서 명령어를 추출해 바로 설치한다.
-
-이 파이프라인에서 Clidex가 담당하는 건 **"어떤 도구가 있고, 어떻게 설치하는지"를 구조화된 데이터로 알려주는 것**이다. 에이전트는 구글링을 할 수 없지만, CLI 명령은 실행할 수 있다. Clidex는 그 간극을 메운다.
-
-핵심 차별점:
+[cli-anything](https://github.com/chenfan0/cli-anything)이나 awesome-cli-apps 같은 기존 카탈로그는 사람이 훑어보는 것을 전제로 만들어져 있다. LLM도 마크다운을 읽을 수는 있지만, 설치 명령어, stars, 문서 링크가 파싱 가능한 형태로 제공되지 않으면 도구를 골라 설치하는 과정을 자동화하기 어렵다.
 
 | | cli-anything / awesome-cli-apps | Clidex |
 |--|------|------|
@@ -65,24 +48,21 @@ AI 에이전트가 CLI 도구를 활용하려면 아래 흐름을 **자동으로
 | 파이프라인 | 불가능 | `clidex ... \| agent_tool` (기본 YAML) |
 | 비교 기능 | 없음 | `clidex compare jq dasel yq` |
 
-특히 `llms.txt` 링크가 중요하다. [llms.txt](https://llmstxt.org/)는 LLM이 프로젝트를 이해할 수 있도록 마크다운으로 제공하는 표준이다. Clidex는 도구의 llms.txt URL을 인덱싱하므로, 에이전트가 도구를 찾은 뒤 문서까지 자동으로 읽고 사용법을 학습할 수 있다.
+[llms.txt](https://llmstxt.org/)는 LLM이 프로젝트를 이해하도록 마크다운 문서를 제공하자는 제안이다. Clidex는 도구의 llms.txt URL도 인덱싱하므로, 에이전트가 도구를 찾은 뒤 사용법 문서까지 이어서 읽을 수 있다. 다만 이 버전에서 llms.txt가 확인된 도구는 1개뿐이었다.
 
----
+에이전트는 `clidex "csv to json"`을 실행해 결과를 받고, `install` 필드의 명령어로 도구를 설치한다.
 
-## 설계 원칙
+![clidex로 도구를 검색하고 설치 명령어를 확인하는 터미널 데모](https://raw.githubusercontent.com/syshin0116/clidex/main/assets/demo.gif)
 
-```
-Agent-first     → 출력이 기계가 읽기 쉬운 YAML/JSON
-Link-based      → 콘텐츠를 호스팅하지 않고 링크만 제공 (repo, docs, llms.txt)
-Curated index   → 무작정 크롤링이 아니라 검증된 소스에서 수집
-Pipeline-native → clidex "jq" | 다른_도구 로 체이닝 가능 (기본 YAML)
-```
+### 설계 원칙
 
----
+- 기본 출력은 기계가 읽기 쉬운 YAML로 하고 JSON도 지원한다. `clidex "jq" | 다른_도구`처럼 이어 쓸 수 있다.
+- 콘텐츠를 호스팅하지 않고 repo, docs, llms.txt 링크만 제공한다.
+- 무작정 크롤링하지 않고 검증된 소스에서 수집한다.
 
-## 데이터 소스
+## 데이터 수집
 
-어디서 도구 데이터를 가져올지가 첫 번째 결정이었다.
+### 소스 선택
 
 | 소스 | 장점 | 단점 | 채택 |
 |------|------|------|------|
@@ -93,23 +73,26 @@ Pipeline-native → clidex "jq" | 다른_도구 로 체이닝 가능 (기본 YAM
 | npm | Node CLI 생태계 | bin 필드 확인 필요 | O (install 보강) |
 | Repology | 크로스 패키지매니저 | API가 불안정 | X |
 
-최종적으로 **awesome-cli-apps를 기본 뼈대**로 하고, **Homebrew로 빠진 인기 도구를 보강**하는 전략을 택했다. 파서가 awesome-cli-apps의 427개 중 427개를 파싱하고(99.8%), Homebrew에서 tmux, hyperfine, htop 등 15개 인기 도구를 추가로 가져와 총 440개 도구를 인덱싱한다.
+awesome-cli-apps를 기본으로 하고 Homebrew로 빠진 인기 도구를 보강했다. awesome-cli-apps에서 427개를 파싱하고, Homebrew에서 tmux, hyperfine, htop 등 15개 인기 도구를 추가로 가져와 총 440개 도구를 인덱싱했다.
 
-설치 명령어는 3개 소스에서 수집한다:
-- **Homebrew**: 이름 매칭으로 `brew install` 명령어 자동 추가 (186개 매치)
-- **crates.io**: GitHub repo URL 비교 + 알려진 27개 Rust CLI 매핑으로 `cargo install` 추가 (42개)
-- **npm**: 알려진 Node CLI 패키지의 `bin` 필드 확인으로 `npm install -g` 추가 (12개)
+설치 명령어는 소스 3개에서 수집했다.
+
+| 소스 | 방법 | 추가된 명령어 |
+|---|---|---|
+| Homebrew | 이름 매칭으로 `brew install` 추가 | 186개 |
+| crates.io | GitHub repo URL 비교 + 알려진 27개 Rust CLI 매핑으로 `cargo install` 추가 | 42개 |
+| npm | 알려진 Node CLI 패키지의 `bin` 필드를 확인해 `npm install -g` 추가 | 12개 |
 
 ```yaml
-# ripgrep 예시 - 3가지 설치 방법 제공
+# ripgrep 예시 - 2가지 설치 방법 제공
 install:
   brew: brew install ripgrep
   cargo: cargo install ripgrep
 ```
 
-### CLI 필터링 휴리스틱
+### Homebrew에서 CLI 도구만 골라내기
 
-Homebrew에는 CLI 도구와 라이브러리가 섞여 있다. 전체 8,278개 formula 중 CLI 도구만 걸러내야 했다.
+Homebrew에는 CLI 도구와 라이브러리가 섞여 있어, 전체 8,278개 formula 중 CLI 도구만 걸러내는 휴리스틱을 만들었다.
 
 ```rust
 fn is_likely_cli(formula: &BrewFormula) -> bool {
@@ -130,26 +113,18 @@ fn is_likely_cli(formula: &BrewFormula) -> bool {
 }
 ```
 
-결과: 6,909개를 CLI로 분류 (83%). 검증 결과:
+6,909개(83%)를 CLI로 분류했다. 이미 아는 패키지로 확인한 결과는 다음과 같다.
 
 | 케이스 | 정확도 |
 |--------|--------|
 | 알려진 CLI 도구 10개 (jq, ripgrep, fzf 등) | 9/10 (curl만 미스) |
 | 알려진 라이브러리 6개 (openssl, boost 등) | 3/6 |
 
-라이브러리 분류 정확도가 낮지만, 현재는 수동 리스트(`wanted`)로 확실한 도구만 추가하고 있어 실제 인덱스에는 영향 없다. 향후 **역방향 의존성 수**(다른 패키지가 이 패키지를 얼마나 의존하는지)를 추가하면 정확도를 높일 수 있다 - 의존성이 많으면 라이브러리, 적으면 최종 사용자 도구일 확률이 높다.
+라이브러리의 절반을 걸러내지 못했다. 이 버전에서는 수동 리스트(`wanted`)에 있는 도구만 추가해서 실제 인덱스에는 영향이 없었다. 다른 패키지가 얼마나 의존하는지를 나타내는 역방향 의존성 수를 쓰면 정확도를 높일 수 있을 것으로 봤다. 의존하는 패키지가 많으면 라이브러리, 적으면 최종 사용자 도구일 확률이 높다.
 
----
+## 임베딩 대신 BM25를 고른 이유
 
-## 검색 전략: 무엇을 고려했나
-
-이 프로젝트에서 가장 많이 고민한 부분이 검색이다. CLI 도구 440개에서 자연어 쿼리로 관련 도구를 찾아야 한다.
-
-### 후보 1: 임베딩 모델
-
-처음 생각한 건 의미 검색(semantic search)이었다. "CSV를 JSON으로 바꾸는 도구"라는 쿼리와 "tabular data processor"라는 설명 사이의 의미적 유사도를 잡을 수 있으니까.
-
-조사한 모델들:
+가장 많이 고민한 부분은 검색이었다. 처음에는 의미 검색(semantic search)을 생각했다. "CSV를 JSON으로 바꾸는 도구"라는 쿼리와 "tabular data processor"라는 설명은 겹치는 단어가 없어도 뜻이 가깝기 때문이다. 조사한 모델은 다음과 같다.
 
 | 모델 | 크기 | 특징 |
 |------|------|------|
@@ -157,30 +132,27 @@ fn is_likely_cli(formula: &BrewFormula) -> bool {
 | MiniLM-L6 (ONNX) | ~25MB | 다국어 가능 |
 | all-MiniLM-L6-v2 | ~80MB | sentence-transformers 기반 |
 
-**결론: 도입하지 않았다.** 이유:
+도입하지 않은 이유는 배포 크기와 기대 효과다. Clidex 바이너리는 ~2MB인데 임베딩 모델을 넣으면 30~80MB가 된다. 440개 문서에서는 BM25에 좋은 태그와 시노님 확장을 더해 이미 93%+ recall이 나왔고, 2~5% 개선을 위해 30MB를 더할 이유가 없다고 판단했다.
 
-1. **크기 대비 효과가 미미하다.** 440개 문서에서 BM25만으로도 충분한 recall이 나온다. 임베딩 모델은 수천~수만 문서에서 진가를 발휘한다.
-2. **배포 크기가 커진다.** Clidex 바이너리가 ~2MB인데, 임베딩 모델을 넣으면 30~80MB가 된다. CLI 도구치곤 너무 크다.
-3. **2~5% 개선에 30MB를 쓸 이유가 없다.** BM25 + 좋은 태그 + 시노님 확장으로 이미 93%+ recall이 나온다.
+대신 BM25에 넣는 데이터를 다듬는 데 집중했다. BM25는 단어 빈도와 희소성으로 문서를 평가하면서 문서 길이 정규화와 용어 빈도 포화(saturation)를 적용하는 텍스트 검색 알고리즘이다. 단어가 겹쳐야 찾을 수 있으므로 태그, 별칭, 시노님으로 겹치는 단어를 늘렸다.
 
-> [!tip] 교훈
-> "더 좋은 기술"이 항상 "더 나은 선택"은 아니다. 440개 문서 인덱스에 BERT를 넣는 건 파리를 잡는데 대포를 쓰는 격이다. 문제의 규모에 맞는 도구를 선택해야 한다.
+이 판단은 인덱스 크기에 달려 있다. 도구가 수천 개로 늘어난 뒤에는 더 작은 Model2Vec 모델을 선택 기능으로 추가했다([[Projects/Clidex/02-Search-Improvement|다음 글]]). 기본 랭킹은 계속 BM25다.
 
-### 후보 2: BM25 + 도메인 최적화
+## 검색 구현
 
-BM25는 전통적인 텍스트 검색 알고리즘이다. TF-IDF의 확장판으로, 문서 길이 정규화와 용어 빈도 포화(saturation)를 추가한 것.
+인덱스를 빌드할 때 태그를 만들고, 검색할 때 쿼리를 확장해 BM25로 후보를 뽑은 뒤 순위를 다시 매긴다.
 
-핵심 아이디어: **BM25 자체는 평범하지만, 입력 데이터를 잘 가공하면 성능이 크게 올라간다.**
+```mermaid
+flowchart TB
+    Q[쿼리: csv to json] --> E[시노님 확장<br/>원래 단어는 2배 가중]
+    E --> B[BM25로 상위 50개 후보]
+    B --> R[이름, 카테고리, 인기도로<br/>점수 보정]
+    R --> T[상위 N개 반환]
+```
 
-이 접근을 선택했다.
+### 빌드할 때 태그 생성
 
----
-
-## 현재 검색 아키텍처
-
-### 1. 빌드 타임: 태그 생성
-
-인덱스를 빌드할 때 각 도구에 검색용 태그를 자동 생성한다.
+각 도구의 카테고리 단어, 설명 키워드(둘 다 stopword 제외), 알려진 alias(ripgrep→rg, bat→batcat 등 24쌍)로 검색용 태그를 만든다.
 
 ```
 도구: ripgrep
@@ -190,33 +162,7 @@ BM25는 전통적인 텍스트 검색 알고리즘이다. TF-IDF의 확장판으
          ripgrep, rg]  ← 알려진 alias 자동 추가
 ```
 
-태그 소스 3가지:
-- **카테고리 단어** (stopword 제외)
-- **설명 키워드** (stopword 제외)
-- **알려진 alias** (ripgrep→rg, bat→batcat 등 24쌍)
-
-### 2. 쿼리 타임: BM25 + 시노님 + 리랭킹
-
-```
-쿼리: "csv to json"
-         ↓
-① 시노님 확장 (원본 2x 가중)
-   → "csv csv to to json json comma-separated tabular spreadsheet tsv jq structured-data"
-         ↓
-② BM25 검색 (상위 50개 후보)
-         ↓
-③ 리랭킹
-   - 이름 정확 매치: +50점
-   - 바이너리 이름 매치: +45점
-   - 카테고리 매치: +8점 × 매칭 단어 수
-   - 인기도 부스트: stars 기반 0~10점
-         ↓
-④ 상위 N개 반환
-```
-
-### 필드 가중치 (텍스트 반복으로 구현)
-
-BM25 crate가 필드별 가중치를 지원하지 않아서, 텍스트 반복으로 우회했다.
+BM25 crate가 필드별 가중치를 지원하지 않아서, 중요한 필드의 텍스트를 반복해 가중치를 흉내 냈다.
 
 ```rust
 fn build_search_text(tool: &Tool) -> String {
@@ -226,9 +172,9 @@ fn build_search_text(tool: &Tool) -> String {
 }
 ```
 
-### 시노님 맵 (~50개 엔트리)
+### 시노님 확장
 
-CLI 도메인에 특화된 시노님을 수동으로 관리한다.
+CLI 도메인에 맞는 시노님 ~50개 엔트리를 수동으로 관리한다.
 
 ```rust
 ("grep", &["search", "find", "ripgrep", "rg"]),
@@ -237,130 +183,109 @@ CLI 도메인에 특화된 시노님을 수동으로 관리한다.
 ("disk", &["storage", "space", "du", "usage"]),
 ```
 
-> [!warning] 시노님의 양날의 검
-> 초기에 `"benchmark" → "time"`이라는 시노님을 넣었다가, "benchmark" 검색 시 **시간 추적(time tracking) 도구**가 상위에 오는 문제가 발생했다. `"diff" → "compare"` 시노님도 "compare movies"라는 설명을 가진 `movie` 도구를 git diff 검색에 끌어올렸다. 시노님은 recall을 올리지만 precision을 떨어뜨릴 수 있다. **도메인 특화된 시노님만 유지**하는 것이 핵심이다.
+"csv to json"은 다음과 같이 확장된다.
 
-### 카테고리 부스트
+```
+csv csv to to json json comma-separated tabular spreadsheet tsv jq structured-data
+```
 
-쿼리 단어가 도구의 카테고리명에 포함되면 추가 점수를 준다. 예를 들어 "file manager" 쿼리에서 `Files and Directories > File Managers` 카테고리의 도구들이 부스트를 받는다.
+시노님은 recall을 올리지만 precision을 떨어뜨릴 수 있다. 초기에 `"benchmark" → "time"`을 넣었더니 "benchmark" 검색에서 시간 추적(time tracking) 도구가 상위에 올라왔다. `"diff" → "compare"`는 "compare movies"라는 설명을 가진 `movie` 도구를 git diff 검색에 끌어올렸다. 그래서 도메인 밖에서도 흔히 쓰는 단어는 시노님에서 뺐다.
 
-stem-like 매칭을 사용해서 "manager"와 "managers"가 매칭된다.
+### 점수 보정
+
+| 조건 | 점수 |
+|---|---|
+| 이름 정확 매치 | +50점 |
+| 바이너리 이름 매치 | +45점 |
+| 태그 exact match | +20점 |
+| 카테고리 매치 | +8점 × 매칭 단어 수 |
+| 인기도 | stars 기반 0~10점 |
+
+카테고리 매치는 "file manager" 쿼리에서 `Files and Directories > File Managers` 카테고리의 도구를 위로 올린다. 한쪽이 다른 쪽으로 시작하면 같은 단어로 보므로 "manager"와 "managers"도 매칭된다.
 
 ```rust
 cat_words.iter().any(|cw| cw.starts_with(term) || term.starts_with(cw))
 ```
 
-### 짧은 쿼리 처리
-
-`rg`, `fd` 같은 2~3글자 쿼리는 BM25에서 잘 안 잡힌다. 두 가지로 보완:
-
-1. **태그 exact match**: 태그에 "rg"가 있으면 +20점 부스트
-2. **fuzzy threshold 상향**: 3글자 이하 쿼리는 fuzzy match threshold를 50→80으로 올려서 "htop"이 "http prompt"에 매칭되는 것을 방지
-
----
+`rg`, `fd` 같은 짧은 쿼리는 BM25에서 잘 잡히지 않아 태그 exact match로 보완한다. 또 3글자 이하 쿼리는 fuzzy match threshold를 50에서 80으로 올려 무관한 이름에 걸리는 일을 줄였다.
 
 ## 테스트 결과
 
-### 단위 테스트: 30개 쿼리, 100% recall
+### 모의 도구 20개
 
-20개 모의 도구에 대해 easy/medium/hard 난이도로 분류한 30개 쿼리를 테스트한다.
+모의 도구 20개에 easy/medium/hard로 나눈 쿼리 30개를 실행했고 모두 통과했다. 기대한 도구가 지정한 순위 안에 있으면 통과다.
 
-| 난이도 | 예시 쿼리 | 기대 결과 | 결과 |
-|--------|-----------|-----------|------|
-| Easy | `jq` | jq (top 1) | PASS |
-| Easy | `dns lookup` | dog (top 3) | PASS |
-| Medium | `csv data processing` | miller or csvkit (top 5) | PASS |
-| Medium | `better ls command` | eza (top 5) | PASS |
-| Hard | `what is eating my disk space` | ncdu or dust (top 5) | PASS |
-| Hard | `cat replacement with colors` | bat (top 5) | PASS |
+| 난이도 | 예시 쿼리 | 통과 기준 |
+|--------|-----------|-----------|
+| Easy | `jq` | jq (top 1) |
+| Easy | `dns lookup` | dog (top 3) |
+| Medium | `csv data processing` | miller or csvkit (top 5) |
+| Medium | `better ls command` | eza (top 5) |
+| Hard | `what is eating my disk space` | ncdu or dust (top 5) |
+| Hard | `cat replacement with colors` | bat (top 5) |
 
-성능: **2.6ms/query** (20개 도구 기준, 목표 50ms 이하)
+속도는 2.6ms/query였다(20개 도구 기준, 목표 50ms 이하).
 
-### E2E 테스트: 21개 실사용 쿼리, 100%
+### 실제 인덱스 440개
 
-실제 440개 도구 인덱스에 대해 실사용 시나리오를 테스트했다.
+실제 인덱스에서 실사용 쿼리 21개를 실행했고 모두 통과로 기록했다. `htop`과 `password manager`는 두 번씩 들어가 서로 다른 쿼리는 19개다.
 
-| 쿼리 | Top 5 결과 | 판정 |
-|------|------------|------|
-| `rg` | ripgrep | PASS |
-| `htop` | htop, HTTP Prompt | PASS |
-| `csv to json` | q, strip-json-comments-cli, jp, gron, fx | PASS |
-| `git diff` | git-delta, git-extras, git commander... | PASS |
-| `file manager` | far2l, Vifm, clifm, yazi, lf | PASS |
-| `terminal multiplexer` | tmux, zellij, tmate, warp, gotty | PASS |
-| `benchmark` | hyperfine, speed-test, speedtest-net | PASS |
-| `http client` | curlie, xh, ain, ATAC, HTTP Prompt | PASS |
-| `shell prompt` | starship, intelli-shell, nushell, fish | PASS |
-| `password manager` | pass, gopass | PASS |
-| `docker` | docker-pushrm, lazydocker, dockly, lstags, ctop | PASS |
-| `kubernetes` | k9s | PASS |
-| `better ls` | eza, lsd, np, duf, ll | PASS |
-| `download video` | youtube-dl, streamlink, mpv | PASS |
-| `disk space` | diskonaut, dust, dua-cli, NCDu, duf | PASS |
-| `json processor` | jq, jc, dasel, GROQ, yq | PASS |
-| `fuzzy finder` | fjira, fzf, television, happyfinder | PASS |
-| `bat` | bat, bats-core | PASS |
-| `fd` | fd | PASS |
-| `password manager` | pass, gopass | PASS |
-| `htop` | htop | PASS |
+| 쿼리 | 상위 결과 (최대 5개) |
+|------|------------|
+| `rg` | ripgrep |
+| `htop` | htop, HTTP Prompt |
+| `csv to json` | q, strip-json-comments-cli, jp, gron, fx |
+| `git diff` | git-delta, git-extras, git commander... |
+| `file manager` | far2l, Vifm, clifm, yazi, lf |
+| `terminal multiplexer` | tmux, zellij, tmate, warp, gotty |
+| `benchmark` | hyperfine, speed-test, speedtest-net |
+| `http client` | curlie, xh, ain, ATAC, HTTP Prompt |
+| `shell prompt` | starship, intelli-shell, nushell, fish |
+| `password manager` | pass, gopass |
+| `docker` | docker-pushrm, lazydocker, dockly, lstags, ctop |
+| `kubernetes` | k9s |
+| `better ls` | eza, lsd, np, duf, ll |
+| `download video` | youtube-dl, streamlink, mpv |
+| `disk space` | diskonaut, dust, dua-cli, NCDu, duf |
+| `json processor` | jq, jc, dasel, GROQ, yq |
+| `fuzzy finder` | fjira, fzf, television, happyfinder |
+| `bat` | bat, bats-core |
+| `fd` | fd |
 
-### 이전 버전과의 비교
-
-검색 개선 전후의 변화:
+첫 구현에서 잘못 나오던 쿼리는 다음과 같이 고쳤다.
 
 | 쿼리 | 개선 전 | 개선 후 | 원인 |
 |------|---------|---------|------|
 | `rg` | (0 결과) | ripgrep | alias 태그 추가 |
-| `git diff` | **movie** (false positive) | git-delta | "diff→compare" 시노님 제거 |
+| `git diff` | movie (false positive) | git-delta | "diff→compare" 시노님 제거 |
 | `benchmark` | dev-time (time tracking) | hyperfine | "benchmark→time" 시노님 제거 + Homebrew 보강 |
 | `file manager` | beets (music library) | far2l, Vifm, clifm | 카테고리 부스트 + BM25 후보 풀 확대 |
 | `terminal multiplexer` | cmus (music player) | tmux, zellij | "terminal→console" 시노님 제거 + Homebrew 보강 |
 | `htop` | HTTP Prompt | htop | Homebrew에서 htop 추가 |
 
----
+두 테스트 모두 내가 고른 도구와 쿼리로 했다는 한계가 있다. 이후 웹에서 모은 인기 도구 88개로 다시 재니 인덱스에 있는 도구는 43%뿐이었고, 검색 정확도는 47%였다. 진단과 개선 과정은 [[Projects/Clidex/02-Search-Improvement|검색 개선]]에 있다.
 
-## 기술 스택
-
-| 레이어 | 기술 | 이유 |
-|--------|------|------|
-| 언어 | Rust | 빠른 바이너리, 크로스 컴파일 용이 |
-| 검색 | [bm25](https://crates.io/crates/bm25) crate | 순수 Rust, 외부 의존성 없음 |
-| Fuzzy matching | [fuzzy-matcher](https://crates.io/crates/fuzzy-matcher) (skim) | 오타 허용, 이름 검색 |
-| CLI | [clap](https://crates.io/crates/clap) derive | 선언적 CLI 구조 |
-| 직렬화 | serde + serde_yaml + serde_json | YAML/JSON 듀얼 출력 |
-| HTTP | reqwest (rustls) | OpenSSL 의존성 제거 |
-| 빌드 크기 | opt-level z + LTO + strip | ~2MB 바이너리 |
-
----
-
-## 설치
+## 설치와 명령어
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/syshin0116/clidex/main/install.sh | sh
-```
-
-플랫폼(linux/mac, x86/arm)을 자동 감지해서 맞는 바이너리를 `~/.local/bin`에 설치한다. 설치 후 인덱스를 받아야 사용할 수 있다:
-
-```bash
 clidex update    # ~/.clidex/index.yaml 다운로드
 ```
 
----
+설치 스크립트는 플랫폼(linux/mac, x86/arm)을 감지해 맞는 바이너리를 `~/.local/bin`에 설치한다.
 
-## 명령어 가이드
+| 명령어 | 동작 |
+|---|---|
+| `clidex "csv to json"` | 자연어로 검색. `-n 3`으로 결과 수 제한 (기본 10) |
+| `clidex info jq` | 도구 하나의 전체 메타데이터 |
+| `clidex compare jq dasel yq` | 여러 도구를 나란히 비교. 없는 도구는 경고 후 제외 |
+| `clidex trending --category git` | GitHub stars 순 인기 도구 |
+| `clidex --categories` | 카테고리 목록과 도구 수 |
+| `clidex --category docker` | 카테고리 이름의 부분 문자열로 필터링, stars 순 정렬 |
+| `clidex update` | GitHub Release에서 최신 인덱스 다운로드 |
+| `clidex stats` | 로컬 인덱스 통계 |
 
-### `clidex <query>` - 검색
-
-가장 핵심 기능. 자연어 쿼리로 CLI 도구를 검색한다.
-
-```bash
-clidex "csv to json"              # YAML 출력 (기본값, 에이전트용)
-clidex "csv to json" --pretty     # Pretty 출력 (사람용)
-clidex "csv to json" --json       # JSON 출력
-clidex "file manager" -n 3        # 상위 3개만
-```
-
-기본 출력이 YAML이므로 에이전트는 플래그 없이 바로 사용할 수 있다:
+이 버전의 기본 출력은 YAML이고 `--pretty`는 사람이 읽기 좋은 형태, `--json`은 JSON으로 출력한다. 에이전트는 다음 결과에서 `install.brew` 값을 꺼내 실행하면 된다.
 
 ```yaml
 - name: jq
@@ -374,29 +299,7 @@ clidex "file manager" -n 3        # 상위 3개만
     homepage: https://jqlang.github.io/jq/
 ```
 
-에이전트는 이 결과에서 `install.brew` 값을 꺼내 바로 실행하면 된다.
-
-### `clidex info <name>` - 도구 상세 정보
-
-특정 도구의 전체 메타데이터를 조회한다.
-
-```bash
-clidex info jq                # YAML 출력 (기본값)
-clidex info jq --pretty       # 사람이 읽기 좋은 형태
-```
-
-에이전트가 도구를 선택한 후 설치 방법, 문서 링크, llms.txt URL 등을 확인할 때 사용한다.
-
-### `clidex compare <name1> <name2> [name3...]` - 도구 비교
-
-비슷한 용도의 도구들을 side-by-side로 비교한다. 에이전트가 여러 후보 중 하나를 선택할 때 유용하다.
-
-```bash
-clidex compare jq dasel yq           # YAML 출력 (기본값)
-clidex compare jq dasel yq --pretty  # 테이블 형태
-```
-
-`--pretty` 사용 시:
+`compare --pretty`는 표로 보여준다.
 
 ```
                 jq                              dasel                           yq
@@ -409,53 +312,7 @@ Updated         2026-03-11                      2026-03-10                      
 Repo            https://github.com/stedolan/jq  https://github.com/tomwright/…  https://github.com/kislyuk/yq
 ```
 
-존재하지 않는 도구가 포함되면 Warning을 출력하고 있는 것만 비교한다.
-
-### `clidex trending` - 인기 도구
-
-GitHub stars 기준으로 인기 도구를 보여준다.
-
-```bash
-clidex trending -n 10              # 전체 상위 10개
-clidex trending --category git     # Git 관련 인기 도구
-clidex trending --pretty           # 사람용 테이블
-```
-
-> [!note]
-> stars 데이터가 있어야 동작한다. 인덱스 빌드 시 `GITHUB_TOKEN` 환경변수를 설정하면 전체 도구의 stars를 수집한다.
-
-### `clidex --categories` - 카테고리 목록
-
-인덱스에 있는 모든 카테고리와 도구 수를 보여준다.
-
-```bash
-clidex --categories
-clidex --categories --pretty
-```
-
-### `clidex --category <name>` - 카테고리 필터
-
-특정 카테고리의 도구만 필터링한다. stars 기준으로 정렬된다.
-
-```bash
-clidex --category docker
-clidex --category "file manager" -n 5
-```
-
-검색과 달리 BM25를 거치지 않고 카테고리명에 대한 부분 문자열 매칭을 한다. "file manager"로 검색하면 `Files and Directories > File Managers` 카테고리 전체가 나온다.
-
-### `clidex update` - 인덱스 업데이트
-
-GitHub Release에서 최신 인덱스를 다운로드한다.
-
-```bash
-clidex update
-# Index updated: 440 tools
-```
-
-### `clidex stats` - 인덱스 통계
-
-현재 로컬 인덱스의 상태를 확인한다.
+이 버전의 인덱스 통계는 다음과 같다.
 
 ```bash
 clidex stats
@@ -469,25 +326,19 @@ clidex stats
 # With llms.txt: 1
 ```
 
-### 출력 포맷
+## 기술 스택과 인덱스 배포
 
-| 플래그 | 포맷 | 설명 |
+| 레이어 | 기술 | 이유 |
 |--------|------|------|
-| *(없음)* | YAML | **기본값.** 구조화된 에이전트 친화적 포맷 |
-| `--pretty` | Pretty | 사람이 읽기 좋은 테이블 포맷 |
-| `--json` | JSON | 프로그래밍적 파싱용 JSON |
+| 언어 | Rust | 빠른 바이너리, 크로스 컴파일 용이 |
+| 검색 | [bm25](https://crates.io/crates/bm25) crate | 순수 Rust, 외부 의존성 없음 |
+| Fuzzy matching | [fuzzy-matcher](https://crates.io/crates/fuzzy-matcher) (skim) | 오타 허용, 이름 검색 |
+| CLI | [clap](https://crates.io/crates/clap) derive | 선언적 CLI 구조 |
+| 직렬화 | serde + serde_yaml + serde_json | YAML/JSON 듀얼 출력 |
+| HTTP | reqwest (rustls) | OpenSSL 의존성 제거 |
+| 빌드 크기 | opt-level z + LTO + strip | ~2MB 바이너리 |
 
-에이전트는 플래그 없이 바로 YAML을 받아 파싱할 수 있다.
-
-### 기타 플래그
-
-| 플래그 | 설명 |
-|--------|------|
-| `-n <N>` | 최대 결과 수 (기본 10) |
-
----
-
-## CI/CD
+GitHub Actions 워크플로는 3개다.
 
 | Workflow | 트리거 | 역할 |
 |----------|--------|------|
@@ -495,24 +346,25 @@ clidex stats
 | `release.yml` | `v*` 태그 | 5 플랫폼 크로스 컴파일 → GitHub Release |
 | `build-index.yml` | 매주 월요일 | 인덱스 자동 빌드 → Release 업로드 |
 
-`build-index.yml`이 핵심이다. GitHub Actions runner에서 `build_index`를 돌리고, 결과 `index.yaml`을 GitHub Release에 올린다. 사용자는 `clidex update`로 최신 인덱스를 받아온다.
+도구 목록은 바이너리와 따로 배포한다. `build-index.yml`이 만든 `index.yaml`을 GitHub Release에 올리면 사용자는 `clidex update`로 받는다. 바이너리를 다시 설치하지 않아도 새 도구를 검색할 수 있다. 인덱스 빌드는 곧 매일 실행으로 바꿨다.
 
----
+## 만들면서 배운 점
 
-## 아직 남은 것들
+검색 품질은 알고리즘보다 데이터에 더 크게 좌우됐다. 도구 태그에 "rg" alias가 없으면 "rg" 검색이 되지 않고, htop이 인덱스에 없으면 어떤 알고리즘으로도 찾을 수 없다. 위 표에서 고친 쿼리도 대부분 태그 추가, 시노님 정리, 누락 도구 보강으로 해결됐다.
 
-- **llms.txt 발견율 향상**: 현재 구현됐으나 llms.txt를 제공하는 CLI 프로젝트가 아직 적음
-- **역방향 의존성 기반 CLI 필터링**: Homebrew `uses` API로 라이브러리/CLI 구분 정확도 향상
-- **GitHub stars 완전 수집**: GITHUB_TOKEN으로 rate limit 해제 후 전체 도구 stars 수집
-- **Homebrew 30일 설치 수**: Homebrew Analytics API에서 인기도 데이터 수집
+## 이후 바뀐 점
 
----
+이 글을 쓸 때 남은 과제로 꼽은 것은 llms.txt 발견율, 역방향 의존성을 이용한 필터링, 전체 도구의 stars 수집, Homebrew 설치 수 수집이었다. stars와 설치 수 수집은 [[Projects/Clidex/02-Search-Improvement|다음 글]]에서 해결했다. 필터링은 역방향 의존성 대신, formula가 실제로 명령어를 설치하는지와 연간 설치 수를 확인하는 방식으로 바꿨다.
 
-## 마치며
+2026년 12월 기준 [v0.5.1](https://github.com/syshin0116/clidex/blob/main/CHANGELOG.md)은 다음이 다르다.
 
-Clidex를 만들면서 가장 많이 배운 건 **검색은 데이터가 80%**라는 것이다. BM25든 임베딩이든, 도구 이름에 "rg" alias가 없으면 "rg" 검색이 안 되고, htop이 인덱스에 없으면 아무리 좋은 알고리즘도 소용없다. 알고리즘 튜닝보다 **데이터 품질 개선**(태그 추가, alias 매핑, 누락 도구 보강)이 검색 품질에 훨씬 더 큰 영향을 미쳤다.
+- 도구 수가 440개에서 7,400개 이상으로 늘었다.
+- 터미널에서는 pretty, 파이프에서는 YAML이 기본 출력이다. 이유는 [[Projects/Clidex/04-CLI-UX-Design|CLI UX 설계]]에 있다.
+- 대화형 터미널에서는 인덱스가 없으면 첫 실행 때 자동으로 받는다.
+- `clidex mcp`로 MCP 서버를 실행할 수 있어, 에이전트가 셸 명령 대신 도구 호출로 검색할 수 있다.
+- 설치 명령어에 pipx, pacman, apk, scoop이 추가됐고, tldr-pages의 사용 예시도 함께 나온다.
+
+현재 사용법은 [README](https://github.com/syshin0116/clidex/blob/main/README.md)를 기준으로 하면 된다.
 
 - GitHub: [syshin0116/clidex](https://github.com/syshin0116/clidex)
 - crates.io: [clidex](https://crates.io/crates/clidex)
-
-

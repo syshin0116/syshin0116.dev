@@ -12,166 +12,61 @@ tags:
 - SEO
 draft: false
 enableToc: true
-description: Google Search Console's Domain property covers all URLs, while URL Prefix
-  tracks only specific URL prefixes, offering different verification methods.
-summary: "When registering a website on Google Search Console, users can choose between Domain and URL Prefix property types. Domain properties encompass all URLs within a domain, regardless of protocol or subdomain, verified through DNS authentication, offering comprehensive data collection. URL Prefix properties track only specific URLs, including the designated protocol and subdomain, verifiable through various methods like HTML file uploads or meta tags. Domain properties are recommended for websites with multiple subdomains or both HTTP and HTTPS versions, aiming for comprehensive SEO analysis. URL Prefix properties suit those managing specific subdomains or analyzing only HTTP or HTTPS versions. It's advisable to primarily register as a Domain property and add URL Prefix properties as needed for both comprehensive and granular data insights."
+description: "Google Search Console의 도메인 속성과 URL 접두어 속성이 포함하는 URL 범위, 소유권 확인 방법, 선택 기준을 비교한다."
+summary: "Google Search Console에 사이트를 등록할 때 고르는 도메인 속성과 URL 접두어 속성을 비교한다. 도메인 속성은 프로토콜과 서브도메인을 모두 포함하고 DNS로만 소유권을 확인한다. URL 접두어 속성은 입력한 주소로 시작하는 URL만 포함하고 확인 방법이 여러 가지다. DNS를 관리할 수 있으면 도메인 속성을, github.io처럼 관리할 수 없으면 URL 접두어 속성을 쓴다."
 published: 2025-03-22
-modified: 2025-03-22
+modified: 2026-12-25
 ---
+구글 서치 콘솔(Google Search Console)에 사이트를 등록할 때는 도메인(Domain) 속성과 URL 접두어(URL prefix) 속성 중 하나를 고른다. DNS 레코드를 추가할 수 있는 도메인이라면 도메인 속성을 기본으로 등록하고, `github.io`처럼 DNS를 관리할 수 없는 주소라면 URL 접두어 속성을 쓴다.
 
-
-구글 서치 콘솔(Google Search Console)에 웹사이트를 등록할 때 선택할 수 있는 두 가지 주요 속성 유형인 도메인(Domain)과 URL 접두어(URL Prefix)의 차이점은 다음과 같다.
-
-   ![](https://i.imgur.com/2HtKzxz.png)
-## 도메인 속성(Domain Property)
-
-도메인 속성은 특정 도메인에 속하는 **모든 URL을 포괄적으로 관리**할 수 있게 해줍니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4). 이 속성의 주요 특징은:
-
-- 프로토콜(http, https)이나 서브도메인(www, m, blog 등)에 관계없이 해당 도메인 내의 모든 페이지가 포함됩니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- 도메인 전체의 데이터를 한 번에 수집 가능합니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- DNS 인증 방식만을 통해 소유권을 확인합니다[5](https://www.moinnet.com/ko/digital-marketing/google-search-console-add-property/)
-    
-
-**포함되는 예시**:
-
-- [https://example.com](https://example.com/)
-    
-- [http://example.com](http://example.com/)
-    
-- [https://www.example.com](https://www.example.com/)
-    
-- [http://m.example.com](http://m.example.com/)
-    
-- [https://sub.example.com](https://sub.example.com/)[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-
-## URL 접두어 속성(URL Prefix Property)
-
-URL 접두어 속성은 **특정 URL 접두사에 해당하는 페이지만** 포함합니다[7](https://qshop.ai/blog/%EC%9D%B4%EC%BB%A4%EB%A8%B8%EC%8A%A4-%EC%9D%B8%EC%82%AC%EC%9D%B4%ED%8A%B8/%EA%B2%80%EC%83%89%EC%97%94%EC%A7%84-%EC%B5%9C%EC%A0%81%ED%99%94%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80%EC%84%9C%EC%B9%98%EC%BD%98%EC%86%94-%EC%82%AC%EC%9A%A9%EB%B2%95/). 이 속성의 주요 특징은:
-
-- 지정한 특정 프로토콜과 서브도메인을 포함한 URL만 추적합니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- 예를 들어, [https://www.example.com을](https://www.example.xn--com-of0o/) 등록하면 [http://www.example.com이나](http://www.example.xn--com-dh1ml82g/) [https://example.com은](https://example.xn--com-7e0o/) 포함되지 않습니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- HTML 파일 업로드, 메타 태그, Google Analytics, 태그 매니저 등 다양한 방법으로 인증 가능합니다[4](https://contactora.com/domain-or-url-prefix-in-google-search-console-which-to-choose/)[7](https://qshop.ai/blog/%EC%9D%B4%EC%BB%A4%EB%A8%B8%EC%8A%A4-%EC%9D%B8%EC%82%AC%EC%9D%B4%ED%8A%B8/%EA%B2%80%EC%83%89%EC%97%94%EC%A7%84-%EC%B5%9C%EC%A0%81%ED%99%94%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80%EC%84%9C%EC%B9%98%EC%BD%98%EC%86%94-%EC%82%AC%EC%9A%A9%EB%B2%95/)
-    
-
-**포함되지 않는 예시** ([https://www.example.com](https://www.example.com/) 등록 시):
-
-- [http://www.example.com](http://www.example.com/) (프로토콜이 다름)
-    
-- [https://example.com](https://example.com/) (서브도메인 없음)
-    
-- [https://m.example.com](https://m.example.com/) (다른 서브도메인)[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
+![Search Console 속성 유형 선택 화면. Domain은 모든 서브도메인과 프로토콜을, URL prefix는 입력한 주소만 포함한다고 안내한다](https://i.imgur.com/2HtKzxz.png)
 
 ## 두 속성의 주요 차이점
 
-|구분|도메인 속성|URL 접두어 속성|
+| 구분 | 도메인 속성 | URL 접두어 속성 |
 |---|---|---|
-|URL 포함 범위|도메인 전체 (http, https, www, m 등 포함)|특정 URL 접두어만 포함|
-|소유권 인증 방법|DNS 인증 (도메인 전체 인증)|HTML 파일 업로드, 메타 태그, 태그 매니저 등|
-|SEO 데이터 수집|전체 사이트 데이터를 한 번에 수집 가능|특정 프로토콜과 서브도메인만 가능|
-|추천 사용 대상|전체 사이트의 검색 성능을 관리할 때|특정 부분(예: 블로그 서브도메인)만 분석할 때|
+| 입력값 | `example.com` | `https://www.example.com/` |
+| 포함 범위 | 모든 프로토콜, 서브도메인, 경로 | 입력한 주소로 시작하는 URL |
+| 소유권 확인 | DNS 레코드만 가능 | HTML 파일, 메타 태그, Google Analytics, 태그 매니저, DNS |
+| 맞는 용도 | 사이트 전체의 검색 성능 관리 | 특정 서브도메인이나 경로만 분석 |
 
-## 어떤 속성을 선택해야 할까?
+범위와 확인 방법은 [Search Console 고객센터 문서](https://support.google.com/webmasters/answer/34592?hl=en)를 기준으로 했다.
 
-**도메인 속성 선택 권장 상황**:
+## 포함되는 URL의 범위
 
-- 여러 서브도메인(www, m, blog 등)으로 운영 중인 웹사이트
-    
-- http와 https 버전이 혼재되어 있는 경우
-    
-- 전체 사이트 트래픽과 SEO 성과를 종합적으로 분석하고 싶을 때[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
+같은 사이트라도 URL 접두어 속성은 프로토콜이나 서브도메인이 다르면 별도의 주소로 본다. `example.com`을 도메인 속성으로 등록한 경우와 `https://www.example.com/`을 URL 접두어 속성으로 등록한 경우를 비교하면 다음과 같다.
 
-**URL 접두어 속성 선택 권장 상황**:
-
-- 특정 서브도메인(예: blog.example.com)만 따로 관리하고 싶을 때
-    
-- http와 https 중 하나만 분석하고 싶을 때
-    
-- 사이트 일부만 모니터링하고 싶을 때[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-
-가능하다면 **도메인 속성을 기본으로 등록하고, 필요한 경우 URL 접두어 속성을 추가로 등록하는 것이 좋습니다**[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4). 이렇게 하면 포괄적인 데이터와 세부적인 데이터를 모두 확인할 수 있습니다.
-
-구글 서치 콘솔(Google Search Console)에 웹사이트를 등록할 때 선택할 수 있는 두 가지 주요 속성 유형인 도메인(Domain)과 URL 접두어(URL Prefix)의 차이점은 다음과 같다.
-
-   ![](https://i.imgur.com/2HtKzxz.png)
-## 도메인 속성(Domain Property)
-
-도메인 속성은 특정 도메인에 속하는 **모든 URL을 포괄적으로 관리**할 수 있게 해줍니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4). 이 속성의 주요 특징은:
-
-- 프로토콜(http, https)이나 서브도메인(www, m, blog 등)에 관계없이 해당 도메인 내의 모든 페이지가 포함됩니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- 도메인 전체의 데이터를 한 번에 수집 가능합니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- DNS 인증 방식만을 통해 소유권을 확인합니다[5](https://www.moinnet.com/ko/digital-marketing/google-search-console-add-property/)
-    
-
-**포함되는 예시**:
-
-- [https://example.com](https://example.com/)
-    
-- [http://example.com](http://example.com/)
-    
-- [https://www.example.com](https://www.example.com/)
-    
-- [http://m.example.com](http://m.example.com/)
-    
-- [https://sub.example.com](https://sub.example.com/)[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-
-## URL 접두어 속성(URL Prefix Property)
-
-URL 접두어 속성은 **특정 URL 접두사에 해당하는 페이지만** 포함합니다[7](https://qshop.ai/blog/%EC%9D%B4%EC%BB%A4%EB%A8%B8%EC%8A%A4-%EC%9D%B8%EC%82%AC%EC%9D%B4%ED%8A%B8/%EA%B2%80%EC%83%89%EC%97%94%EC%A7%84-%EC%B5%9C%EC%A0%81%ED%99%94%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80%EC%84%9C%EC%B9%98%EC%BD%98%EC%86%94-%EC%82%AC%EC%9A%A9%EB%B2%95/). 이 속성의 주요 특징은:
-
-- 지정한 특정 프로토콜과 서브도메인을 포함한 URL만 추적합니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- 예를 들어, [https://www.example.com을](https://www.example.xn--com-of0o/) 등록하면 [http://www.example.com이나](http://www.example.xn--com-dh1ml82g/) [https://example.com은](https://example.xn--com-7e0o/) 포함되지 않습니다[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-- HTML 파일 업로드, 메타 태그, Google Analytics, 태그 매니저 등 다양한 방법으로 인증 가능합니다[4](https://contactora.com/domain-or-url-prefix-in-google-search-console-which-to-choose/)[7](https://qshop.ai/blog/%EC%9D%B4%EC%BB%A4%EB%A8%B8%EC%8A%A4-%EC%9D%B8%EC%82%AC%EC%9D%B4%ED%8A%B8/%EA%B2%80%EC%83%89%EC%97%94%EC%A7%84-%EC%B5%9C%EC%A0%81%ED%99%94%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80%EC%84%9C%EC%B9%98%EC%BD%98%EC%86%94-%EC%82%AC%EC%9A%A9%EB%B2%95/)
-    
-
-**포함되지 않는 예시** ([https://www.example.com](https://www.example.com/) 등록 시):
-
-- [http://www.example.com](http://www.example.com/) (프로토콜이 다름)
-    
-- [https://example.com](https://example.com/) (서브도메인 없음)
-    
-- [https://m.example.com](https://m.example.com/) (다른 서브도메인)[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
-
-## 두 속성의 주요 차이점
-
-|구분|도메인 속성|URL 접두어 속성|
+| URL | 도메인 속성 | URL 접두어 속성 |
 |---|---|---|
-|URL 포함 범위|도메인 전체 (http, https, www, m 등 포함)|특정 URL 접두어만 포함|
-|소유권 인증 방법|DNS 인증 (도메인 전체 인증)|HTML 파일 업로드, 메타 태그, 태그 매니저 등|
-|SEO 데이터 수집|전체 사이트 데이터를 한 번에 수집 가능|특정 프로토콜과 서브도메인만 가능|
-|추천 사용 대상|전체 사이트의 검색 성능을 관리할 때|특정 부분(예: 블로그 서브도메인)만 분석할 때|
+| `https://www.example.com` | 포함 | 포함 |
+| `http://www.example.com` | 포함 | 제외 (프로토콜이 다름) |
+| `https://example.com` | 포함 | 제외 (서브도메인 없음) |
+| `https://m.example.com` | 포함 | 제외 (다른 서브도메인) |
 
-## 어떤 속성을 선택해야 할까?
+URL 접두어에는 경로도 넣을 수 있다. `https://example.com/blog/`로 등록하면 그 아래 페이지의 데이터만 따로 볼 수 있다.
 
-**도메인 속성 선택 권장 상황**:
+## 속성 선택 기준
 
-- 여러 서브도메인(www, m, blog 등)으로 운영 중인 웹사이트
-    
-- http와 https 버전이 혼재되어 있는 경우
-    
-- 전체 사이트 트래픽과 SEO 성과를 종합적으로 분석하고 싶을 때[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
+도메인 속성이 맞는 경우:
 
-**URL 접두어 속성 선택 권장 상황**:
+- 여러 서브도메인(www, m, blog 등)으로 운영하는 사이트
+- http와 https 버전이 섞여 있는 사이트
+- 전체 사이트의 트래픽과 검색 성과를 함께 분석할 때
 
-- 특정 서브도메인(예: blog.example.com)만 따로 관리하고 싶을 때
-    
-- http와 https 중 하나만 분석하고 싶을 때
-    
-- 사이트 일부만 모니터링하고 싶을 때[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
-    
+URL 접두어 속성이 맞는 경우:
 
-가능하다면 **도메인 속성을 기본으로 등록하고, 필요한 경우 URL 접두어 속성을 추가로 등록하는 것이 좋습니다**[3](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4). 이렇게 하면 포괄적인 데이터와 세부적인 데이터를 모두 확인할 수 있습니다.
+- 도메인의 DNS 레코드를 추가할 수 없을 때. `사용자이름.github.io`가 여기에 해당한다
+- 특정 서브도메인이나 경로만 따로 관리할 때
+- http와 https 중 하나만 분석할 때
+
+두 속성은 함께 등록할 수 있다. 도메인 속성으로 전체 데이터를 보고, 자세히 볼 부분만 URL 접두어 속성으로 추가하면 된다. 계정당 속성은 1,000개까지 만들 수 있다.
+
+실제 등록과 소유권 확인 과정은 [[검색 노출 시키는 방법|블로그 검색 노출 글]]에 정리했다.
+
+## 참고 자료
+
+- [Google Search Console 고객센터: 웹사이트 속성 추가](https://support.google.com/webmasters/answer/34592?hl=en)
+- [SEO를 위한 구글 서치 콘솔 속성 선택법: 도메인 vs URL 접두어](https://namuscience.com/entry/SEO%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80-%EC%84%9C%EC%B9%98-%EC%BD%98%EC%86%94-%EC%86%8D%EC%84%B1-%EC%84%A0%ED%83%9D%EB%B2%95-%EB%8F%84%EB%A9%94%EC%9D%B8-vs-URL-%EC%A0%91%EB%91%90%EC%96%B4)
+- [moinnet: Google Search Console 속성 추가](https://www.moinnet.com/ko/digital-marketing/google-search-console-add-property/)
+- [contactora: Domain or URL prefix in Google Search Console](https://contactora.com/domain-or-url-prefix-in-google-search-console-which-to-choose/)
+- [qshop.ai: 검색엔진 최적화를 위한 구글서치콘솔 사용법](https://qshop.ai/blog/%EC%9D%B4%EC%BB%A4%EB%A8%B8%EC%8A%A4-%EC%9D%B8%EC%82%AC%EC%9D%B4%ED%8A%B8/%EA%B2%80%EC%83%89%EC%97%94%EC%A7%84-%EC%B5%9C%EC%A0%81%ED%99%94%EB%A5%BC-%EC%9C%84%ED%95%9C-%EA%B5%AC%EA%B8%80%EC%84%9C%EC%B9%98%EC%BD%98%EC%86%94-%EC%82%AC%EC%9A%A9%EB%B2%95/)

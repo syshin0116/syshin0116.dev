@@ -10,75 +10,40 @@ tags:
 - cloud
 draft: false
 enableToc: true
-description: GitHub Actions와 GCP를 연동한 CI/CD 파이프라인 개념 및 구조 정리
-summary: "GitHub Actions와 GCP를 연동하여 CI/CD 파이프라인을 구축하는 개념과 구조를 정리한 문서이다. 지속적 통합(CI)과 지속적 배포(CD)의 원리, GitHub Actions 워크플로우 구성, GCP 서비스 활용, 그리고 전체 시스템 아키텍처를 개념적으로 이해한다."
+description: "GitHub Actions의 구성 요소와 배포 방식 두 가지를 비교해, GCP 개인 서버에 쓸 CI/CD 구조를 정한 개념 정리."
+summary: "GCP 개인 서버에 자동 배포를 붙이기 전에 정리한 개념 글이다. CI와 CD의 차이, GitHub Actions의 워크플로 구성 요소, 서버에서 직접 docker build하는 방식과 레지스트리로 이미지를 push/pull하는 방식을 비교하고 후자를 골랐다. 실제 구축 과정은 이어지는 실습 글에서 다룬다."
 published: 2024-11-09
-modified: 2024-11-09
+modified: 2026-12-25
 ---
-## Intro:
+GCP에 만든 개인 서버에 배포할 때마다 드는 시간을 줄이려고 CI/CD를 공부했다. 비교 끝에 GitHub Actions에서 Docker 이미지를 빌드해 레지스트리에 올리고, 서버는 이미지를 받아 실행하는 방식을 골랐다. 이 글은 필요한 개념과 고른 이유를 정리하고, 실제 구축 과정은 [[2024-11-17-방법-Github CI CD - GCP|GCP CI/CD 구축 실습]]에서 다룬다.
 
-GCP에 개인 서버를 만들고, 관리하려는데, CI/CD를 만들어놔야 시간 절약을 할 수 있을것 같아 공부해보려 한다.
+## CI와 CD
 
-## CI/CD란?
+- CI(Continuous Integration, 지속적 통합): 여러 개발자의 코드 변경을 중앙 리포지토리에 자주 병합하고 자동으로 빌드하고 테스트한다. 충돌과 문제를 일찍 발견할 수 있다.
+- CD(Continuous Deployment, 지속적 배포): CI를 통과한 코드를 프로덕션 환경에 자동으로 배포한다. 수동 배포에서 생기는 실수를 줄인다.
 
-- **CI/CD**는 Continuous Integration과 Continuous Deployment의 약자로, 소프트웨어 개발 과정에서 코드 변경 사항을 자동으로 빌드, 테스트, 배포하는 일련의 프로세스를 의미
-- 코드 수정 후 수동으로 배포하는 번거로움 없이 자동화된 시스템으로 빠르고 안정적으로 업데이트를 진행할 수 있다
+GCP에도 Cloud Build, Cloud Deploy 같은 CI/CD 서비스가 있다. 나는 GitHub Actions를 공부하는 것이 목적이라 쓰지 않았다. 다른 도구와의 비교는 [[2025-05-08-CICD 툴 비교|CI/CD 툴 비교]]에 정리했다.
 
-### Continuous Integration (CI)
+## GitHub Actions의 구성 요소
 
-- **지속적 통합**: 여러 개발자가 작업한 코드 변경 사항을 정기적으로 중앙 리포지토리에 병합하고, 이 병합된 코드를 자동으로 빌드하고 테스트하는 과정
-- 코드 충돌을 최소화하고, 문제를 조기에 발견하여 품질을 유지하는 데 도움이 된다
+[GitHub Actions](https://docs.github.com/ko/actions)는 리포지토리에서 빌드, 테스트, 배포를 자동화하는 플랫폼이다. 이벤트가 워크플로를 실행하고, 워크플로 안의 잡이 스텝을 순서대로 처리한다.
 
-### Continuous Deployment (CD)
+```mermaid
+flowchart TB
+    E[이벤트<br/>push, pull request] -->|실행| W[워크플로<br/>YAML 파일]
+    W --> J1[잡: 빌드와 테스트]
+    J1 -->|needs로 순서 지정| J2[잡: 배포]
+    J1 --> S1[스텝: 액션 실행]
+    S1 --> S2[스텝: 셸 명령]
+```
 
-- **지속적 배포**: CI 과정을 거친 코드가 자동으로 프로덕션 환경에 배포되는 것을 의미
-- 새로운 기능이나 수정 사항을 사용자에게 신속하게 제공
-- 배포 과정에서 발생할 수 있는 인적 오류를 줄일 수 있다
+- 워크플로(Workflow): 자동화 과정을 정의하는 YAML 파일. `.github/workflows` 디렉터리에 둔다.
+- 이벤트(Event): 코드 푸시, 풀 리퀘스트 생성처럼 워크플로를 실행하는 활동
+- 잡(Job): 스텝의 묶음. 잡마다 독립된 가상 환경에서 실행되고, 순서를 지정하지 않으면 병렬로 실행된다.
+- 스텝(Step): 잡 안에서 순서대로 실행되는 셸 스크립트나 액션
+- 액션(Action): 자주 쓰는 작업을 재사용할 수 있게 만든 코드. GitHub Marketplace에서 찾을 수 있다.
 
-### CI/CD의 장점
-
-- **자동화된 프로세스**: 빌드, 테스트, 배포 과정을 자동화하여 효율성 향상
-- **빠른 피드백 루프**: 코드 변경에 대한 즉각적인 피드백으로 빠른 문제 해결
-- **높은 코드 품질**: 지속적인 테스트와 검증으로 안정적인 소프트웨어 제공
-- **협업 개선**: 여러 개발자가 동시에 작업해도 통합 과정이 원활하여 팀 생산성이 향상
-
-### GCP에서의 CI/CD 적용
-
-- Google Cloud Platform(GCP)은 Cloud Build, Cloud Deploy 등 다양한 서비스를 통해 CI/CD 파이프라인을 구축할 수 있는 환경을 제공한다. 
-- 하지만, 나는 Github Actions를 공부 목적으로 위 서비스는 사용하지 않는다.
-
-
-
-## GitHub Actions란?
-
-**GitHub Actions**는 GitHub에서 제공하는 CI/CD(지속적 통합 및 지속적 배포) 플랫폼으로, 리포지토리 내에서 빌드, 테스트, 배포 등의 워크플로를 자동화할 수 있는 도구이다.
-
-[GitHub Docs](https://docs.github.com/ko/actions)
-
-### 주요 구성 요소
-
-- **워크플로(Workflow)**: 자동화된 프로세스를 정의하는 YAML 파일로, `.github/workflows` 디렉터리에 위치한다.
-    
-- **이벤트(Event)**: 워크플로를 트리거하는 리포지토리 내의 특정 활동으로, 예를 들어 코드 푸시, 풀 리퀘스트 생성 등이 있다.
-    
-- **잡(Job)**: 워크플로 내에서 실행되는 작업 단위로, 여러 스텝(Step)으로 구성되며, 각 잡은 독립적인 가상 환경에서 실행된다.
-    
-- **스텝(Step)**: 잡 내에서 순차적으로 실행되는 개별 작업으로, 셸 스크립트나 액션(Action)을 실행한다.
-    
-- **액션(Action)**: 자주 사용되는 작업을 재사용 가능하게 만든 코드 조각으로, GitHub Marketplace에서 다양한 액션을 찾아 활용할 수 있다.
-
-### GitHub Actions의 장점
-
-- **자동화된 워크플로**: 코드 푸시, 풀 리퀘스트 등 다양한 이벤트에 반응하여 자동으로 작업을 수행한다.
-    
-- **다양한 환경 지원**: Linux, macOS, Windows 등 다양한 운영체제에서 워크플로를 실행할 수 있다.
-    
-- **커뮤니티 액션 활용**: GitHub Marketplace에서 제공되는 다양한 액션을 활용하여 워크플로를 손쉽게 구성할 수 있다.
-    
-
-### 사용 예시
-
-예를 들어, 코드가 푸시될 때마다 자동으로 빌드하고 테스트를 실행하는 워크플로를 설정할 수 있다.
+실행 환경은 Linux, macOS, Windows 중에서 고른다. 다음은 `main`에 푸시할 때마다 테스트를 실행하는 워크플로다.
 
 ```yaml
 name: CI Pipeline
@@ -102,65 +67,36 @@ jobs:
         run: npm test
 
 ```
-이러한 설정을 통해 코드 변경 시 자동으로 빌드와 테스트가 수행되어 개발 효율성과 코드 품질을 향상시킬 수 있다.
 
-GitHub Actions를 활용하면 GCP에 종속되지 않고도 효율적인 CI/CD 파이프라인을 구축하여 개발 및 배포 프로세스를 자동화할 수 있다.
+Node.js 14는 [지원이 끝난 버전](https://nodejs.org/en/about/previous-releases)이다. 새로 작성할 때는 LTS 버전을 지정하고, 2026년 12월 기준 최신 메이저인 [`actions/checkout@v7`](https://github.com/actions/checkout/releases)과 [`actions/setup-node@v7`](https://github.com/actions/setup-node/releases)을 쓴다. `npm install`보다는 lockfile대로 설치하는 `npm ci`가 CI에 맞다.
 
+## 배포 방식 비교
 
-## 서버에서 코드를 서버에서 docker build 방식 vs docker pull/push 사용 방식
+### 서버에서 직접 빌드
 
-### 1. 코드를 서버에서 docker build 실행
+소스 코드와 도커 관련 파일(Dockerfile, docker-compose.yaml, .env 등)을 서버로 복사하고, 서버에서 `docker build`를 실행한다. 구성이 단순하지만 서버마다 복사와 빌드를 반복해야 하고, 빌드 환경에 따라 결과가 달라질 수 있다.
 
-애플리케이션 **소스 코드와 도커 관련 파일**(예: Dockerfile, docker-compose.yaml, .env 등)을 서버로 직접 복사한 뒤, 서버에서 도커 이미지를 빌드하고 컨테이너를 실행한다.
-  
+### 레지스트리로 이미지 전달
 
-#### 특징
-• **코드를 직접 서버로 복사**
-• 서버에서 매번 새로 docker build를 실행
-• **간단하고 직관적**이지만, 다음과 같은 단점:
-1. 서버마다 코드 복사와 빌드 과정이 필요
-2. 빌드 환경에 따라 빌드 결과가 달라질 수 있다
-3. 민감한 정보(.env, 소스 코드 등)가 서버에 노출될 위험이 있다
-4. 동일한 이미지를 여러 서버에 배포할 때 비효율적일 수 있다
+로컬이나 CI/CD 서버에서 이미지를 빌드해 컨테이너 레지스트리(Docker Hub, GCP Artifact Registry 등)에 올린다. 서버는 `docker pull`로 이미지를 받아 실행한다. 레지스트리 설정이 필요하지만 모든 서버가 같은 이미지를 쓴다.
 
-
-### 2. Docker Push/Pull 방식
-
-**로컬 또는 CI/CD 서버**에서 Docker 이미지를 빌드한 뒤, 이미지를 컨테이너 레지스트리(Docker Hub, GCP Artifact Registry 등)에 푸시한다. 서버는 이미지를 푸시한 레지스트리에서 docker pull로 내려받아 컨테이너를 실행한다.
-
-
-#### 특징
-• **코드를 서버로 복사하지 않고**, 빌드된 이미지만 서버에서 내려받아 사용
-• 빌드와 배포가 분리되어 있어 **일관된 빌드 환경**을 보장
-• **이미지 푸시/풀 과정**이 필요하므로 네트워크 트래픽이 발생할 수 있지만, 여러 서버에 동일한 이미지를 배포할 때 효율적이다
-
-
-### 차이점 비교
-
-|**항목**|**서버에서 `docker build`**|**Docker Push/Pull**|
+| 항목 | 서버에서 `docker build` | Docker push/pull |
 |---|---|---|
-|**소스 코드 복사**|서버로 직접 복사|서버로 복사하지 않음|
-|**빌드 위치**|서버에서 빌드|로컬 또는 CI/CD 서버에서 빌드|
-|**배포 효율성**|서버마다 별도로 빌드 필요|레지스트리에 이미지를 저장 후 여러 서버에서 `pull`|
-|**일관성**|서버 환경에 따라 빌드 결과 달라질 수 있음|동일한 이미지를 사용하므로 일관성 보장|
-|**민감 정보 관리**|코드와 `.env` 파일이 서버에 노출될 가능성 있음|`.env` 파일은 서버에서만 관리|
-|**복잡도**|단순함|약간의 초기 설정 필요 (레지스트리 연결 등)|
-|**네트워크 사용**|코드 업로드 (소량)|이미지 푸시/풀 (대량)|
+| 소스 코드 | 서버로 복사 | 서버에 복사하지 않음 |
+| 빌드 위치 | 서버 | 로컬 또는 CI/CD 서버 |
+| 여러 서버 배포 | 서버마다 빌드 | 같은 이미지를 `pull` |
+| 일관성 | 서버 환경에 따라 결과가 달라질 수 있음 | 동일한 이미지를 사용 |
+| 민감 정보 | 코드와 `.env`가 서버에 노출될 가능성 | `.env`는 서버에서만 관리 |
+| 초기 설정 | 단순함 | 레지스트리 연결 필요 |
+| 네트워크 사용 | 코드 업로드 (소량) | 이미지 푸시/풀 (대량) |
 
-> 나는 사실 1번 방법을 수동으로 주로 사용하고 있었으나, 2번 방법을 Github Actions CI/CD로 사용하고자 한다
+서버가 한 대이고 배포가 드물면 직접 빌드로도 충분하다. 서버 사양이 낮아 빌드가 부담스럽거나, 이전 이미지로 되돌릴 일이 있거나, 서버가 여러 대라면 레지스트리 방식이 낫다. 되돌리려면 이미지마다 커밋 해시 같은 고유한 태그를 붙여야 한다.
 
+나는 직접 빌드 방식을 수동으로 주로 사용하고 있었고, 이번에 레지스트리 방식을 GitHub Actions로 자동화하기로 했다.
 
-##  테스트: Github Action을 이용한 CI/CD 적용 sample test
+## 샘플 워크플로 실행
 
-
-참고 자료: [https://docs.github.com/en/actions/about-github-actions/understanding-github-actions](https://docs.github.com/en/actions/about-github-actions/understanding-github-actions) 
-
-
-### Sample Workflow Test
-
-
-Github Documentation 제공 기본 `github-actions-demo.yml`. `.github/workflows/` 위치에 저장해야 한다
-
+[GitHub 문서](https://docs.github.com/en/actions/about-github-actions/understanding-github-actions)의 데모 워크플로로 동작을 확인했다. `.github/workflows/` 폴더를 만들고 `github-actions-demo.yml`로 저장한다.
 
 ```bash
 mkdir -p .github/workflows/
@@ -188,16 +124,12 @@ jobs:
 
 ```
 
+![터미널에서 .github/workflows 폴더를 만들고 github-actions-demo.yml 내용을 확인한 화면](https://i.imgur.com/Hek3ndh.png)
 
-![](https://i.imgur.com/Hek3ndh.png)
+push하면 저장소의 Actions 탭에 실행 기록이 생긴다. 실행을 누르면 잡 목록이, 잡을 누르면 스텝별 로그가 나온다.
 
-Github에 push 시 아래와 같이 Github Action이 동작한다는것을 확인할 수 있다.
+![Actions 탭의 워크플로 실행 목록. GitHub Actions Demo가 18초 만에 성공했다](https://i.imgur.com/0ijXeL7.png)
+![실행 상세 화면. Explore-GitHub-Actions 잡이 성공으로 표시된다](https://i.imgur.com/tij8pdJ.png)
+![잡 로그 화면. 각 스텝의 실행 결과가 순서대로 나온다](https://i.imgur.com/95M2ztm.png)
 
-
-![](https://i.imgur.com/0ijXeL7.png)
-![](https://i.imgur.com/tij8pdJ.png)
-![](https://i.imgur.com/95M2ztm.png)
-
-
-
-
+다음 단계인 이미지 빌드와 GCP 서버 배포는 [[2024-11-17-방법-Github CI CD - GCP|GCP CI/CD 구축 실습]]에서 이어진다.

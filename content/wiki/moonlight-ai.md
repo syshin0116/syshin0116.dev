@@ -15,7 +15,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-25
 draft: false
 ---
 
@@ -23,12 +23,12 @@ draft: false
 
 - Moonlight는 arXiv, Semantic Scholar, PubMed 등 웹에서 열리는 논문 PDF라면 어디서든 작동하는 크롬/엣지 확장 프로그램이다.[^1]
 - 핵심 기능: 3줄 요약 + 방법론 요약, 색상별 자동 하이라이트(노벨티/방법론/결과), 드래그 선택 즉시 설명, 스마트 인용 팝업, AI 채팅, 수식 LaTeX 복사, 어노테이션.[^1]
-- 플랜: Free(3개/주), Pro(무제한), Premium. 사용 가능 모델: Gemini 2.5 Flash Lite/Flash, Gemini 3 Flash, GPT-5 nano/mini.[^1]
+- 플랜: Free(3개/주), Pro(무제한), Premium. 2026년 3월에는 Gemini 2.5 Flash Lite/Flash, Gemini 3 Flash, GPT-5 nano/mini를 고를 수 있었고, 이후 모델 구성이 바뀌었다.[^1]
 - 논문 스크리닝 워크플로우(10분): 자동 하이라이트 확인(2분) → 3줄 요약(1분) → AI 채팅으로 가치 판단(5분) → 인용 논문 체크(2분).[^1]
 - Scholar Deep Search(v1.3.0+): 라이브러리 폴더 내 논문을 벡터 임베딩으로 인덱싱하고 유사 논문을 추천하는 RAG 패턴.[^1]
 - Citation 탭(v1.6.0+): 해당 논문이 인용한 논문 / 해당 논문을 인용한 논문의 계보를 시각화.[^1]
-- 개발사: 한국 AI B2B SaaS 회사 Corca(TypeScript + Python). 이전 오픈소스 프로젝트 EVAL(LangChain 기반 에이전트)의 기술 경험이 기반.[^1]
-- 내부 추정 아키텍처: Manifest V3 Chrome Extension + 학술 논문 특화 PDF 파서(다단 레이아웃, 수식 LaTeX 변환) + LLM 레이어(OpenAI API) + 벡터 DB.[^1]
+- 개발사: 한국 AI B2B SaaS 회사 Corca(TypeScript + Python). 이전에 LangChain 기반 에이전트 프레임워크 EVAL을 오픈소스로 공개했다.[^1]
+- 내부 구조는 공개되지 않았다. 글쓴이의 추정: Manifest V3 Chrome Extension + 학술 논문 특화 PDF 파서(다단 레이아웃, 수식 LaTeX 변환) + LLM 레이어(OpenAI API) + 벡터 DB.[^1]
 
 ## Examples / Code
 

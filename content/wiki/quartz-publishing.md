@@ -15,7 +15,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-25
 draft: false
 ---
 
@@ -25,7 +25,8 @@ draft: false
 - 초기화: `git clone https://github.com/jackyzha0/quartz.git && cd quartz && npm i && npx quartz create`. 링크 해결 방식은 "Treat links as shortest path" 선택.[^1]
 - 원본 origin을 자신의 GitHub 저장소로 변경하고, Quartz 업스트림 업데이트를 받기 위해 upstream remote를 추가한다.[^1]
 - GitHub Pages 배포는 `.github/workflows/deploy.yml` Actions 파일로 자동화한다.[^1]
-- Quartz 4.0의 기본 브랜치는 `v4`지만 `main`으로 변경 가능하다.[^1]
+- Quartz 4의 기본 브랜치는 `v4`지만 `main`으로 바꿔 쓸 수 있다. 바꾸면 공식 저장소의 업데이트는 `git pull upstream v4`로 직접 받아야 한다.[^1]
+- 2026년 12월 기준 저장소의 기본 브랜치는 `v5`이고 설정 파일은 `quartz.config.yaml`로 바뀌었다. 이 페이지의 명령과 설정은 v4 기준이다.[^1]
 - Google Analytics 설정이 이미 있다면 Google [[blog-seo|Search Console]] 소유권 확인을 가장 쉽게 처리할 수 있다. `quartz.config.ts`에서 `analytics.provider: "google", tagId: "G-XXXX"` 설정.[^1]
 
 ## Examples / Code

@@ -10,78 +10,77 @@ tags:
   - ocr
 draft: false
 enableToc: true
-description: LiteParse는 LlamaIndex가 LlamaParse의 오픈소스 코어로 공개한 TypeScript 기반 PDF 파서다. PDF.js + Tesseract.js로 구현되어 ML 모델 없이 0.1초/문서의 극한 속도를 달성하지만, Markdown 구조화 없이 순수 텍스트만 추출하는 한계가 있다. READoc 벤치마크 결과 50.7%로 구조화 파서 대비 낮은 품질.
-summary: "LiteParse는 LlamaIndex가 2026년 3월 공개한 TypeScript PDF 파서로, LlamaParse의 경량 오픈소스 코어다. PDF.js로 텍스트를 추출하고 Tesseract.js로 OCR을 수행한다. ML 모델 없이 순수 좌표 기반 공간 배치(spatial grid)로 텍스트를 재구성하며, 0.1초/문서의 극한 속도를 보여준다. 다만 헤딩/테이블/수식 등의 Markdown 구조화를 하지 않아 READoc 벤치마크에서 50.7%의 Edit Similarity를 기록했다."
+description: "LlamaIndex가 공개한 TypeScript PDF 파서 LiteParse v1.3.0을 분석한다. ML 모델 없이 문서당 0.1초로 빠르지만 Markdown 구조를 만들지 않아 READoc 벤치마크에서는 50.7%를 기록했다."
+summary: "LiteParse는 PDF 텍스트를 좌표대로 공백 배치하는 TypeScript 파서다. v1.3.0은 문서당 0.1초로 빠르지만 제목, 테이블, 수식을 구조화하지 않아 READoc Edit Similarity가 50.7%였다. 이후 v2.x에서 Markdown 출력이 추가됐다."
 published: 2026-03-26
-modified: 2026-03-26
+modified: 2026-12-25
 ---
-## 개요
+LiteParse는 PDF의 텍스트를 좌표에 맞춰 공백으로 배치해 주는 TypeScript 파서다. ML 모델 없이 문서당 0.1초에 끝나므로 전문 검색 색인이나 1차 텍스트 추출에 맞는다. v1.3.0은 제목, 테이블, 수식을 Markdown으로 구조화하지 않으므로 문서 구조가 필요한 RAG에는 [[2026-03-25-PyMuPDF4LLM-PDF-파서-분석|PyMuPDF4LLM]]이나 [[2026-03-23-MinerU-2x-파이프라인-분석|MinerU]]가 낫다.
+
+> 이 글의 분석과 측정은 v1.3.0 기준이다. 2026년 12월 기준 [v2.x](https://github.com/run-llama/liteparse)는 코어를 Rust로 바꾸고 제목, 테이블, 이미지, 링크를 담은 Markdown 출력을 추가했다. 새 버전을 검토한다면 아래의 구조화 한계와 50.7% 점수는 다시 측정해야 한다.
+
+## 적합한 용도
+
+| 사용처 | 적합도 | 이유 |
+|---|---|---|
+| 대량 텍스트 추출 (전처리) | 매우 적합 | 측정한 파서 중 가장 빠름 |
+| TypeScript/Node.js 프로젝트 | 매우 적합 | Python 의존성 없음 |
+| 전문 검색 색인 | 적합 | 텍스트 내용만 필요 |
+| RAG 전처리 (빠른 색인) | 보통 | 구조 정보 손실 |
+| 학술 논문 파싱 | 제한적 | 수식, 테이블 구조화 불가 |
+| 구조화된 문서 분석 | 부적합 | Markdown 구조 없음 |
+
+## 기본 정보
 
 | 항목 | 내용 |
 |---|---|
-| **개발사** | LlamaIndex (Run-Llama) |
-| **GitHub** | [run-llama/liteparse](https://github.com/run-llama/liteparse) |
-| **npm** | [@llamaindex/liteparse](https://www.npmjs.com/package/@llamaindex/liteparse) |
-| **최신 버전** | v1.3.0 (2026-03-25) |
-| **라이선스** | Apache 2.0 (Python wrapper는 MIT) |
-| **런타임** | Node.js (TypeScript) - Python 아님 |
-| **GPU 필요** | X |
-| **ML 모델** | 없음 (PDF.js + Tesseract.js) |
+| 개발사 | LlamaIndex (Run-Llama) |
+| GitHub | [run-llama/liteparse](https://github.com/run-llama/liteparse) |
+| npm | [@llamaindex/liteparse](https://www.npmjs.com/package/@llamaindex/liteparse) |
+| 분석 버전 | v1.3.0 (2026-03-25) |
+| 라이선스 | Apache 2.0 (Python wrapper는 MIT) |
+| 런타임 | Node.js (TypeScript) |
+| GPU | 불필요 |
+| ML 모델 | 레이아웃 모델 없음. PDF.js + Tesseract.js |
 
-LiteParse는 LlamaIndex의 상용 파서 **LlamaParse**의 핵심 파싱 로직을 오픈소스로 공개한 것이다. 2026년 3월에 출시되어 가장 최신 파서 중 하나다.
+### LlamaParse와의 관계
 
-핵심 컨셉은 **"PDF를 이미지로 렌더링하지 않고, 텍스트 좌표를 공간 그리드에 투영하여 레이아웃을 재구성"**하는 것이다. ML 모델 없이 순수 좌표 기반이라 극한의 속도를 달성한다.
-
-### LlamaParse vs LiteParse
+LlamaIndex는 LiteParse를 상용 서비스 LlamaParse의 핵심 처리 로직을 [오픈소스로 공개한 것](https://www.llamaindex.ai/blog/liteparse-local-document-parsing-for-ai-agents)이라고 소개한다. 두 제품은 용도가 다르다.
 
 | | LlamaParse | LiteParse |
 |---|---|---|
 | 유형 | 클라우드 API (유료) | 로컬 오픈소스 (무료) |
-| 정확도 | 높음 (서버 ML 모델) | 기본 (좌표 기반) |
-| 속도 | 네트워크 의존 | 극한의 로컬 속도 |
-| 라이선스 | 프로프라이어터리 | MIT |
-| 오프라인 | X | O |
+| 처리 방식 | 서버 ML 모델 | 좌표 기반 |
+| 라이선스 | 독점 | Apache 2.0 |
+| 오프라인 실행 | 불가 | 가능 |
+| 복잡한 표, 스캔, 손글씨 | 대상 | [공식 문서도 LlamaParse를 권장](https://github.com/run-llama/liteparse/tree/v1.3.0) |
 
----
+LiteParse로 전체를 빠르게 처리하고 복잡한 문서만 LlamaParse로 보내는 조합도 가능하다.
 
-## 내부 파이프라인
+## 구조: 텍스트 좌표를 공간 그리드에 배치
 
-```
-PDF 입력 (파일/Buffer/Uint8Array)
-  → PDF.js로 텍스트 + 좌표 추출
-  → (비PDF 입력시) 포맷 변환 → PDF 변환 후 파싱
-  → 페이지별 처리:
-      ├── 텍스트 아이템 좌표(x, y, width, height) 추출
-      ├── 공간 그리드(Spatial Grid)에 텍스트 투영
-      ├── 읽기 순서 결정 (좌→우, 위→아래)
-      └── (OCR 활성시) Tesseract.js로 이미지 기반 텍스트 인식
-  → 텍스트 결합 → 출력
+```mermaid
+flowchart TB
+    A["PDF<br/>(다른 형식은 PDF로 변환)"] --> B["PDF.js로 텍스트와<br/>좌표 추출"]
+    B --> C["이미지 속 글자는<br/>Tesseract.js OCR"]
+    C --> D["공간 그리드에 배치"]
+    D --> E["텍스트 또는<br/>JSON(바운딩 박스)"]
 ```
 
-### 핵심 특징: Spatial Text Extraction
-
-일반적인 PDF 파서들이 **"PDF → 이미지 렌더링 → ML로 구조 감지"** 하는 것과 달리, LiteParse는 **"PDF 내부 텍스트 좌표를 직접 읽어 공간적으로 배치"**한다.
-
-```
-기존 ML 파서:  PDF → 이미지 → YOLO/Transformer → 구조 감지 → 텍스트 추출
-LiteParse:     PDF → PDF.js → 텍스트 좌표 → 공간 그리드 투영 → 텍스트 출력
-```
-
-이 접근의 장점은 속도고, 단점은 **구조적 의미를 이해하지 못한다**는 것이다. 폰트 크기가 큰 텍스트가 제목인지, 테이블의 셀 경계가 어디인지 판별하지 않는다.
-
----
+일반적인 ML 파서는 페이지를 이미지로 렌더링하고 모델로 구조를 찾는다. LiteParse는 PDF 내부의 텍스트 좌표를 읽어 원래 위치에 가깝게 공백으로 배치한다. 빠른 대신 텍스트의 역할을 판별하지 않는다. 글자가 커도 제목으로 표시하지 않고, 표의 셀 경계도 출력하지 않는다. 다단 칼럼이나 사이드바가 있으면 읽기 순서가 어긋날 수 있다.
 
 ## 설치 및 사용법
 
 ```bash
-# Node.js 환경 (Python이 아님!)
 npm install @llamaindex/liteparse
 
-# CLI 사용
-npx liteparse document.pdf
+# CLI
+npx lit parse document.pdf
 ```
 
 ### JavaScript/TypeScript API
+
+아래는 용도별 예시를 모은 것이며, 한 파일에 그대로 붙이면 변수 선언이 겹친다.
 
 ```typescript
 import { LiteParse } from "@llamaindex/liteparse";
@@ -118,18 +117,17 @@ const parser = new LiteParse({
 
 | 파라미터 | 기본값 | 설명 |
 |---|---|---|
-| `outputFormat` | `"text"` | 출력 형식 (text, json) |
+| `outputFormat` | `"json"` | 출력 형식 (text, json). CLI 기본값은 text |
 | `ocrEnabled` | `true` | OCR 활성화 |
-| `ocrLanguage` | `"eng"` | OCR 언어 |
+| `ocrLanguage` | `"en"` | OCR 언어 |
 | `ocrServerUrl` | - | 외부 OCR 서버 URL |
 | `dpi` | 150 | 렌더링 해상도 |
 
----
+## 파싱 결과 예시 (Attention Is All You Need)
 
+다른 파서의 같은 부분은 [[2026-03-26-PDF-파서-5종-비교-분석|5종 비교 글]]에서 볼 수 있다. 이미지 추출 기능은 없다.
 
-### 파싱 결과 예시 (Attention Is All You Need)
-
-#### 헤딩
+### 제목: 표시 없음
 
 ![원본 PDF 1페이지](https://i.imgur.com/yGlyfRM.png)
 
@@ -140,9 +138,7 @@ Abstract
 3.1 Encoder and Decoder Stacks
 ```
 
-헤딩 구분 없음. `#` 마크다운 구문 없이 순수 텍스트.
-
-#### 테이블 (Table 1)
+### 테이블: 공백으로 열 정렬
 
 ![원본 Table 1](https://i.imgur.com/6G5zOeN.png)
 
@@ -155,9 +151,9 @@ Abstract
  Self-Attention (restricted)  O(r · n · d)          O(1)            O(n/r)
 ```
 
-공간 그리드(ASCII 정렬). Markdown 테이블 구문 없음, 공백으로 열 정렬.
+사람이 고정폭 글꼴로 보거나 LLM에 그대로 넣으면 열 관계를 알아볼 수 있다. 코드로 셀을 꺼내려면 공백 위치를 해석해야 한다.
 
-#### 수식
+### 수식: 줄이 어긋난 텍스트
 
 ![원본 수식](https://i.imgur.com/1u67v7H.png)
 
@@ -166,48 +162,32 @@ Abstract
                          Attention(Q, K, V ) = softmax( QK T
 ```
 
-공간 배치로 √와 분수를 시각적으로 표현하지만 구조화된 LaTeX는 아님.
-
-#### 이미지
-
-이미지 추출 기능 없음.
+분수의 분모가 위로 올라가 읽는 순서가 바뀌었다. 수식을 검색하거나 재사용하기 어렵다.
 
 ## READoc 벤치마크 결과
 
-### 테스트 환경
-
-| 항목 | 스펙 |
-|---|---|
-| **LiteParse** | v1.3.0 |
-| **Node.js** | v24.14.0 |
-| **테스트 문서** | READoc arXiv 논문 92개 |
-| **평가 메트릭** | Edit Similarity (GT Markdown 대비) |
-
-### 결과
+READoc arXiv 논문 92편을 LiteParse v1.3.0, Node.js v24.14.0으로 처리했다.
 
 | 메트릭 | 값 |
 |---|---|
-| **Edit Similarity** | **50.7%** |
-| **처리 시간** | 9.4초 (92문서) |
-| **문서당 평균** | 0.10초 |
-| **성공률** | 100% (92/92) |
+| Edit Similarity | 50.7% |
+| 처리 시간 | 9.4초 (92문서) |
+| 문서당 평균 | 0.10초 |
+| 처리 성공 | 92/92 |
 
-### 다른 파서와 비교
-
-| 파서 | Edit Similarity | 속도 (문서당) | 배수 |
+| 파서 | Edit Similarity | 속도 (문서당) | MinerU 대비 속도 |
 |---|---|---|---|
-| MinerU (MPS) | 77.2% | 69초 | 1x (기준) |
-| Docling | 74.3% | 4.9초 | 14x |
-| PyMuPDF4LLM | 73.4% | 1.9초 | 36x |
-| **LiteParse** | **50.7%** | **0.1초** | **690x** |
+| MinerU 2.7.6 (MPS) | 77.2% | 69초 | 1배 |
+| Docling 2.81.0 | 74.3% | 3.4초 | 20배 |
+| PyMuPDF4LLM 1.27.2.2 | 73.4% | 1.9초 | 36배 |
+| **LiteParse 1.3.0** | 50.7% | 0.1초 | 690배 |
 
-LiteParse는 MinerU보다 **690배 빠르지만** 품질은 26.5%p 낮다.
+### 점수가 낮은 이유
 
-### 왜 50.7%인가?
+정답이 Markdown이기 때문이다. LiteParse 출력에는 `#`, `_`, `**`, `$$` 같은 구문이 없고 공백 배치가 추가되어, 글자를 정확히 읽어도 편집 거리가 커진다.
 
-LiteParse의 출력은 **순수 텍스트**다. Markdown 구조화(헤딩, 테이블, 수식 LaTeX)를 하지 않으므로 GT Markdown과의 Edit Distance가 크다.
+LiteParse 출력:
 
-**LiteParse 출력:**
 ```
 Math That Matters:
 Enhancing Academic Mathematics' Impact on Society
@@ -215,7 +195,8 @@ Plenary address to 2019 ICAPTA Conference, Abuja Nigeria
 Christopher Thron
 ```
 
-**GT Markdown:**
+정답 Markdown:
+
 ```markdown
 # Math That Matters: Enhancing Academic Mathematics' Impact on Society
 _Plenary address to 2019 ICAPTA Conference, Abuja Nigeria_
@@ -223,56 +204,7 @@ _Plenary address to 2019 ICAPTA Conference, Abuja Nigeria_
 Christopher Thron
 ```
 
-텍스트 내용 자체는 정확하게 추출되지만, `#`, `_`, `**`, `$$` 같은 Markdown 구문이 없어서 Edit Distance가 벌어진다.
-
----
-
-## 장단점 분석
-
-### 장점
-
-- **극한의 속도**: 0.1초/문서, 모든 파서 중 최고속
-- **MIT 라이선스**: 상용 프로젝트에 자유롭게 사용 가능
-- **GPU/ML 모델 불필요**: Node.js만 있으면 동작
-- **Zero Python 의존성**: TypeScript/Node.js 네이티브
-- **바운딩 박스 제공**: JSON 출력 시 모든 텍스트의 좌표 정보 포함
-- **OCR 지원**: Tesseract.js 내장, 외부 OCR 서버 연동 가능
-- **Buffer 입력 지원**: 디스크 I/O 없이 메모리에서 직접 파싱
-- **2026년 3월 출시**: 가장 최신, 활발한 개발
-
-### 단점
-
-- **Markdown 구조화 없음**: 헤딩, 테이블, 수식 등을 구분하지 못함
-- **순수 텍스트 출력**: `#`, `**`, `$$`, `<table>` 등 구문 없음
-- **Node.js 전용**: Python 생태계와 분리됨
-- **OCR 품질**: Tesseract.js는 ML 기반 OCR 대비 정확도가 낮음
-- **레이아웃 이해 한계**: 다단 칼럼, 사이드바 등 복잡한 레이아웃에서 읽기 순서 오류 가능
-
----
-
-## 추천 사용처
-
-| 사용처 | 적합도 | 이유 |
-|---|---|---|
-| 대량 텍스트 추출 (전처리) | ★★★★★ | 속도가 핵심인 경우 |
-| 검색 인덱싱 (전문 검색) | ★★★★☆ | 텍스트 내용만 필요 |
-| TypeScript/Node.js 프로젝트 | ★★★★★ | Python 의존성 없음 |
-| RAG 전처리 (빠른 인덱싱) | ★★★☆☆ | 구조 정보 손실 |
-| 학술 논문 파싱 | ★★☆☆☆ | 수식/테이블 구조화 불가 |
-| 구조화된 문서 분석 | ★☆☆☆☆ | Markdown 구조 없음 |
-
----
-
-## 정리
-
-LiteParse는 **"텍스트 내용만 빠르게 뽑으면 되는"** 사용 사례에 최적화된 파서다. Markdown 구조화가 필요하면 [[2026-03-25-PyMuPDF4LLM-PDF-파서-분석|PyMuPDF4LLM]]이나 [[2026-03-23-MinerU-2x-파이프라인-분석|MinerU]]를 사용해야 한다.
-
-하지만 LlamaParse의 오픈소스 코어라는 점, MIT 라이선스, Node.js 네이티브라는 점에서 프론트엔드/풀스택 프로젝트에서는 유용할 수 있다. 특히 LlamaIndex 생태계와의 연동을 고려하면 LiteParse(로컬 빠른 전처리) + LlamaParse(정밀 파싱)의 조합도 가능하다.
-
----
-
-
-> 이 파서의 헤딩/테이블/수식/이미지 처리 결과를 다른 파서와 직접 비교한 글: [[2026-03-26-PDF-파서-5종-비교-분석|PDF 파서 5종 비교 분석]]
+따라서 50.7%를 텍스트 인식 정확도로 읽으면 안 된다. 검색 색인처럼 구문이 필요 없는 용도라면 공백과 Markdown 기호를 지운 뒤 비교해야 실제 차이를 알 수 있고, 그 값은 측정하지 않았다.
 
 ## 참고
 
