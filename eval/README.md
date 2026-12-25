@@ -177,8 +177,8 @@ dependency and never enters the agent image:
 uv sync --frozen --package syshin0116-dev-eval --extra dense --all-groups
 ```
 
-The dense extra pins `torch==2.13.0` to PyTorch's explicit CPU-only wheel index and
-`transformers==5.14.1` to the reviewed runtime. Linux must not resolve the CUDA/Triton
+The dense extra pins `torch==2.16.0` to PyTorch's explicit CPU-only wheel index and
+`transformers==5.27.1` to the reviewed runtime. Linux must not resolve the CUDA/Triton
 wheel graph for this CPU experiment.
 
 Model loading is deliberately offline-only (`local_files_only=true`) and fails closed

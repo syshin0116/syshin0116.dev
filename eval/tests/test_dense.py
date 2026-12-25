@@ -261,10 +261,10 @@ def test_e5_backend_rejects_runtime_version_drift(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     installed = {
-        "numpy": "2.5.4",
-        "sentence-transformers": "5.6.0",
+        "numpy": "2.5.5",
+        "sentence-transformers": "6.3.0",
         "torch": "9.0.0",
-        "transformers": "5.14.1",
+        "transformers": "5.27.1",
     }
     monkeypatch.setattr(
         dense_module,
@@ -274,7 +274,7 @@ def test_e5_backend_rejects_runtime_version_drift(
 
     with pytest.raises(
         DenseModelUnavailableError,
-        match=r"requires torch in \('2.13.0', '2.13.0\+cpu'\), found 9.0.0",
+        match=r"requires torch in \('2.16.0', '2.16.0\+cpu'\), found 9.0.0",
     ):
         SentenceTransformerE5Backend()
 
@@ -310,9 +310,9 @@ def test_dense_extra_locks_cpu_only_torch_and_exact_inference_stack() -> None:
     lock = tomllib.loads((workspace_root / "uv.lock").read_text(encoding="utf-8"))
 
     assert pyproject["project"]["optional-dependencies"]["dense"] == [
-        "sentence-transformers==5.6.0",
-        "torch==2.13.0",
-        "transformers==5.14.1",
+        "sentence-transformers==6.3.0",
+        "torch==2.16.0",
+        "transformers==5.27.1",
     ]
     assert pyproject["tool"]["uv"]["sources"]["torch"] == {"index": "pytorch-cpu"}
     assert pyproject["tool"]["uv"]["index"] == [
@@ -323,10 +323,10 @@ def test_dense_extra_locks_cpu_only_torch_and_exact_inference_stack() -> None:
         }
     ]
     assert DENSE_CONFIG["embedding"]["packages"] == {
-        "numpy": ["2.5.4"],
-        "sentence-transformers": ["5.6.0"],
-        "torch": ["2.13.0", "2.13.0+cpu"],
-        "transformers": ["5.14.1"],
+        "numpy": ["2.5.5"],
+        "sentence-transformers": ["6.3.0"],
+        "torch": ["2.16.0", "2.16.0+cpu"],
+        "transformers": ["5.27.1"],
     }
     torch_packages = [
         package for package in lock["package"] if package["name"] == "torch"
@@ -608,7 +608,7 @@ def test_dense_top10_rankings_scores_and_fingerprint_are_unchanged() -> None:
         == "6e2d336b183bae1f363cf3e769c7b68bac5ae2e2053fe85eb5bd83599c125da5"
     )
     assert retriever.fingerprint == (
-        "sha256:79885238e6c3918a7532f8e7b1642dbe4ba2877feaffbfa498f18a76ff6f7ccb"
+        "sha256:b2ef8abaaea97a6da6bdeef432e417f43e51e8bd4bb2ae90f0c4887e1eacdfc7"
     )
 
 
@@ -623,7 +623,7 @@ def test_registered_dense_and_rrf_top10_and_fingerprints_are_unchanged(
         lambda config: HashedBackend(),
     )
     dense_fingerprint = (
-        "sha256:df034044cc26e50becc5c878ef0d20490c4591c616834bca0da0a7fab9228c35"
+        "sha256:8b96d5d50ed12e62ea0873ea3a53ef86e24862a6c893a3a2c227789322741c0a"
     )
     expected = {
         DENSE_METHOD_ID: {
