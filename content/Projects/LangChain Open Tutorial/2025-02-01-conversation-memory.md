@@ -465,7 +465,12 @@ mem_store = InMemoryStore(
         "dims": 1536,
     }
 )
+
+# 새 스토어를 쓰도록 그래프를 다시 컴파일한다
+graph = builder.compile(store=mem_store, checkpointer=MemorySaver())
 ```
+
+새 스토어는 비어 있고 체크포인터도 새로 만들었으므로, 앞의 대화를 다시 실행해 메모리를 저장한 뒤 질문해야 한다.
 
 > [!note] 2026년 12월 기준
 > 위 코드는 LangGraph 1.x에서도 실행되지만 `StateGraph(config_schema=...)`는 deprecated 경고가 나오며 2.0에서 제거될 예정이다. 새 코드에서는 `context_schema`를 쓰고 노드에서 `Runtime`의 `context`로 `user_id`를 읽는 [현재 문서의 방식](https://docs.langchain.com/oss/python/langgraph/add-memory)을 따른다.
