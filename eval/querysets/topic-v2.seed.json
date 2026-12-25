@@ -1,6 +1,6 @@
 {
   "candidate_generation": {
-    "candidate_limit_per_method": 20,
+    "candidate_limit_per_method": 10,
     "method_ids": [
       "bm25",
       "bm25-field-weighted",

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from agent.retrieval.protocol import DocId
 
+from blogeval.cli import DEFAULT_CUTOFFS
 from blogeval.registry import registry
 from blogeval.topic_review import load_topic_seed
 
@@ -32,7 +33,8 @@ def test_topic_v2_pool_covers_every_registered_dense_and_fusion_arm() -> None:
         for method_id in registry.retrievable
         if method_id.startswith(("dense-", "rrf-bm25-"))
     }
-    assert seed.candidate_limit_per_method == smoke.candidate_limit_per_method
+    # Deep enough to judge everything the largest reported cutoff can see.
+    assert seed.candidate_limit_per_method == max(DEFAULT_CUTOFFS)
 
 
 def test_draft_labels_cover_exactly_the_seed_queries() -> None:

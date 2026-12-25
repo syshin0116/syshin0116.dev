@@ -268,13 +268,14 @@ $("jump").onclick = next;
 document.onkeydown = e => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return;
   const q = cur(), c = q.candidates[ci];
-  const k = e.key.toLowerCase();
-  if (k === "j") { ci = Math.min(ci+1, q.candidates.length-1); render(); focus(); }
-  else if (k === "k") { ci = Math.max(ci-1, 0); render(); focus(); }
-  else if (k === "r" || k === "n") {
-    state.judgements[c.blind_id] = k === "r" ? "relevant" : "not-relevant";
+  // Physical key, so the shortcuts also work while a Korean input source is active.
+  const k = e.code;
+  if (k === "KeyJ") { ci = Math.min(ci+1, q.candidates.length-1); render(); focus(); }
+  else if (k === "KeyK") { ci = Math.max(ci-1, 0); render(); focus(); }
+  else if (k === "KeyR" || k === "KeyN") {
+    state.judgements[c.blind_id] = k === "KeyR" ? "relevant" : "not-relevant";
     save(); render(); next();
-  } else if (e.key === " ") {
+  } else if (k === "Space") {
     const d = $("c"+ci).querySelector("details");
     d.open = !d.open; e.preventDefault();
   } else return;
