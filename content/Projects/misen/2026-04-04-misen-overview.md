@@ -9,14 +9,21 @@ tags:
   - open-source
 draft: false
 enableToc: true
-description: AI 파이프라인의 반복되는 작업을 블록 단위로 정의하고, 조합하고, 어디서든 재사용할 수 있게 하는 Python 라이브러리
-summary: "misen(mise en place)은 AI 워크플로우의 반복되는 작업 단위를 블록으로 정의하고, 다양한 방식으로 조합하며, 어떤 플랫폼에서든 재사용할 수 있게 하는 Python 라이브러리다. 핵심은 `Block(dict → dict)` 단일 인터페이스와 연산자 기반 조합."
+description: AI 파이프라인의 반복 작업을 dict를 받아 dict를 돌려주는 블록으로 정의하고 조합하는 Python 라이브러리 misen의 설계와 Phase 1 구현을 정리한다.
+summary: "misen(mise en place)은 AI 워크플로우의 반복되는 작업을 블록으로 정의하고 조합해 여러 프로젝트에서 재사용하는 Python 라이브러리다. 모든 작업은 `Block(dict → dict)` 인터페이스를 따르고, 블록을 조합한 결과도 블록이 된다. 특정 플랫폼에 의존하지 않아 LangGraph 노드나 FastAPI endpoint 안에서도 호출할 수 있다."
 published: 2026-04-04
-modified: 2026-04-04
+modified: 2026-12-25
 ---
-## 왜 만들었나
+misen은 AI 파이프라인에서 반복되는 작업을 블록으로 정의하고 조합하는 Python 라이브러리다. 모든 블록은 `dict`를 받아 `dict`를 돌려주고, 블록을 조합한 결과도 블록이다. 그래서 한 번 만든 파이프라인을 다른 파이프라인의 부품으로 쓰고, 플랫폼이 달라도 같은 코드를 호출할 수 있다. 이름은 요리 전에 재료를 준비해 두는 mise en place에서 따왔다.
 
-AI 에이전트 시스템을 여러 프로젝트에서 개발하다 보면, 같은 작업이 반복된다.
+이 글은 2026년 4월 4일 Phase 1 시점의 설계를 기록한다. 이틀 뒤 연산자가 늘고 계획도 일부 바뀌었는데, 달라진 내용은 [끝부분](#이후-바뀐-점)에 정리했다.
+
+> [!warning] PyPI의 misen은 다른 패키지
+> 2026년 12월 기준 [PyPI의 `misen`](https://pypi.org/project/misen/)은 연구 실험용 워크플로우 프레임워크로, 이 글의 프로젝트와 관계가 없다. `pip install misen`을 실행하면 그 패키지가 설치되므로 아래처럼 GitHub 저장소에서 설치해야 한다.
+
+## 만든 이유
+
+AI 에이전트 시스템을 여러 프로젝트에서 개발하다 보면 같은 작업이 반복된다.
 
 ```
 프로젝트 A:  HWP 파싱 → 청킹(semantic) → 임베딩(KURE-v1) → Qdrant 저장
@@ -24,126 +31,15 @@ AI 에이전트 시스템을 여러 프로젝트에서 개발하다 보면, 같�
 프로젝트 C:  문서 파싱 → 요구사항 추출 → 분석
 ```
 
-청킹, 임베딩, 벡터 저장은 거의 같은 로직인데 프로젝트마다 따로 구현된다. 한쪽에서 개선해도 다른 쪽에 반영되지 않는다.
+청킹, 임베딩, 벡터 저장은 거의 같은 로직인데 프로젝트마다 따로 구현한다. 한쪽에서 개선해도 다른 쪽에 반영되지 않는다. 기존 방식으로는 풀기 어려운 문제도 세 가지 있었다.
 
-여기에 세 가지 문제가 더 있다:
+1. 플랫폼에 묶인다. LangGraph의 노드로 만든 파이프라인을 n8n, MCP, FastAPI에서 쓰려면 다시 짜야 한다.
+2. 고정된 순서와 LLM의 선택을 섞기 어렵다. 파싱, 청킹, 임베딩처럼 반드시 순서대로 할 일과, 문서 유형에 따라 LLM이 분석 방법을 고르는 일을 한 파이프라인에 자연스럽게 담고 싶었다.
+3. 재사용 단위가 불명확하다. Tool(원자적 함수)과 Skill(프롬프트 확장)을 조합해 더 큰 단위를 만들고, 그것을 다시 다른 곳의 재료로 쓰는 체계가 없었다.
 
-1. **플랫폼 종속** - LangGraph에서 만든 파이프라인은 LangGraph에서만 돌아간다. n8n, MCP, FastAPI에서 쓰려면 다시 짜야 한다.
-2. **고정과 유동의 혼합이 어렵다** - "반드시 이 순서대로"(파싱→청킹→임베딩)와 "LLM이 알아서 선택"(문서 유형에 따라 분석 방법 결정)을 하나의 파이프라인에서 자연스럽게 섞는 방법이 없다.
-3. **재사용 단위가 불명확** - Tool(원자적 함수)과 Skill(프롬프트 확장)을 조합해서 더 큰 단위를 만들고, 그걸 다시 다른 곳의 재료로 쓰는 체계가 없다.
+## 블록: dict를 받아 dict를 돌려준다
 
-## 핵심 아이디어
-
-> **한 번 정의한 작업 블록을, 다양한 방식으로 조합하고, 어떤 플랫폼에서든 재사용한다.**
-
-### Block = `dict → dict`
-
-모든 것의 기본 단위. Unix pipe가 `text → text`로 수십 년간 확장된 것처럼, misen은 `dict → dict`로 통일한다.
-
-```python
-from misen import tool
-
-@tool
-def parse(input: dict) -> dict:
-    return {"text": open(input["file"]).read(), "metadata": {...}}
-
-@tool
-def chunk(input: dict) -> dict:
-    return {"chunks": split_text(input["text"])}
-```
-
-Tool이든, Skill이든, Pipeline이든 전부 Block이다. 모든 Block은 같은 인터페이스를 가지므로:
-
-- 어떤 Block이든 조합 가능
-- 조합 결과도 Block → 다시 다른 조합의 재료가 됨 (닫힘 성질)
-
-### 연산자로 조합
-
-Block을 연산자로 조합한다. 연산자의 결과도 Block이므로, 중첩이 자유롭다.
-
-```python
-from misen import sequential, parallel
-
-# 순차 실행
-ingest = sequential(parse, chunk, embed, save)
-
-# 병렬 실행
-analysis = parallel(extract_metadata, generate_summary)
-
-# 중첩
-pipeline = sequential(
-    ingest,
-    parallel(extract_metadata, generate_summary),
-)
-
-# 파이프 문법도 지원
-pipeline = parse | chunk | embed | save
-```
-
-| 연산자 | 설명 | 상태 |
-|---|---|---|
-| `sequential(A, B, C)` | A → B → C 순차 실행 | Phase 1 구현 완료 |
-| `parallel(A, B)` | 동시 실행, 결과 merge | Phase 1 구현 완료 |
-| `guided(prompt, [A,B,C])` | LLM이 선택지 중 고름 | Phase 2 예정 |
-| `free(prompt, tools=[...])` | LLM에게 완전 위임 | Phase 2 예정 |
-| `branch(condition, A, B)` | 조건 분기 | Phase 2 예정 |
-| `loop(A, until=condition)` | 반복 | Phase 2 예정 |
-
-### 플랫폼 독립
-
-코어는 플랫폼을 모른다. 어댑터가 변환을 담당한다.
-
-```
-misen Block (dict → dict)
-    ├── LangGraph 어댑터 → LangGraph 노드로 동작
-    ├── MCP 어댑터 → MCP tool로 노출
-    ├── FastAPI 어댑터 → REST API endpoint
-    └── n8n 어댑터 → HTTP 호출 가능
-```
-
-## 아키텍처
-
-```
-misen/
-├── core/                    ← Pure Python, 외부 의존성 없음
-│   ├── block.py             # Block ABC, @tool 데코레이터
-│   ├── operators.py         # sequential, parallel
-│   └── runner.py            # 실행 엔진 (async)
-├── tools/                   ← 기본 제공 블록
-│   ├── text_splitter.py
-│   └── transformer.py
-└── adapters/                ← 플랫폼 연동 (Phase 4)
-```
-
-### Rust vs Python
-
-| 영역 | 언어 | 이유 |
-|---|---|---|
-| core (block, operators, runner) | **Python** | 오케스트레이션 로직, CPU-bound 아님. 영구 Python. |
-| adapters | **Python** | 플랫폼 연동, I/O 위주 |
-| text_splitter, token_counter | Python → **Rust** | 대용량 배치 시 10x 성능. PyO3+maturin으로 배포. |
-| parsehwp | **Rust** | 바이너리 포맷 파싱, 메모리 안전성 |
-
-원칙: **코어는 영원히 Python.** Rust는 CPU-bound 데이터 처리 도구에만 적용하며, 없으면 Python fallback으로 동작한다.
-
-```python
-# Rust 연동 패턴
-try:
-    from parsehwp import parse      # Rust 버전
-except ImportError:
-    from ._fallback import parse    # Python fallback
-```
-
-## 사용법
-
-### 설치
-
-```bash
-pip install misen             # core만
-pip install misen[langgraph]  # + LangGraph 어댑터 (Phase 4)
-```
-
-### 블록 정의
+Unix pipe가 `text → text`라는 단일 인터페이스로 프로그램을 잇는 것처럼, misen은 `dict → dict`로 통일한다. `@tool` 데코레이터를 붙이면 함수가 블록이 된다.
 
 ```python
 from misen import tool
@@ -161,29 +57,77 @@ async def embed(input: dict) -> dict:
     return {"vectors": vectors}
 ```
 
-### 블록 조합
+Tool, Skill, Pipeline이 모두 같은 인터페이스를 가지므로 어떤 블록이든 조합할 수 있고, 조합 결과도 다시 다른 조합의 재료가 된다.
+
+## 조합: 순차와 병렬
+
+`sequential`과 `parallel`로 블록을 조합한다. 순차 실행은 `|`, 병렬 실행은 `&`로도 쓸 수 있다.
 
 ```python
 from misen import sequential, parallel
 
-# 순차 파이프라인
+# 순차 실행. parse_document | chunk | embed | save_to_db 와 같다
 ingest = sequential(parse_document, chunk, embed, save_to_db)
 
-# 병렬 분석
+# 병렬 실행
 analysis = parallel(extract_keywords, generate_summary)
 
-# 파이프 문법
-ingest = parse_document | chunk | embed | save_to_db
-
-# 중첩 - 파이프라인도 블록이므로 재사용 가능
-qa_pipeline = sequential(
-    ingest,           # 이미 정의된 파이프라인
-    search,
-    generate_answer,
-)
+# 파이프라인도 블록이므로 다른 파이프라인에 넣을 수 있다
+pipeline = sequential(ingest, analysis)
 ```
 
-### 실행
+```mermaid
+flowchart TB
+    subgraph I[ingest]
+        A[parse_document] --> B[chunk] --> C[embed] --> D[save_to_db]
+    end
+    D --> K[extract_keywords]
+    D --> S[generate_summary]
+    K --> M[결과 dict 병합]
+    S --> M
+```
+
+### Sequential은 결과를 누적한다
+
+Sequential은 각 블록의 output을 input에 merge하면서 다음 블록으로 넘긴다. 뒤에 오는 블록은 앞선 모든 블록의 결과에 접근할 수 있다.
+
+```python
+# parse가 {"text": "..."} 출력
+# chunk가 input["text"]를 읽어 {"chunks": [...]} 출력
+# embed가 input["chunks"]를 읽어 {"vectors": [...]} 출력
+pipeline = sequential(parse, chunk, embed)
+```
+
+LangGraph처럼 공유 State 스키마를 두는 대신 블록마다 독립된 입출력을 갖게 했다. 블록이 특정 State의 키에 종속되면 다른 곳에서 재사용하기 어렵기 때문이다.
+
+다만 블록 사이의 연결은 여전히 키 이름에 의존한다. `chunk`는 앞 블록이 `text` 키를 내놓아야 동작하고, 키가 다르면 이름을 바꿔 주는 블록이 필요하다. 누적된 dict에서 같은 키를 다시 쓰면 앞의 값은 덮어쓴다.
+
+### Parallel의 충돌 전략
+
+두 블록이 같은 키를 출력하면 `conflict` 값에 따라 처리한다.
+
+```python
+# "last" (기본) - 나중 블록이 이김
+parallel(block_a, block_b)
+
+# "first" - 먼저 블록이 이김
+parallel(block_a, block_b, conflict="first")
+
+# "error" - 에러 발생
+parallel(block_a, block_b, conflict="error")
+```
+
+기본값인 `"last"`는 조용히 덮어쓰므로, 키가 겹치면 안 되는 조합에는 `"error"`를 쓰는 편이 안전하다.
+
+### 설정과 입력의 구분
+
+정적 설정은 `TextSplitter(chunk_size=1000)`처럼 생성자에 넘기고, 런타임 데이터는 `{"text": "..."}`처럼 `run()`에 넘긴다.
+
+## 설치와 실행
+
+```bash
+pip install git+https://github.com/syshin0116/misen.git
+```
 
 ```python
 # async
@@ -197,7 +141,7 @@ from misen import run, run_sync
 result = await run(pipeline, {"file_path": "document.hwp"})
 ```
 
-### 기본 제공 도구
+텍스트 청킹과 변환기는 기본으로 제공한다.
 
 ```python
 from misen.tools import TextSplitter, Transformer
@@ -215,40 +159,42 @@ result = pipeline.run_sync({"text": long_text})
 # → {"chunks": [...], "chunk_count": 5}
 ```
 
-## 설계 결정
+## 플랫폼에 의존하지 않는 코어
 
-### Sequential의 누적 dict 패턴
+코어는 Pure Python이고 외부 의존성이 없다. 플랫폼 연동은 LangGraph 노드, MCP tool, FastAPI endpoint, n8n의 HTTP 호출로 변환하는 어댑터가 맡도록 계획했다.
 
-Sequential은 각 블록의 output을 input에 merge하며 체인한다. 모든 하위 블록이 upstream 결과에 접근할 수 있다.
-
-```python
-# parse가 {"text": "..."} 출력
-# chunk가 input["text"]를 읽어 {"chunks": [...]} 출력
-# embed가 input["chunks"]를 읽어 {"vectors": [...]} 출력
-pipeline = sequential(parse, chunk, embed)
+```
+misen/
+├── core/                    ← Pure Python, 외부 의존성 없음
+│   ├── block.py             # Block ABC, @tool 데코레이터
+│   ├── operators.py         # sequential, parallel
+│   └── runner.py            # 실행 엔진 (async)
+├── tools/                   ← 기본 제공 블록
+│   ├── text_splitter.py
+│   └── transformer.py
+└── adapters/                ← 플랫폼 연동 (Phase 4)
 ```
 
-공유 State(LangGraph 방식) 대신 독립 입출력을 선택한 이유: Block이 특정 키에 종속되면 재사용성이 떨어진다.
+### Python과 Rust를 나누는 기준
 
-### Parallel의 충돌 전략
+코어는 오케스트레이션 로직이라 CPU-bound가 아니므로 계속 Python으로 두고, Rust는 CPU-bound 데이터 처리에만 쓰기로 했다. 아래 표는 계획이다. Rust 버전을 만들기 전이므로 10x도 실측값은 아니다.
 
-두 블록이 같은 키를 출력하면?
+| 영역 | 언어 | 이유 |
+|---|---|---|
+| core (block, operators, runner) | Python | 오케스트레이션 로직, CPU-bound 아님 |
+| adapters | Python | 플랫폼 연동, I/O 위주 |
+| text_splitter, token_counter | Python → Rust | 대용량 배치 시 10x 성능. PyO3+maturin으로 배포 |
+| parsehwp | Rust | 바이너리 포맷 파싱, 메모리 안전성 |
+
+Rust 버전이 없으면 Python fallback으로 동작하게 한다.
 
 ```python
-# "last" (기본) - 나중 블록이 이김
-parallel(block_a, block_b)
-
-# "first" - 먼저 블록이 이김
-parallel(block_a, block_b, conflict="first")
-
-# "error" - 에러 발생
-parallel(block_a, block_b, conflict="error")
+# Rust 연동 패턴
+try:
+    from parsehwp import parse      # Rust 버전
+except ImportError:
+    from ._fallback import parse    # Python fallback
 ```
-
-### Config vs Input
-
-- **Config** = 생성자 인자 (정적 설정): `TextSplitter(chunk_size=1000)`
-- **Input** = `run()` 인자 (런타임 데이터): `{"text": "..."}`
 
 ## 테스트
 
@@ -265,7 +211,7 @@ uv pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
-현재 46개 테스트 전부 통과:
+Phase 1 시점에 테스트 46개가 모두 통과했다. 다음 항목을 확인한다.
 
 - Block ABC, FunctionBlock, @tool 데코레이터
 - Sequential 체이닝 + 누적 dict
@@ -274,26 +220,41 @@ pytest tests/ -v
 - 연산자 중첩 (Sequential 안에 Parallel 등)
 - TextSplitter, Transformer 통합 파이프라인
 
-## 로드맵
+## 로드맵과 이후 바뀐 점
+
+### 2026년 4월 4일의 계획
 
 | Phase | 내용 | 상태 |
 |---|---|---|
-| 1 | Block 프로토콜 + sequential/parallel + 기본 Tool | **완료** |
+| 1 | Block 프로토콜 + sequential/parallel + 기본 Tool | 완료 |
 | 2 | guided/free 연산자, branch/loop/map, Registry | 예정 |
 | 3 | YAML 파이프라인 정의, 입출력 매핑 | 예정 |
 | 4 | LangGraph/MCP/FastAPI 어댑터 | 예정 |
 | 5 | Rust Tool 통합, CLI, 로깅/추적 | 미래 |
 
-## 영감
+### 이후 바뀐 점
+
+2026년 12월 기준 [저장소](https://github.com/syshin0116/misen)의 마지막 변경은 4월 7일이다. Phase 2의 연산자는 4월 6일에 구현했고, LLM을 쓰는 연산자는 이름을 바꿨다.
+
+| 연산자 | 동작 | 계획 당시 이름 |
+|---|---|---|
+| `branch(cond, A, B)` | 조건 분기 | `branch` |
+| `loop(A, until=cond)` | 조건을 만족할 때까지 반복 | `loop` |
+| `map_each(A, over_key=...)` | 리스트의 각 원소에 동시 적용 | `map` |
+| `select(llm, prompt, [A, B])` | LLM이 선택지 중 하나를 고름 | `guided` |
+| `agent(llm, prompt, tools)` | LLM이 도구를 골라 반복 실행 | `free` |
+
+- Registry는 구현했다가 뺐다. 블록 관리는 사용하는 쪽의 책임으로 두었다.
+- 플랫폼별 어댑터는 만들지 않았다. 블록은 일반 Python 호출로 실행되므로 LangGraph 노드나 FastAPI endpoint 안에서 직접 부른다. LangGraph 연동 예제는 [examples](https://github.com/syshin0116/misen/tree/main/examples)에 있다.
+- Rust 관련 계획은 README에서 뺐다.
+- 테스트는 README 기준 169개로 늘었다.
+
+## 참고한 설계
 
 | 출처 | 영향 |
 |---|---|
-| **Unix pipe** | `dict → dict` 단일 인터페이스, 조합의 철학 |
-| **mise en place** | 재료를 미리 준비하고 배치하는 원칙 |
-| **LangGraph subgraph** | 그래프를 노드로 중첩하는 패턴 |
-| **DSPy** | 모듈의 선언적 정의와 조합 |
-| **Claude Agent Skill** | progressive disclosure, lazy 로딩 |
-
----
-
-*GitHub: [syshin0116/misen](https://github.com/syshin0116/misen)*
+| Unix pipe | `dict → dict` 단일 인터페이스, 작은 단위의 조합 |
+| mise en place | 재료를 미리 준비하고 배치하는 원칙 |
+| LangGraph subgraph | 그래프를 노드로 중첩하는 패턴 |
+| DSPy | 모듈의 선언적 정의와 조합 |
+| Claude Agent Skill | progressive disclosure, lazy 로딩 |

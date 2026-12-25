@@ -9,72 +9,74 @@ tags:
 - pdf-parser
 draft: false
 enableToc: true
-description: 멀티모달 RAG를 통한 문서 내 텍스트와 이미지 추출 및 활용 연구
-summary: "멀티모달 RAG를 통한 문서 내 텍스트와 이미지 추출 및 활용 연구"
+description: PDF에서 표와 그림을 추출하기 어려운 이유를 정리하고, unstructured로 요소를 분리해 요약과 원본을 저장하는 코드를 설명한다.
+summary: "PDF 텍스트 추출의 어려움은 무엇을 추출할지 정해야 하는 문제와 PDF가 구조를 저장하지 않아 생기는 문제로 나뉜다. 두 문제를 정리하고, unstructured로 텍스트, 표, 이미지를 분리한 뒤 LLM으로 요약해 벡터 스토어와 문서 저장소에 나눠 담는 과정을 코드로 설명한다."
 published: 2024-06-08
-modified: 2024-06-08
+modified: 2026-12-25
 ---
-# Multi-Modal RAG
+PDF 문서의 표와 그림을 RAG에서 쓰려면 먼저 문서를 텍스트, 표, 이미지로 나눠야 한다. 이 글은 PDF에서 이 작업이 어려운 이유와, `unstructured`로 요소를 추출하고 LLM으로 요약해 저장하는 코드를 정리한다. 목표는 두 가지였다.
 
-### 배경:
-- GPT-4V, GPT-4o와 같은 다중 모달 LLM 등장
-- RAG에서 text뿐만 아니라 image도 함께 활용하는 방안
+1. 답변을 생성할 때 관련 있는 시각 자료를 찾아 함께 제시한다.
+2. 시각 자료에 담긴 정보를 LLM이 이해하고 답변에 사용한다.
 
-### Why Text Extraction is hard
+이미지를 직접 임베딩하는 방식, 요약으로 검색하는 방식, ColPali의 비교는 [[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용|시각 자료를 활용하는 RAG 방식 비교]]에서 다룬다. 여기서는 그중 요약으로 검색하고 원본을 전달하는 방식을 구현한다.
 
-PDF에서 텍스트를 추출하는 것은 매우 까다로울 수 있다. 여러 경우에 예상되는 결과가 명확하지 않다:
+## PDF 텍스트 추출이 어려운 이유
 
-1. **단락**: 원본 PDF에 있던 것과 같은 위치에 줄 바꿈이 있어야 하는지 아니면 하나의 텍스트 블록이어야 하는지?
-2. **페이지 번호**: 추출물에 포함되어야 하는지?
-3. **헤더 및 푸터**: 페이지 번호와 유사하게 - 추출해야 하는지?
-4. **개요**: 개요를 모두 추출해야 하는지?
-5. **서식**: 텍스트가 **굵게** 또는 _기울임꼴_인 경우 출력에 포함되어야 하는지?
-6. **표**: 텍스트 추출이 표를 건너뛰어야 하는지? 단지 텍스트만 추출해야 하는지? 테두리가 Markdown과 같은 방식으로 표시되어야 하는지 아니면 구조가 HTML 테이블로 표시되어야 하는지? 병합된 셀은 어떻게 처리할 것인지?
-7. **캡션**: 이미지와 표 캡션이 포함되어야 하는지?
-8. **합자**: 유니코드 기호 [U+FB00](https://www.compart.com/de/unicode/U+FB00)은 두 소문자 'f'에 대한 단일 기호 ﬀ이다. 유니코드 기호 'ﬀ'로 파싱되어야 하는지 아니면 두 개의 ASCII 기호 'ff'로 파싱되어야 하는지?
-9. **SVG 이미지**: 텍스트 부분을 추출해야 하는지?
-10. **수학 공식**: 추출해야 하는지? 공식에는 인덱스와 중첩된 분수가 있다.
-11. **공백 문자**: 3cm의 수직 공백에 대해 몇 개의 새 줄을 추출해야 하는지? 3cm의 수평 공백이 있는 경우 몇 개의 공백을 추출해야 하는지? 탭과 공백을 언제 추출할 것인지?
-12. **각주**: 여러 페이지의 텍스트를 추출할 때 각주는 어디에 표시되어야 하는지?
-13. **하이퍼링크 및 메타데이터**: 전혀 추출해야 하는지? 어떤 형식으로 어디에 배치해야 하는지?
-14. **선형화**: 단락 사이에 떠 있는 그림이 있다고 가정할 때, 먼저 단락을 마치거나 그림 텍스트를 사이에 넣어야 하는지?
+### 추출 기준을 먼저 정해야 하는 항목
 
-그런 다음 대부분의 사람들이 올바른 출력에 동의하겠지만 PDF가 정보를 저장하는 방식으로 인해 그것을 달성하기 어려운 문제가 있다:
+[PyPDF2 문서](https://pypdf2.readthedocs.io/)는 정답이 하나로 정해지지 않는 항목을 나열한다. RAG에 쓸 때는 검색과 답변에 미치는 영향을 보고 기준을 정한다.
 
-1. **표**: 일반적으로 표는 절대 위치가 지정된 텍스트일 뿐이다. 최악의 경우, 모든 글자마다 절대 위치가 지정될 수 있다. 이로 인해 열/행이 어디에 있는지 파악하기 어렵다.
-2. **이미지**: 때로는 PDF가 표시된 대로 텍스트를 포함하지 않고 대신 이미지를 포함한다. 텍스트를 복사할 수 없을 때 이것을 알아차린다. 그런 다음 이미지와 배경에 텍스트 레이어를 포함하는 PDF 파일이 있다. 이는 일반적으로 문서가 스캔되었을 때 발생한다. 오늘날 스캐닝 소프트웨어(OCR)는 매우 좋지만, 가끔 실패한다. PyPDF2는 OCR 소프트웨어가 아니므로 이러한 실패를 감지할 수 없다. PyPDF2는 이미지에서 텍스트를 추출할 수 없다.
+| 항목 | 정해야 할 것 |
+|---|---|
+| 단락 | 원본의 줄바꿈을 유지할지, 한 블록으로 합칠지 |
+| 페이지 번호, 헤더, 푸터 | 추출물에 포함할지 |
+| 개요(목차) | 추출할지 |
+| 서식 | 굵은 글씨와 기울임꼴을 표시할지 |
+| 표 | 건너뛸지, 텍스트만 추출할지, Markdown이나 HTML로 구조를 남길지, 병합된 셀을 어떻게 표현할지 |
+| 캡션 | 이미지와 표의 캡션을 포함할지 |
+| 합자 | [U+FB00](https://www.compart.com/de/unicode/U+FB00) 기호 'ﬀ'를 그대로 둘지, ASCII 문자 'ff'로 바꿀지 |
+| SVG 이미지 | 안에 있는 텍스트를 추출할지 |
+| 수학 공식 | 인덱스와 중첩된 분수를 어떻게 표현할지 |
+| 공백 문자 | 3cm의 세로 공백과 가로 공백을 줄바꿈과 공백 몇 개로 바꿀지, 탭을 쓸지 |
+| 각주 | 여러 페이지를 추출할 때 어디에 둘지 |
+| 하이퍼링크, 메타데이터 | 추출할지, 어떤 형식으로 어디에 둘지 |
+| 선형화 | 단락 사이에 떠 있는 그림의 텍스트를 단락 중간에 넣을지, 단락 뒤에 둘지 |
 
-### 목표:
-1. 문서 내의 시각 데이터 추출, 답변 생성시 관련있는 시각 데이터 답변에 포함
-2. 문서 내의 시각 데이터에 담긴 정보 이해
+합자를 그대로 두면 'effect'를 검색해도 'eﬀect'가 일치하지 않고, 헤더와 푸터를 남기면 모든 청크에 같은 문구가 섞인다.
 
-### 주요 방법:
+### PDF 저장 방식에서 생기는 문제
 
-#### 1. Retrieve Raw Image
-- 다중 모달 임베딩(ex: CLIP)을 사용하여 이미지와 텍스트를 임베딩
-- 유사성 검색을 사용하여 둘 다 검색
-- 다중 모달 LLM에 원본 이미지와 텍스트 조각을 전달하여 답변 합성
+표는 대개 절대 좌표에 배치된 텍스트일 뿐이고, 글자마다 좌표가 따로 지정된 경우도 있다. 행과 열이라는 정보가 파일에 없으므로 좌표에서 추정해야 한다.
 
-#### 2. Retrieve Image Summary
-- 다중 모달 LLM(ex: GPT-4V, GPT-4o, LLaVA, FUYU)를 사용하여 이미지에서 텍스트 요약 생성
-- 텍스트 임베딩, 검색
-- LLM에 텍스트 조각을 전달하여 답변을 합성
+텍스트로 보이는 내용이 이미지로만 들어 있기도 하다. 스캔 문서에는 이미지 뒤에 OCR 텍스트 레이어가 붙어 있을 수 있지만, OCR이 틀렸는지는 텍스트 추출기가 알 수 없다. PyPDF2는 OCR 소프트웨어가 아니므로 이미지에서 텍스트를 추출하지 못한다.
 
-#### 3. Retrieve Raw Image + Image Summary
-- 다중 모달 LM(ex: GPT-4V, GPT-4o, LLaVA, FUYU)을 사용하여 이미지에서 텍스트 요약 생성
-- 원본 이미지에 대한 참조와 함께 이미지 요약을 임베딩하고 검색
-- 다중 모달 LLM에 원본 이미지와 텍스트 조각을 전달하여 답변을 합성
+> [!note] 2026년 12월 기준
+> PyPDF2는 3.0.x를 끝으로 [개발이 pypdf로 옮겨졌다](https://pypi.org/project/PyPDF2/). 위 항목은 [pypdf 문서](https://pypdf.readthedocs.io/en/stable/user/extract-text.html)에 이어진다.
 
-> Demo에선 UnStructured PDF Loader 사용
-> - 이유: partition_pdf(이미지 추출 기능) 제공
+## 처리 흐름
 
-![](https://i.imgur.com/rqUfDaj.png)
+```mermaid
+flowchart TB
+    P[PDF] --> E[partition_pdf로 요소 추출]
+    E --> T[텍스트와 표]
+    E --> I[이미지]
+    T --> S[LLM 요약]
+    I --> V[다중 모달 LLM 요약]
+    S --> VS[(Vectorstore: 요약 임베딩)]
+    V --> VS
+    T -->|원본| DS[(Docstore)]
+    I -->|원본| DS
+```
 
-## 절차
+요약은 검색에만 쓰고, 답변 LLM에는 Docstore에서 꺼낸 원본을 전달한다. PDF 로더로는 이미지 추출 기능이 있는 `partition_pdf`를 제공하는 `unstructured`를 골랐다. 다른 로더와의 차이는 [[RAG용 PDF Loader 비교]]에 있다.
 
-### 1. 데이터 로드
+아래 코드에서 import와 `encode_image`, `image_summarize` 같은 보조 함수는 생략했다.
 
-#### 1-1. PDF에서 요소(image, text) 추출
+## 요소 추출과 분류
+
+### PDF에서 텍스트, 표, 이미지 추출
+
 ```python
 def extract_pdf_elements(path, fname):
     """
@@ -94,7 +96,12 @@ def extract_pdf_elements(path, fname):
     )
 ```
 
-#### 1-2. 요소 유형별(테이블, 텍스트)로 분류
+`chunking_strategy="by_title"`은 제목이 바뀌는 지점에서 청크를 나눠 서로 다른 절의 내용이 섞이지 않게 한다. 청크는 최대 4,000자이고, 3,800자를 넘으면 새 청크를 시작하며, 2,000자보다 짧은 조각은 합친다.
+
+> [!note] 2026년 12월 기준
+> [unstructured 문서](https://docs.unstructured.io/open-source/core-functionality/partitioning)에 따르면 이미지와 표를 추출하려면 `strategy="hi_res"`를 지정해야 한다. `extract_images_in_pdf`는 `extract_image_block_types=["Image", "Table"]`로 대체되는 중이고, 저장 경로는 `extract_image_block_output_dir`로 지정한다.
+
+### 표와 텍스트 분류
 
 ```python
 def categorize_elements(raw_pdf_elements):
@@ -112,10 +119,14 @@ def categorize_elements(raw_pdf_elements):
     return texts, tables
 ```
 
+`str(element)`는 표의 텍스트만 반환하므로 행과 열 구조가 사라진다. `infer_table_structure=True`로 추출한 표는 `element.metadata.text_as_html`에 HTML 구조가 들어 있으니, 요약과 답변에는 이 값을 넘기는 편이 낫다.
 
-### 2. 데이터 요약
+## 검색용 요약 생성
 
-#### 2-1. 텍스트 및 테이블 요약
+### 텍스트와 표 요약
+
+텍스트는 그대로 임베딩해도 검색되므로 요약 여부를 `summarize_texts`로 고르고, 표는 항상 요약한다.
+
 ```python
 def generate_text_summaries(texts, tables, summarize_texts=False):
     """
@@ -152,8 +163,9 @@ def generate_text_summaries(texts, tables, summarize_texts=False):
     return text_summaries, table_summaries
 ```
 
+### 이미지 요약
 
-#### 2-2. 이미지 요약
+이미지마다 요약과 base64 문자열을 함께 만든다. 요약은 임베딩하고, base64 문자열은 답변 단계에서 다중 모달 LLM에 전달한다.
 
 ```python
 def generate_img_summaries(path):
@@ -184,21 +196,23 @@ def generate_img_summaries(path):
     return img_base64_list, image_summaries
 ```
 
+요약에 실리지 않은 내용은 검색되지 않는다. 차트가 많은 문서라면 프롬프트에 축, 단위, 범례, 주요 수치를 포함하라고 추가한다. 로고나 장식 이미지까지 요약하면 비용과 노이즈가 늘어나므로 크기나 종류로 먼저 거른다.
 
-### 3. Vectorstore에 저장
+## 요약과 원본 저장
 
-- Docstore: 원본 텍스트, 테이블, 이미지
-- Vectorstore: 벡터
+- Docstore: 원본 텍스트, 표, 이미지
+- Vectorstore: 요약의 임베딩 벡터
 
+이미지는 추출 시 파일로 저장되므로, 파일 경로를 관련 텍스트 중간에 넣어 두면 텍스트가 검색됐을 때 그림을 함께 찾을 수도 있다. 두 저장소는 같은 문서 ID로 연결한다. LangChain에서는 MultiVector Retriever가 이 연결을 맡으며, 동작은 [[문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용|방식 비교 글의 MultiVector Retriever 절]]에 정리했다.
 
 ## 참조
 
-- [[유튜브 테디노트] GPT4o를 사용하여 PDF 내 표와 이미지를 참고하여 답변하는멀티모달 RAG](https://youtu.be/U_f4-Br3_Y0?si=Q-cRhXih576BoDcg)
-- [[DeepLearning.AI]building-multimodal-search-and-rag](https://learn.deeplearning.ai/courses/building-multimodal-search-and-rag)
+- [유튜브 테디노트: GPT4o를 사용하여 PDF 내 표와 이미지를 참고하여 답변하는 멀티모달 RAG](https://youtu.be/U_f4-Br3_Y0?si=Q-cRhXih576BoDcg)
+- [DeepLearning.AI: building-multimodal-search-and-rag](https://learn.deeplearning.ai/courses/building-multimodal-search-and-rag)
 - [PyPDF2 Documentation](https://pypdf2.readthedocs.io/)
 - https://www.youtube.com/watch?v=U_f4-Br3_Y0
-- [Medium]Multimodal RAG using Langchain Expression Language And GPT4-Vision](https://medium.aiplanet.com/multimodal-rag-using-langchain-expression-language-and-gpt4-vision-8a94c8b02d21)
-- [[Langchain]How to pass multimodal data directly to models](https://python.langchain.com/v0.2/docs/how_to/multimodal_inputs/)
+- [Medium: Multimodal RAG using Langchain Expression Language And GPT4-Vision](https://medium.aiplanet.com/multimodal-rag-using-langchain-expression-language-and-gpt4-vision-8a94c8b02d21)
+- [LangChain: How to pass multimodal data directly to models](https://python.langchain.com/v0.2/docs/how_to/multimodal_inputs/)
 - [https://paperswithcode.com/paper/llava-uhd-an-lmm-perceiving-any-aspect-ratio](https://paperswithcode.com/paper/llava-uhd-an-lmm-perceiving-any-aspect-ratio)
 - [https://huggingface.co/docs/transformers/en/model_doc/llava](https://huggingface.co/docs/transformers/en/model_doc/llava)
 - [https://github.com/langchain-ai/langchain/blob/master/cookbook/multi_modal_output_agent.ipynb](https://github.com/langchain-ai/langchain/blob/master/cookbook/multi_modal_output_agent.ipynb)

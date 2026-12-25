@@ -61,3 +61,7 @@
 ## [2026-12-23 00:36 UTC] ingest | 36 revised sources → 0 new, 4 updated, 32 skipped (no cited claim changed)
 - Updated: llm-text-to-sql.md, rag.md, 블로그-검색-실험.md, tech-intelligence-radar.md
 - Reason: the owner-requested post revision changed quoted wording, one heading anchor, and a corrected Kiwi example.
+
+## [2026-12-25 14:51 UTC] ingest | 41 revised sources → 0 new, 10 updated
+- Updated: blog-seo.md, cursor-project-rules.md, github-actions-gcp-cicd.md, langflow.md, mac-dev-setup.md, misen.md, moonlight-ai.md, quartz-publishing.md, rag.md, vibe-coding.md
+- Reason: the owner-requested post revision corrected commands, file formats, operator names, and product status that these pages repeated. Sources cited by other pages kept their cited claims or are not cited.

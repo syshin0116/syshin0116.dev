@@ -9,58 +9,65 @@ tags:
 - cursor-ai
 draft: false
 enableToc: true
-description: Cursor에서 Project Rules 기능을 활용하여 AI 응답을 프로젝트별로 맞춤화하는 방법을 알아본다.
-summary: "Cursor의 Project Rules 기능을 통해 AI 코딩 어시스턴트의 행동을 맞춤 설정할 수 있다. 프로젝트별 규칙, 글로벌 규칙을 통해 AI가 코드를 생성하고 이해하는 방식을 정밀하게 제어할 수 있다."
+description: "Cursor의 Project Rules로 프로젝트와 파일 패턴별 AI 지침을 나누는 방법을, 규칙 유형 선택 기준과 .mdc 예시로 정리한다."
+summary: "Cursor의 Project Rules는 .cursor/rules 폴더의 .mdc 파일로 AI 코딩 어시스턴트에 프로젝트별 지침을 주는 기능이다. 항상 적용, 파일 패턴, 설명 기반, 수동 호출 가운데 적용 방식을 고르는 기준과 프레임워크, 자동 생성 파일, 블로그 글에 쓰는 규칙 예시를 정리한다."
 published: 2025-04-07
-modified: 2025-04-07
+modified: 2026-12-25
 ---
-## Cursor Rules 소개
+같은 코딩 규칙을 대화마다 다시 설명하지 않으려면 규칙을 파일로 저장해 AI에 전달하면 된다. Cursor에서는 `.cursor/rules` 폴더의 Project Rules가 그 역할을 하고, 파일 패턴별로 다른 지침을 적용할 수 있다. 이 글은 규칙 유형을 고르는 기준과 작성 예시를 정리한다.
 
-Cursor는 AI 기반 코딩 에디터로, 개발자가 코드를 작성하고 이해하는 과정을 돕는다. Cursor의 핵심 기능 중 하나는 AI의 행동을 사용자의 필요에 맞게 조정할 수 있는 'Rules for AI' 시스템이다. 이 시스템을 통해 사용자는 LLM(대규모 언어 모델)이 코드를 생성하고 이해하는 방식에 대한 지침을 제공할 수 있다.
+> [!note] 2026년 12월 기준
+> Cursor는 2026년 11월 30일 [Grok Build로 이름이 바뀌었고](https://grok.com/news/cursor-is-now-grok-build), 문서도 옮겨 갔다. [새 문서](https://docs.grok.com/build/agents-window/rules)에서도 규칙 폴더는 그대로 `.cursor/rules`다.
 
-Cursor에서 Rules for AI를 구현하는 방법은 크게 두 가지가 있다:
+## 규칙의 종류와 저장 위치
 
-1. **Project Rules** - 프로젝트 특화 규칙으로, `.cursor/rules` 디렉토리에 저장
-2. **Global Rules** - 모든 프로젝트에 적용되는 전역 규칙
+| 종류 | 적용 범위 | 위치 |
+|---|---|---|
+| Project Rules | 저장소 하나 | `.cursor/rules` 폴더의 `.mdc` 파일 |
+| User Rules (작성 당시 Global Rules) | 내 모든 프로젝트 | 앱 설정 |
+| `AGENTS.md` | 저장소 또는 하위 폴더 | 메타데이터 없는 마크다운 파일 |
 
-이전에는 프로젝트 루트에 `.cursorrules` 파일을 사용하는 방법도 있었지만, Cursor 팀은 가장 유연하고 강력한 Project Rules 사용을 권장한다.
+Project Rules는 일반 파일이므로 Git으로 관리하고 팀과 공유할 수 있다. 파일 패턴별로 나눌 필요가 없는 지침이라면 `AGENTS.md` 하나로 충분하다. 규칙이 서로 충돌하면 Project Rules가 User Rules보다 우선한다. Team, Enterprise 요금제에서 쓰는 Team Rules는 둘보다 앞선다.
 
----
+이전에는 프로젝트 루트에 `.cursorrules` 파일을 두었다. 작성 당시 Cursor 팀은 이 방식이 제거될 예정이라며 Project Rules로 옮기도록 권장했고, 2026년 12월 기준 규칙 문서에는 `.cursorrules` 설명이 없다.
 
-## Project Rules 시스템 이해하기
+## 적용 방식을 고르는 기준
 
-Project Rules 시스템은 경로별 구성을 통해 강력하고 유연한 시스템을 제공한다. 이 규칙들은 `.cursor/rules` 디렉토리에 저장되며, 프로젝트의 다양한 부분에서 AI 동작을 세밀하게 제어할 수 있게 해준다.
+규칙 파일은 frontmatter와 본문으로 이루어진다. `description`, `globs`, `alwaysApply` 값에 따라 규칙이 컨텍스트에 들어가는 시점이 달라진다.
 
-### Project Rules의 주요 특징
+| 유형 | frontmatter | 맞는 용도 |
+|---|---|---|
+| Always Apply | `alwaysApply: true` | 모든 대화에 필요한 짧은 원칙 |
+| Apply to Specific Files | `globs` 지정 | 특정 확장자나 폴더에만 해당하는 규칙 |
+| Apply Intelligently | `description`만 지정 | AI가 설명을 보고 필요할 때 불러올 지침 |
+| Apply Manually | 셋 다 지정하지 않음 | `@규칙이름`으로 직접 부르는 작업 절차 |
 
-- **의미론적 설명**: 각 규칙은 적용되어야 하는 시점에 대한 설명을 포함할 수 있다
-- **파일 패턴 매칭**: glob 패턴을 사용하여 규칙이 적용될 파일/폴더를 지정
-- **자동 첨부**: 매칭되는 파일을 참조할 때 규칙이 자동으로 포함됨
-- **파일 참조**: 규칙이 적용될 때 컨텍스트로 포함될 파일을 `@file`로 참조 가능
-- **여러 규칙 연결**: `@file`을 사용하여 여러 규칙을 연결할 수 있음
-- **버전 제어 가능**: 일반 파일이므로 Git 등의 버전 관리 시스템에서 관리 가능
+항상 적용하는 규칙은 대화마다 컨텍스트를 차지한다. 특정 파일에만 필요한 내용은 `globs`로 분리하는 편이 낫다. 공식 문서는 규칙 하나를 500줄 이하로 유지하고, 스타일 가이드 전체를 복사하는 대신 린터를 쓰라고 권한다.
 
-### 새 Project Rule 생성 방법
+본문에서는 `@파일이름`으로 다른 파일이나 규칙을 참조할 수 있다. 긴 설명을 옮겨 적지 않고 기준이 되는 파일을 가리킬 때 쓴다.
 
-새 규칙을 만들려면 명령 팔레트(Command Palette)를 사용한다:
+## 규칙 만들기
+
+작성 당시에는 명령 팔레트를 사용했다.
 
 1. `Cmd + Shift + P` 단축키로 명령 팔레트 열기
 2. "New Cursor Rule" 명령 선택
 3. 규칙 내용 작성 및 저장
 
+2026년 12월 기준 문서는 에이전트에 `/create-rule`을 입력하거나, Customize → Rules에서 프로젝트 옆의 New를 누르는 방법을 안내한다. 파일을 직접 만들 때는 확장자를 `.mdc`로 해야 한다. `.md` 파일은 규칙으로 읽지 않는다.
+
+## 작성 예시
+
+### 프레임워크 규칙
+
+React 컴포넌트 파일을 다룰 때만 적용한다.
+
+```markdown
 ---
-
-## Project Rules 활용 사례
-
-Project Rules는 다양한 상황에서 유용하게 활용될 수 있다:
-
-### 1. 프레임워크별 맞춤 설정
-
-특정 프레임워크에 맞는 코드 생성을 위해 파일 유형별로 규칙을 설정할 수 있다:
-
-```
-// .cursor/rules/react-components.md
-다음 파일 패턴에 적용: *.tsx, *.jsx
+description: React 컴포넌트 작성 규칙
+globs: **/*.tsx, **/*.jsx
+alwaysApply: false
+---
 
 React 컴포넌트를 작성할 때 다음 규칙을 따라야 한다:
 1. 함수형 컴포넌트만 사용한다
@@ -69,25 +76,29 @@ React 컴포넌트를 작성할 때 다음 규칙을 따라야 한다:
 4. hooks는 컴포넌트 상단에 배치한다
 ```
 
-### 2. 자동 생성 파일 처리
+### 자동 생성 파일 보호
 
-자동 생성된 파일에 대한 특별한 처리를 지정할 수 있다:
+protobuf는 `.proto` 스키마에서 코드를 생성한다. 수정을 막을 대상은 [생성된 파일](https://protobuf.dev/getting-started/pythontutorial/)이므로 `globs`에도 그 파일의 패턴을 적는다.
 
+```markdown
+---
+description: protobuf 생성 파일 수정 금지
+globs: **/*_pb2.py
+alwaysApply: false
+---
+
+이 파일은 자동 생성되므로 직접 수정하지 말고,
+원본 .proto 스키마를 수정한 후 재생성해야 한다.
 ```
-// .cursor/rules/proto-files.md
-다음 파일 패턴에 적용: *.proto
 
-protobuf 파일은 자동 생성되므로 직접 수정하지 말고, 
-원본 스키마를 수정한 후 재생성해야 한다.
-```
+### UI 컴포넌트 패턴
 
-### 3. UI 개발 패턴
-
-일관된 UI 개발을 위한 패턴을 정의할 수 있다:
-
-```
-// .cursor/rules/ui-components.md
-다음 파일 패턴에 적용: components/ui/*.tsx
+```markdown
+---
+description: UI 컴포넌트 개발 패턴
+globs: components/ui/**/*.tsx
+alwaysApply: false
+---
 
 UI 컴포넌트 개발 시 다음 패턴을 따른다:
 1. 컴포넌트는 atomic design 원칙을 따른다
@@ -96,13 +107,14 @@ UI 컴포넌트 개발 시 다음 패턴을 따른다:
 4. 다크 모드 지원을 위한 색상 변수를 사용한다
 ```
 
-### 4. 코드 스타일 및 아키텍처 선호도
+### 백엔드 아키텍처
 
-특정 폴더에 대한 코드 스타일과 아키텍처 선호도를 설정할 수 있다:
-
-```
-// .cursor/rules/backend-code.md
-다음 파일 패턴에 적용: api/*, server/*
+```markdown
+---
+description: 백엔드 코드 작성 규칙
+globs: api/**, server/**
+alwaysApply: false
+---
 
 백엔드 코드 작성 시 다음 규칙을 따른다:
 1. Repository 패턴을 사용한다
@@ -111,15 +123,16 @@ UI 컴포넌트 개발 시 다음 패턴을 따른다:
 4. 모든 외부 API 호출은 재시도 메커니즘을 구현한다
 ```
 
+### 블로그 글 형식
+
+코드가 아닌 문서에도 규칙을 적용할 수 있다. 다음은 Quartz 기반이던 이 블로그의 글 형식을 맞추려고 만든 예시다.
+
+````markdown
 ---
-
-## 이 블로그를 위한 Project Rules 예시
-
-이 Quartz 기반 블로그에서 사용할 수 있는 Project Rules 예시를 살펴보자. 이 규칙은 일관된 블로그 포스트 형식과 스타일을 유지하는 데 도움이 된다.
-
-```markdown
-// .cursor/rules/blog-posts.md
-다음 파일 패턴에 적용: content/**/*.md
+description: 블로그 포스트의 형식과 말투
+globs: content/**/*.md
+alwaysApply: false
+---
 
 이 블로그 포스트 작성 시 다음 형식과 규칙을 따라야 한다:
 
@@ -141,17 +154,16 @@ modified: YYYY-MM-DD
 ```markdown
 > [!summary]
 >
-> Cursor의 Project Rules 기능을 통해 AI 코딩 어시스턴트의 행동을 맞춤 설정할 수 있다. 프로젝트별 규칙, 글로벌 규칙을 통해 AI가 코드를 생성하고 이해하는 방식을 정밀하게 제어할 수 있다.
+> 본문 요약
+```
 
 3. 본문 구조:
 - 내용에 맞는 자연스러운 섹션 구성
 - 주요 섹션은 ## 사용
 - 하위 섹션은 ### 사용
-- 본문 중간중간 연관된 부분에 [[파일명]] 형식으로 백링크 추가
 - 관련된 다른 글이나 개념에 [[파일명]] 형식으로 백링크 추가
-- 필요시 코드 블록은 ```언어명 형식
+- 코드 블록에는 언어명 표기
 - 중요 참고사항은 >[!Note] 블록
-- 이미지는 ! 형식
 - 각 주요 섹션 사이 --- 구분선 사용
 
 4. 말투:
@@ -164,37 +176,29 @@ modified: YYYY-MM-DD
 
 6. 카테고리별 문서 연결:
 - 관련 주제가 있는 경우 content/AI/, content/Dev/, content/Tools/ 등의 관련 문서에 백링크 연결
-```
+````
 
-```markdown
-// .cursor/rules/code-examples.md
-다음 파일 패턴에 적용: content/Dev/**/*.md, content/Tools/**/*.md
+기술 글에만 필요한 코드 예제 규칙은 별도 파일로 나눴다.
+
+````markdown
+---
+description: 기술 글의 코드 예제 작성 규칙
+globs: content/Dev/**/*.md, content/Tools/**/*.md
+alwaysApply: false
+---
 
 코드 예제 작성 시 다음 규칙을 따른다:
 
-1. 모든 코드 블록은 언어 명시: ```javascript, ```python 등
+1. 모든 코드 블록은 언어 명시: javascript, python 등
 2. 코드에 충분한 주석 포함
 3. 실행 가능한 완전한 예제 제공
 4. 복잡한 코드는 단계별로 설명
 5. 코드 실행 결과도 함께 제시
-```
+````
 
-> [!Note]
-> Project Rules는 단순히 코드 스타일을 넘어 문서 형식, 블로그 포스트 구조 등 다양한 측면에 적용할 수 있다.
+## 모든 프로젝트에 적용할 User Rules
 
----
-
-## Global Rules 활용하기
-
-Global Rules는 모든 프로젝트에 적용되는 규칙으로, Cursor 설정에서 구성할 수 있다. 이는 출력 언어, 응답 길이 등 항상 포함되어야 하는 규칙을 지정할 때 유용하다.
-
-### Global Rules 설정 방법
-
-1. Cursor 설정 열기
-2. 'General' > 'Rules for AI' 섹션으로 이동
-3. 원하는 규칙 추가
-
-### Global Rules 예시
+출력 언어나 응답 길이처럼 프로젝트와 무관한 선호는 User Rules에 둔다. 작성 당시 경로는 Cursor 설정의 'General' > 'Rules for AI'였고, 2026년 12월 기준으로는 Customize → Rules다.
 
 ```
 항상 다음 규칙을 따른다:
@@ -204,44 +208,6 @@ Global Rules는 모든 프로젝트에 적용되는 규칙으로, Cursor 설정�
 4. 최신 ECMAScript 문법을 사용한다
 ```
 
----
+## 참고할 규칙 모음
 
-## .cursorrules 파일 (구버전 호환)
-
-이전 버전의 Cursor와의 호환성을 위해 프로젝트 루트에 `.cursorrules` 파일을 사용할 수도 있었다. 하지만 이 방식은 미래에 제거될 예정이므로, 더 유연하고 제어력이 높은 Project Rules 시스템으로 마이그레이션하는 것이 좋다.
-
-> [!Note]
-> `.cursorrules` 파일은 곧 지원이 중단될 예정이므로, 새 프로젝트에서는 Project Rules 시스템을 사용하는 것이 좋다.
-
----
-
-## 커뮤니티 리소스
-
-Cursor 규칙에 관한 커뮤니티 리소스도 많이 있다. 그 중 하나는 [awesome-cursorrules](https://github.com/PatrickJS/awesome-cursorrules) 저장소로, 다양한 기술 스택과 프레임워크에 맞춘 `.cursorrules` 파일 모음을 제공한다.
-
-이 저장소는 다음과 같은 카테고리의 규칙을 포함한다:
-
-- 프론트엔드 프레임워크 및 라이브러리 (React, Next.js, Vue, Svelte 등)
-- 백엔드 및 풀스택 개발 (Node.js, FastAPI, Django 등)
-- 모바일 개발 (React Native, Flutter, SwiftUI 등)
-- CSS 및 스타일링 (Tailwind, Chakra UI 등)
-- 상태 관리 (Redux, MobX 등)
-- 언어별 설정 (JavaScript, TypeScript, Python, Go 등)
-
-이러한 커뮤니티 규칙을 참고하여 자신의 프로젝트에 맞는 규칙을 작성할 수 있다.
-
----
-
-## 결론
-
-Cursor의 Project Rules 시스템은 AI 코딩 어시스턴트의 동작을 세밀하게 제어할 수 있는 강력한 도구다. 프로젝트별, 파일 패턴별로 다양한 규칙을 설정함으로써 일관된 코드 스타일을 유지하고, 프로젝트의 특성에 맞는 코드 생성을 지원할 수 있다.
-
-Project Rules를 효과적으로 활용하면 다음과 같은 이점을 얻을 수 있다:
-
-1. 프로젝트 전반에 걸쳐 일관된 코딩 스타일 유지
-2. 팀 내 코딩 관행 표준화
-3. 반복적인 작업 자동화
-4. 신규 팀원의 온보딩 시간 단축
-5. 코드 품질 향상
-
-Cursor를 사용한다면, Project Rules 시스템을 적극적으로 활용하여 AI 코딩 어시스턴트를 자신의 프로젝트에 맞게 최적화해보자.
+[awesome-cursorrules](https://github.com/PatrickJS/awesome-cursorrules) 저장소에 React, Next.js, Vue, FastAPI, Django, Flutter, SwiftUI, Tailwind 등 기술 스택별 규칙이 모여 있다. 그대로 복사하기보다 AI가 같은 실수를 되풀이할 때 필요한 항목만 골라 추가하는 편이 관리하기 쉽다.

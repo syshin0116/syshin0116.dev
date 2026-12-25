@@ -16,7 +16,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-25
 draft: false
 ---
 
@@ -28,7 +28,7 @@ draft: false
 - `Bun`은 JavaScript 런타임 + 패키지 매니저 역할. `npm`/`yarn` 대체 가능.[^1]
 - `Raycast`는 macOS Spotlight 대체 런처로 클립보드 관리, 윈도우 관리까지 포함한다.[^1]
 - `Rectangle`은 무료 윈도우 크기/위치 관리 도구. `LinearMouse`는 마우스 가속도/스크롤 방향을 기기별로 세밀 조정.[^1]
-- 생산성 도구: Obsidian(마크다운 노트), Slack, Discord.[^1]
+- 생산성 도구: Obsidian(마크다운 노트), Slack, Discord. Discord는 `mas`로 설치할 수 없어 공식 웹사이트에서 받는다.[^1]
 
 ## Examples / Code
 
@@ -37,7 +37,6 @@ mas-cli를 통한 App Store 앱 일괄 설치:
 ```sh
 brew install mas
 mas install 803453959  # Slack
-mas install 985746746  # Discord
 ```
 
 Homebrew 개발 도구 일괄 설치:

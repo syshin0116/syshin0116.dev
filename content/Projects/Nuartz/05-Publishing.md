@@ -9,16 +9,14 @@ tags:
   - github-actions
 draft: false
 enableToc: true
-description: Nuartz를 npm에 배포하고, 버전 관리와 CHANGELOG를 정착시키고, GitHub Actions로 publish를 자동화한 과정을 기록한다.
-summary: "0.1.0을 수동으로 첫 배포하고, CHANGELOG.md로 버전 히스토리를 관리하고, git 태그를 push하면 GitHub Actions가 자동으로 npm publish하는 파이프라인을 만들었다. 다음 릴리즈부터는 버전 올리고 태그 push하면 끝이다."
+description: Nuartz를 npm에 배포하고 CHANGELOG로 버전을 관리하며 GitHub Actions로 publish를 자동화한 과정과, dist 누락 이후 추가한 검사를 기록한다.
+summary: "0.1.0을 수동으로 첫 배포하고, CHANGELOG.md로 버전 히스토리를 관리하고, git 태그를 push하면 GitHub Actions가 npm에 publish하는 파이프라인을 만들었다. 이후 dist가 빠진 패키지가 배포되는 문제를 겪어 지금은 publish 전에 패키지 내용을 확인하고, npm 토큰 대신 trusted publishing을 쓴다."
 ---
-Obsidian 노트를 Next.js로 서빙하는 라이브러리 Nuartz를 npm 패키지로 배포했다. 이 글은 첫 수동 배포부터 CHANGELOG로 버전 관리를 정착시키고 GitHub Actions로 publish를 자동화하기까지의 과정을 기록한다. UI 없는 라이브러리로 남기로 한 설계 결정은 [[04-Headless-and-Ecosystem|이전 글]]에서 다뤘다.
+Obsidian 노트를 Next.js로 서빙하는 라이브러리 Nuartz를 npm 패키지로 배포했다. 첫 버전은 수동으로 올렸고, 다음부터는 `v*` 태그를 push하면 GitHub Actions가 build와 publish를 처리하게 했다. 자동화한 뒤에도 빌드 결과물이 빠진 버전이 올라간 적이 있어, 지금은 publish 전에 패키지 내용과 버전을 확인한다. UI 없는 라이브러리로 남기로 한 설계 결정은 [[04-Headless-and-Ecosystem|이전 글]]에서 다뤘다.
 
----
+## 첫 배포는 수동으로
 
-## npm 배포
-
-Nuartz는 `packages/nuartz`가 npm 패키지다. 첫 배포는 수동으로 진행했다.
+npm에 올라가는 것은 `packages/nuartz`다.
 
 ```bash
 cd packages/nuartz
@@ -26,19 +24,13 @@ bun run build
 npm publish --access public
 ```
 
-`--access public`을 명시한 이유는 기본값이 scoped 패키지(`@scope/name`) 기준으로 private이기 때문이다. `nuartz`처럼 unscoped 패키지는 사실 없어도 되지만, 명시적으로 두는 게 안전하다.
+`--access public`은 scoped 패키지(`@scope/name`)를 처음 공개할 때 필요하다. `nuartz`처럼 scope가 없는 패키지는 [항상 공개](https://docs.npmjs.com/cli/v11/commands/npm-publish)되므로 없어도 되지만, 의도를 드러내려고 남겨 두었다.
 
----
+## CHANGELOG.md는 직접 편집
 
-## CHANGELOG.md
+버전이 쌓이면 어느 버전에 무엇이 들어갔는지 추적하기 어려워진다. CHANGELOG.md를 프로젝트 루트에 두고 릴리즈할 때마다 직접 편집한다.
 
-버전이 쌓이면 "이 버전에 뭐가 들어갔는지" 추적하기 어려워진다. CHANGELOG.md를 프로젝트 루트에 두고 릴리즈할 때마다 직접 편집한다.
-
-> [!tip] Changesets vs CHANGELOG.md
->
-> **Changesets**는 코드 변경할 때마다 `.changeset/` 폴더에 변경 메모를 커밋해두면, 나중에 `changeset version` 명령 하나로 CHANGELOG.md 자동 생성 + package.json 버전 bump까지 해준다. 팀 프로젝트에서 PR 단위로 관리할 때 강력하다.
->
-> 솔로 프로젝트에서는 오버킬이다. 직접 편집하는 CHANGELOG.md로 충분하다.
+Changesets도 검토했다. 코드를 바꿀 때마다 `.changeset/` 폴더에 변경 메모를 커밋해두면, `changeset version` 명령이 CHANGELOG.md 생성과 package.json 버전 bump를 한 번에 처리한다. 여러 사람이 PR 단위로 변경을 모으는 프로젝트에는 맞지만, 혼자 하는 프로젝트에는 직접 편집으로 충분하다.
 
 ```markdown
 ## [0.1.1] - 2026-03-06
@@ -61,11 +53,9 @@ Initial release.
 - nuartz.config.ts 설정 시스템
 ```
 
----
+## 태그 push로 publish 자동화
 
-## GitHub Actions로 publish 자동화
-
-매번 수동으로 하면 실수가 생긴다. `v*` 태그를 push하면 자동으로 build → publish하도록 워크플로를 만들었다.
+매번 수동으로 하면 실수가 생긴다. `v*` 태그를 push하면 build와 publish를 실행하는 워크플로를 만들었다.
 
 ```yaml
 # .github/workflows/publish.yml
@@ -90,30 +80,44 @@ jobs:
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 ```
 
-**사전 조건**: GitHub 레포 Settings → Secrets → `NPM_TOKEN`에 npm Access Token 등록.
+사전에 GitHub 레포의 Settings → Secrets에 npm Access Token을 `NPM_TOKEN`으로 등록해야 한다.
 
----
-
-## 릴리즈 플로우
-
-이제 다음 릴리즈부터는 세 단계면 끝이다.
+이후 릴리즈 절차는 다음과 같다.
 
 ```bash
 # 1. CHANGELOG.md에 새 버전 섹션 추가
-# 2. package.json 버전 bump
+# 2. package.json 버전 bump 후 두 변경을 커밋
 # 3. 태그 push
 git tag v0.1.2
 git push --tags
 ```
 
-태그가 push되는 순간 GitHub Actions가 build → publish까지 처리한다.
+## 자동화 이후 고친 점
 
----
+### 0.1.2에 dist가 빠졌다
 
-## 시리즈
+npm에 올라간 0.1.0과 0.1.2에는 빌드 결과물인 `dist/`가 없다. `npm publish`는 성공했지만 설치한 쪽에서는 모듈을 찾지 못했고, 0.1.3에서 `dist/`를 포함해 고쳤다. publish 성공 여부만으로는 이런 문제를 알 수 없다. 패키지에 들어갈 파일은 배포 전에 다음 명령으로 확인할 수 있다.
 
-- [[01-Motivation|01. 출발점 - Quartz의 한계에서 시작된 여정]]
-- [[02-Quartz-Internals|02. Quartz 플러그인 해부: 무엇을 재사용할 수 있나]]
-- [[03-Vercel-Deployment|03. 첫 배포: 구현 내용과 Vercel에서 만난 것들]]
-- [[04-Headless-and-Ecosystem|04. Headless 설계와 레포 생태계 재편]]
-- [[05-Publishing|05. npm 배포: 버전 관리와 자동화]]
+```bash
+npm pack --dry-run --workspace packages/nuartz
+```
+
+지금은 이 명령을 CI와 publish 워크플로에서 모두 실행한다.
+
+### npm 토큰을 없앴다
+
+2026년 9월에는 `NPM_TOKEN`을 쓰는 방식에서 npm의 [trusted publishing](https://docs.npmjs.com/trusted-publishers)으로 바꿨다. npm이 GitHub Actions의 OIDC 신원을 확인하므로 수명이 긴 쓰기 토큰을 저장소에 보관하지 않아도 된다. 위 워크플로를 새로 만든다면 이 방식을 먼저 검토하는 편이 낫다.
+
+2026년 12월 기준 [publish.yml](https://github.com/syshin0116/nuartz/blob/main/.github/workflows/publish.yml)의 순서는 다음과 같다.
+
+```mermaid
+flowchart TB
+    T[v* 태그 push] --> V[태그와 package.json<br/>버전 일치 확인]
+    V --> C[타입 검사, 테스트, 빌드]
+    C --> P[npm pack으로<br/>패키지 내용 출력]
+    P --> U[OIDC로 npm publish]
+```
+
+앞 단계가 실패하면 publish하지 않는다. 다만 `npm pack --dry-run`은 파일 목록을 출력할 뿐 `dist/` 누락을 실패로 처리하지는 않으므로 로그를 직접 봐야 한다.
+
+시리즈의 다른 글은 [[Projects/Nuartz/00-Overview|Nuartz 개요]]에 모았다.
