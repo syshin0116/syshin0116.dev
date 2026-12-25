@@ -54,6 +54,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -644,6 +645,28 @@ function Composer({ interrupted }: { interrupted: boolean }) {
   }, [interrupted])
   const guardImeEnter = createImeEnterGuard(() => compositionRef.current)
   const composerAui = useAui()
+  // The composer is on screen before the thread runtime mounts, and until then
+  // assistant-ui throws on setText. Hold that text here and hand it over after.
+  const threadItemId = useAuiState((state) => state.threadListItem.id)
+  const threadLoading = useAuiState((state) => state.thread.isLoading)
+  const [earlyDraft, setEarlyDraft] = useState<{ threadItemId: string; text: string }>()
+  const pendingDraft = earlyDraft?.threadItemId === threadItemId ? earlyDraft : undefined
+  const holdEarlyDraft = (event: SyntheticEvent<HTMLTextAreaElement>) => {
+    if (!composerAui.thread().getState().isLoading) return
+    const text = event.currentTarget.value
+    try {
+      composerAui.composer().setText(text)
+      setEarlyDraft(undefined)
+    } catch {
+      setEarlyDraft({ threadItemId, text })
+      event.preventDefault()
+    }
+  }
+  useEffect(() => {
+    if (threadLoading || !pendingDraft) return
+    composerAui.composer().setText(pendingDraft.text)
+    setEarlyDraft(undefined)
+  }, [composerAui, pendingDraft, threadLoading])
   const ready = runtimeUi.connectionStatus === "ready" && online
   const queue = useMessageQueue({ ready, model: runtimeUi.modelSelection ? runtimeUi.selectedModel : undefined, onSend: runtimeUi.beginTurn, wasRejected: runtimeUi.wasRunStartRejected })
   const running = useAuiState((state) => state.thread.isRunning)
@@ -685,7 +708,7 @@ function Composer({ interrupted }: { interrupted: boolean }) {
     }
   }
   const submit = () => {
-    if (!ready || interrupted) return
+    if (!ready || interrupted || pendingDraft) return
     const value = composerAui.composer().getState().text
     if (!queue.enqueue(value)) {
       setComposerError(queue.items.length ? "대기 중인 메시지를 포함해 16KB 이하로 줄여 주세요." : COMPOSER_LIMIT_ERROR)
@@ -753,6 +776,8 @@ function Composer({ interrupted }: { interrupted: boolean }) {
           maxRows={8}
           maxLength={MAX_COMPOSER_CODE_UNITS}
           submitMode="enter"
+          {...(pendingDraft ? { value: pendingDraft.text } : {})}
+          onChange={holdEarlyDraft}
           onInput={(event) => {
             if (
               composerEncoder.encode(event.currentTarget.value).byteLength <=
@@ -766,8 +791,9 @@ function Composer({ interrupted }: { interrupted: boolean }) {
           onCompositionStart={() => {
             compositionRef.current = true
           }}
-          onCompositionEnd={() => {
+          onCompositionEnd={(event) => {
             compositionRef.current = false
+            holdEarlyDraft(event)
           }}
           onKeyDownCapture={(event) => {
             guardImeEnter(event)
