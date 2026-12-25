@@ -354,6 +354,28 @@ The currently committed known-item set intentionally fails step 3 until its qrel
 an explicit owner review. `topic-smoke-v1` cannot reach the workflow at all until its
 owner review is sealed and finalized. No evaluation result is claimed as published gold.
 
+## Agent trajectory evaluation
+
+`blogeval trajectory` runs the production graph once per item of
+`querysets/agent-trajectory-v1.seed.json` and records the tool sequence, model calls,
+tokens, and the recall of expected posts among retrieved, read, and cited posts. The
+`guest` arm runs with the anonymous identity, the `owner` arm with skills and file tools;
+both use the guest model. Every item is a paid model call.
+
+```bash
+uv run --package syshin0116-dev-agent python scripts/build_index.py
+uv run --frozen --package syshin0116-dev-eval blogeval trajectory \
+  --dataset eval/querysets/agent-trajectory-v1.seed.json \
+  --index-root agent/.index --arm guest --limit 5 \
+  --output eval/results/trajectory-guest.json --accept-paid-openai-run
+```
+
+`OPENAI_API_KEY` must be set. Recent and filter items resolve against the served catalog
+at run time; a fixed expected post that is no longer published fails the run before any
+model call. The labels are unreviewed seeds, so results are not publication evidence. The
+plan and the first baseline are in
+[`docs/plans/atomic-retrieval-skills.md`](../docs/plans/atomic-retrieval-skills.md).
+
 ## QuickJS × dynamic-subagent capability experiment
 
 `querysets/capability-tasks-v1.json` is a separate, content-tree-pinned contract for
