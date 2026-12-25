@@ -11,51 +11,54 @@ tags:
 - devops
 draft: false
 enableToc: true
-description: Supervisord를 사용한 Flask, Celery, Redis 등 다중 프로세스 관리 및 문제 해결
-summary: "Supervisord는 UNIX 시스템에서 여러 프로세스를 모니터링하고 제어하는 도구로, 웹 서버나 백그라운드 작업 등 지속 실행 프로세스의 자동 시작, 재시작, 로깅을 관리한다. 프로젝트에서 Flask, Celery, Redis를 Docker 컨테이너 내에서 효율적으로 관리하기 위해 Supervisord를 도입했으며, Celery-Redis 연결 문제와 로깅 문제를 supervisord.conf 설정을 통해 해결했다. 웹 인터페이스와 CLI를 제공하여 편리한 프로세스 관리가 가능하다."
+description: "도커 컨테이너 하나에서 Flask, Celery, Redis를 Supervisord로 관리하며 연결과 로그 문제를 해결한 기록"
+summary: "Supervisord는 UNIX 계열 시스템에서 여러 프로세스를 시작하고, 종료되면 다시 실행하고, 로그를 모으는 도구이다. Docker 컨테이너 하나에서 Flask, Celery, Redis를 함께 실행하면서 겪은 Celery와 Redis의 연결 문제와 로그 누락을 supervisord.conf 설정으로 해결한 과정을 정리한다."
 published: 2024-03-31
-modified: 2024-03-31
+modified: 2026-12-26
 ---
-Supervisord는 UNIX 계열 운영 시스템에서 여러 프로세스를 모니터링하고 제어하는 클라이언트/서버 시스템으로, 주로 긴 실행 시간을 요하는 프로세스들의 시작, 유지 관리 및 로깅을 관리하는 데 사용된다
+프로젝트에서 Flask, Celery, Redis를 도커 컨테이너 하나에서 함께 실행해야 했다. 프로세스를 관리하려고 Supervisord를 도입했고, Celery가 Redis에 연결하지 못하는 문제와 Flask, Celery 로그가 기록되지 않는 문제도 `supervisord.conf` 설정으로 해결했다.
 
-## 프로세스 관리의 필요성
+## Supervisord가 하는 일
 
-웹 서버, 작업 큐, 백그라운드 작업 등 지속적으로 실행되어야 하는 프로세스들의 관리를 자동화함으로써, 수동으로 서비스를 재시작하는 번거로움 없이 항상 실행 상태를 유지할 수 있다
+Supervisord는 UNIX 계열 운영체제에서 여러 프로세스를 모니터링하고 제어하는 클라이언트/서버 시스템이다. 웹 서버나 작업 큐처럼 계속 떠 있어야 하는 프로세스를 관리한다.
 
-### 설정 파일
+- 자동 시작과 재시작: Supervisord가 뜰 때 프로세스를 함께 시작하고, 예상치 못하게 종료되면 다시 실행한다. 프로세스가 종료되지 않고 멈춰 있는 상태는 감지하지 못한다.
+- 로그: 프로세스의 stdout과 stderr를 파일로 저장한다.
+- 명령줄 도구: `supervisorctl`로 상태를 확인하고 프로세스를 시작하거나 중지한다.
+- 웹 인터페이스: 설정으로 켜면 브라우저에서 상태 확인, 시작과 중지, 로그 조회를 할 수 있다.
 
-`supervisord.conf` 설정 파일을 통해 각 프로세스의 시작 방법, 로그 파일 위치, 프로세스가 충돌했을 때의 대응 방식 등을 정의한다 이를 통해 사용자는 세밀한 제어와 함께 효율적인 프로세스 관리를 할 수 있다
+프로세스별 시작 명령, 로그 위치, 종료됐을 때의 동작은 모두 `supervisord.conf`에 적는다. 기본값인 `autorestart=unexpected`는 종료 코드가 예상 범위를 벗어날 때만 재시작하고, `true`로 두면 종료 코드와 관계없이 재시작한다([설정 문서](https://supervisord.org/configuration.html)).
 
-### 자동 시작 및 재시작
+> [!warning] 웹 인터페이스는 외부에 공개하지 않는다
+> `inet_http_server`는 기본적으로 인증이 없고 암호화도 지원하지 않는다. 접속하면 프로세스를 제어하고 로그를 볼 수 있으므로 `127.0.0.1:9001`처럼 localhost에만 바인딩한다. 공식 문서도 공용 인터넷에 노출하지 말라고 안내한다.
 
-Supervisord는 설정에 따라 자동으로 프로세스를 시작할 수 있으며, 예상치 못한 종료 후에는 자동으로 재시작한다 이는 시스템의 안정성을 크게 향상시킨다
+## 쓰는 경우
 
-### 로깅
+- 애플리케이션 배포: Django나 Flask 앱, Celery 워커처럼 함께 떠 있어야 하는 프로세스 관리
+- 컨테이너: 한 컨테이너에서 여러 프로세스를 실행해야 할 때. Docker는 [컨테이너 하나에 서비스 하나](https://docs.docker.com/engine/containers/multi-service_container/)를 권장하므로, 나눌 수 있으면 Docker Compose로 나누는 편이 낫다.
+- 개발 환경: 애플리케이션의 모든 구성 요소가 실행 중인지 확인할 때
 
-프로세스에서 발생하는 stdout과 stderr 출력을 캡처하여 파일로 로깅할 수 있으며, 이는 디버깅과 모니터링에 매우 유용하다
+## 프로젝트에서 해결한 문제
 
-### 웹 인터페이스
+1. 프로세스 관리: Flask, Celery, Redis의 시작, 중지, 재시작을 `supervisord.conf`에서 관리했다.
+2. 로그 누락: 프로세스마다 로그 파일 경로를 지정하고 표준 오류를 표준 출력으로 리다이렉션했다.
+3. Celery와 Redis 연결: 두 프로세스가 같은 컨테이너에 있으므로 Redis 주소를 `localhost`로 설정했다. Redis를 별도 컨테이너로 분리하면 `localhost` 대신 서비스 이름을 써야 한다.
+4. 보안 경고: root가 아닌 사용자로 실행하도록 바꿨다.
 
-설정을 통해 활성화할 수 있는 웹 기반 인터페이스를 통해 사용자는 프로세스 상태를 확인하고, 프로세스를 시작/중지할 수 있으며, 로그 파일을 직접 읽을 수 있다
+로그 설정은 다음과 같은 형태이다. 아래는 컨테이너의 표준 출력으로 로그를 보내는 예시이며, 이렇게 하면 `docker logs`로 볼 수 있다.
 
-### 커맨드라인 인터페이스
+```ini
+[supervisord]
+nodaemon=true
+logfile=/dev/null
+logfile_maxbytes=0
 
-Supervisorctl은 Supervisor의 커맨드라인 클라이언트로, 웹 인터페이스와 유사한 기능을 제공한다 프로세스의 시작, 중지 및 모니터링이 가능하다
+[program:flask]
+command=gunicorn -b 0.0.0.0:5000 app:app
+autorestart=true
+redirect_stderr=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+```
 
-## 사용 사례
-
-- **애플리케이션 배포**: Django나 Flask 앱, Celery 워커 등 애플리케이션의 다양한 구성 요소를 관리하는 데 사용
-- **도커 컨테이너**: 단일 컨테이너 내 여러 프로세스를 관리하기 위해 사용되며, 가능한 한 컨테이너 당 하나의 프로세스를 유지하는 것이 권장됨
-- **개발 환경**: 개발 중인 애플리케이션의 모든 부분이 실행되고 있는지 확인하기 위해 개발자가 사용
-
-
-### 문제 상황과 해결
-
-프로젝트에서 Flask, Celery, Redis를 포함하는 복잡한 환경을 도커 컨테이너 안에서 효율적으로 관리해야 했으며, 특히 Celery가 Redis에 연결하지 못하는 문제와 Flask 및 Celery 로그가 기록되지 않는 문제가 있었다
-
-### Supervisord를 통한 해결 전략
-
-1. **프로세스 관리**: Flask, Celery, Redis 프로세스의 시작, 중지, 재시작을 `supervisord.conf` 설정 파일로 관리, 안정성 향상
-2. **로깅 개선**: 각 프로세스의 로그 파일 경로 지정과 표준 오류를 표준 출력으로 리다이렉션하여 로깅 문제 해결
-3. **연결 문제 해결**: Docker 내부에서 `localhost`를 통한 Redis 연결 설정으로 Celery와 Redis 연결 문제 해결
-4. **보안 강화**: 비루트 사용자 실행을 통한 보안 경고 대응
+컨테이너에서는 `nodaemon=true`가 필요하다. Supervisord가 백그라운드로 넘어가면 컨테이너의 주 프로세스가 끝나 컨테이너도 종료된다. `/dev/fd/1`은 크기 기준으로 로그를 회전할 수 없으므로 `stdout_logfile_maxbytes`를 `0`으로 둔다.

@@ -16,17 +16,18 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-26
 draft: false
 ---
 
 ## Key Claims
 
-- 스크립트는 Ubuntu(Debian 계열) 전용이며 `sudo` 권한이 필요하다.[^1]
+- 스크립트는 Ubuntu 전용이며(Debian에서는 그대로 쓸 수 없음) `sudo` 권한이 필요하다. 시스템 패키지를 업그레이드하고 기존 Docker 패키지를 제거하므로 새 서버에서 실행한다.[^1]
 - 기본 도구 설치: `build-essential`, `git`, `curl`, `wget`, `unzip`, `vim`, `htop`, `net-tools`, `lsof`, `tmux`.[^1]
-- Python 패키지 관리자로 `uv`를 사용한다. `pyenv + pip`의 대체재로 속도가 빠르다.[^1]
-- [[docker|Docker]]는 Ubuntu 기본 저장소의 `docker.io`가 아닌 **Docker 공식 apt 저장소**에서 설치해야 최신 버전을 받는다.[^1]
-- Docker 설치 후 `sudo usermod -aG docker $USER`로 사용자를 docker 그룹에 추가해야 sudo 없이 docker 사용 가능. 재로그인 필요.[^1]
+- Python 패키지 관리자로 `uv`를 설치한다.[^1]
+- [[docker|Docker]]는 기존 `docker.io` 등을 제거하고 **Docker 공식 apt 저장소**에서 설치한다.[^1]
+- Docker 설치 후 `sudo usermod -aG docker $USER`로 사용자를 docker 그룹에 추가한다. 재로그인해야 적용되며, 이 그룹의 사용자는 root와 같은 수준의 권한을 얻는다.[^1]
+- Docker가 공개한 포트는 ufw 규칙을 거치지 않는다. 서버 안에서만 쓸 포트는 `127.0.0.1`로 묶는다.[^1]
 
 ## Examples / Code
 
@@ -73,7 +74,7 @@ sudo usermod -aG docker $USER
 | `tmux` | 터미널 세션 유지 (SSH 끊겨도 프로세스 유지) |
 | `lsof` | 포트 사용 확인 (`lsof -i :8080`) |
 | `htop` | CPU/메모리 실시간 모니터링 |
-| `uv` | Python 패키지/버전 관리 (pyenv+pip 대체) |
+| `uv` | Python 패키지 설치와 관리 |
 | `docker-compose-plugin` | Docker Compose V2 (`docker compose` 명령) |
 
 ## Footnotes

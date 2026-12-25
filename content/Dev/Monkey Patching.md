@@ -10,67 +10,61 @@ tags:
 - debugging
 draft: false
 enableToc: true
-description: 몽키 패칭(Monkey Patching)의 개념, 장단점, 활용 사례를 설명하고 런타임에 코드를 수정하는 기법의 실제 적용
-  방법 소개
-summary: "몽키 패칭(Monkey Patching)은 프로그램 실행 중에 코드를 동적으로 수정하거나 확장하는 강력한 기법이다. 라이브러리나 모듈의 함수를 직접 수정하지 않고도 그 동작을 변경할 수 있어 버그 수정, 기능 추가, 테스트 등에 유용하지만, 코드 가독성과 유지보수성을 해칠 수 있어 신중하게 사용해야 한다."
+description: "실행 중에 함수나 메서드를 바꾸는 몽키 패칭의 개념과 Python 예제, 적용되지 않는 경우와 주의할 점"
+summary: "몽키 패칭(Monkey Patching)은 원본 소스를 고치지 않고 실행 중에 함수나 메서드를 바꾸는 기법이다. Python 예제로 모듈 함수, 클래스 메서드, 서드파티 라이브러리, 테스트에 적용하는 방법을 보이고, 패치가 적용되지 않는 경우와 지켜야 할 점을 정리한다."
 published: 2024-03-17
-modified: 2024-03-17
+modified: 2026-12-26
 ---
-## 개요
+[google-play-scraper](https://github.com/JoMingyu/google-play-scraper) 사용법을 익히다가, 유저들이 라이브러리의 문제를 몽키 패칭(Monkey Patching)으로 피해 가는 것을 보았다. 최근 진행 중인 프로젝트에서도 라이브러리에 없는 기능을 직접 추가해야 했는데, 몽키 패치를 썼다면 더 간단했을 것 같다.
 
-[google-play-scraper](https://github.com/JoMingyu/google-play-scraper) 사용법을 익히다가 해당 라이브러리의 문제점을 유저들이 `Monkey Patching` 기법을 사용해 피해가는 걸 보았다. 최근 진행중인 프로젝트에서도 라이브러리에서 제공하지 않는 기능들을 직접 추가해야 했는데, 몽키 패치를 사용하면 좀 더 간단하게 추가할 수 있었을 것 같다. 이 문서에서는 몽키 패칭의 개념, 사용법, 장단점을 살펴본다.
+몽키 패칭은 원본 소스를 고치지 않고 실행 중에 함수, 메서드, 속성을 바꾸는 기법이다. 외부 라이브러리의 버그를 급히 우회하거나 테스트에서 외부 호출을 대체할 때 쓸모가 있다. 다만 코드를 추적하기 어려워지고 라이브러리를 업데이트하면 깨질 수 있어 임시 해결책으로 쓰는 것이 좋다.
 
----
+## 용어의 유래
 
-## Monkey Patch란?
+'Guerrilla Patch'(게릴라 패치)에서 나온 말로 알려져 있다. 정규 업데이트 절차를 거치지 않고 코드를 바꾼다는 뜻이었는데, 'Guerrilla'가 발음이 비슷한 'Gorilla'로 바뀌고 다시 'Monkey'가 되었다고 한다.
 
-몽키 패치(Monkey Patch)란 런타임에 기존의 코드를 수정하거나 확장하는 기법이다. 이를 통해 라이브러리나 모듈의 함수, 메서드, 속성 등을 직접 수정하지 않고도 동적으로 변경할 수 있다. 
+## 언어별 지원
 
-### 몽키 패칭의 정의와 유래
+- Python: 모듈, 클래스, 인스턴스의 속성을 실행 중에 바꿀 수 있다. `int` 같은 내장 타입은 바꿀 수 없다.
+- JavaScript: 프로토타입 기반 언어로 객체와 함수를 쉽게 바꿀 수 있다.
+- Ruby: 클래스를 다시 열어 메서드를 추가하거나 바꿀 수 있다.
+- Objective-C: 런타임에 메서드를 교체하는 메서드 스위즐링(Method Swizzling)을 지원한다.
 
-'몽키 패치'라는 용어는 원래 'Guerrilla Patch'(게릴라 패치)에서 파생되었다. 이는 정규 업데이트 채널을 통하지 않고 코드를 변경하는 것을 의미했다. 시간이 지나면서 'Guerrilla'가 'Gorilla'로 잘못 발음되었고, 결국 'Monkey'로 변경되어 현재의 용어가 되었다.
+Java나 C++ 같은 정적 타입 언어에서는 훨씬 제한적이거나 불가능하다.
 
-### 언어별 지원 현황
+## Python 예제
 
-몽키 패칭은 주로 동적 타입 언어에서 가능하며, 다음과 같은 언어들이 이를 지원한다:
+### 모듈의 함수 바꾸기
 
-- **Python**: 가장 널리 사용되며 런타임에 모든 객체를 수정할 수 있다
-- **JavaScript**: 프로토타입 기반 언어로 객체와 함수를 쉽게 수정할 수 있다
-- **Ruby**: 메타프로그래밍 기능을 통해 클래스와 메서드를 동적으로 수정할 수 있다
-- **Objective-C**: 런타임에 메서드를 교체할 수 있는 메서드 스와핑(Method Swizzling) 지원
-
-반면, Java나 C++ 같은 정적 타입 언어에서는 몽키 패칭이 훨씬 제한적이거나 불가능하다.
-
----
-
-## 몽키 패치 활용 예시
-
-### 기본 예시 (Python)
-
-다음은 Python에서 몽키 패칭을 사용하는 간단한 예시다:
+`some_module.py`에 다음 함수가 있다고 하자.
 
 ```python
-# some_module.py에 있는 함수
+# some_module.py
 def greet():
     return "안녕하세요, 세상!"
+```
 
-# 원본 함수 사용
-print(greet())  # 출력: 안녕하세요, 세상!
+모듈의 속성에 새 함수를 대입하면 이후 `some_module.greet()` 호출은 새 함수로 연결된다.
 
-# 몽키 패치를 사용한 함수 변경
+```python
+import some_module
+
+print(some_module.greet())  # 출력: 안녕하세요, 세상!
+
 def custom_greet():
     return "안녕하세요, 우주!"
 
-# 함수를 몽키 패치로 교체
-greet = custom_greet
+# 모듈의 속성을 교체
+some_module.greet = custom_greet
 
-# 변경된 함수 사용
-print(greet())  # 출력: 안녕하세요, 우주!
+print(some_module.greet())  # 출력: 안녕하세요, 우주!
 ```
 
-### 클래스 메서드 패치하기
+패치하기 전에 `from some_module import greet`로 가져온 코드는 원래 함수를 계속 가리키므로 바뀌지 않는다. 패치는 프로그램을 시작할 때 다른 모듈이 함수를 가져가기 전에 적용하거나, 그 이름을 쓰는 모듈의 속성을 바꿔야 한다.
 
-클래스의 메서드를 패치하는 예시:
+### 클래스 메서드 바꾸기
+
+원래 메서드를 저장해 두면 새 메서드에서 이어서 호출할 수 있다.
 
 ```python
 class Calculator:
@@ -97,12 +91,13 @@ result = calc.add(5, 3)  # 출력: "더하기 연산: 5 + 3"
 print(result)  # 출력: 8
 ```
 
-### 서드파티 라이브러리 패치하기
+실행 시간을 재는 코드도 같은 방식으로 덧붙일 수 있다. 원래 함수를 호출하기 전후에 `time.perf_counter()`로 시각을 재면 된다.
 
-외부 라이브러리의 버그를 수정하는 예시:
+### 서드파티 라이브러리에 기본값 추가하기
+
+`requests`는 `timeout`을 지정하지 않으면 응답을 기한 없이 기다린다. 다음은 `requests.get`에 기본 타임아웃을 넣는 예시이다.
 
 ```python
-# 예: requests 라이브러리의 세션 타임아웃 문제를 패치
 import requests
 
 # 원래 함수 저장
@@ -111,44 +106,38 @@ original_get = requests.get
 # 타임아웃 값을 추가한 새 함수
 def get_with_timeout(*args, **kwargs):
     if 'timeout' not in kwargs:
-        kwargs['timeout'] = A10
+        kwargs['timeout'] = 10
     return original_get(*args, **kwargs)
 
 # 함수 패치
 requests.get = get_with_timeout
 
-# 이제 모든 requests.get 호출은 자동으로 타임아웃이 설정됨
 response = requests.get('https://example.com')
 ```
 
----
+이 패치는 `requests.get`으로 호출할 때만 적용된다. `requests.Session().get()`이나 `requests.post()`에는 타임아웃이 설정되지 않는다. 직접 작성하는 코드라면 패치하지 말고 `timeout`을 인자로 넘기거나 감싸는 함수를 만드는 편이 낫다.
 
-## 몽키 패칭의 장단점
+### 특정 환경에서만 적용하기
 
-### 장점
+특정 운영체제에서만 생기는 문제라면 조건을 걸어 범위를 좁힌다. 아래는 구조만 보이는 예시이다.
 
-- **유연성**: 실행 중인 프로그램의 동작을 변경할 수 있어 다양한 상황에 대응할 수 있다.
-- **버그 수정**: 서드파티 라이브러리의 버그를 임시로 수정할 때 유용하다.
-- **기능 추가**: 기존 코드베이스에 새로운 기능을 추가하고 싶을 때 사용할 수 있다.
-- **테스트 용이성**: 테스트를 위해 특정 부분의 동작을 변경하고자 할 때 활용된다.
+```python
+import sys
+import problematic_library
 
-### 단점
+if sys.platform == 'win32':
+    original_function = problematic_library.function
 
-- **코드 추적 어려움**: 디버깅이 어려워지고 코드 흐름을 이해하기 어려워질 수 있다.
-- **유지보수 문제**: 패치된 코드는 라이브러리 업데이트 시 작동하지 않을 수 있다.
-- **예상치 못한 부작용**: 다른 코드에 의존성이 있는 경우 예상치 못한 문제가 발생할 수 있다.
-- **가독성 저하**: 다른 개발자들이 코드를 이해하기 어렵게 만들 수 있다.
+    def fixed_function(*args, **kwargs):
+        # Windows 환경에 맞게 인자나 결과를 고친다
+        return original_function(*args, **kwargs)
 
-> [!Note]
-> 몽키 패칭은 강력한 도구이지만, "권력에는 책임이 따른다"는 원칙을 항상 명심해야 한다. 특히 프로덕션 환경에서는 신중하게 사용해야 한다.
+    problematic_library.function = fixed_function
+```
 
----
+## 테스트에서 쓰기
 
-## 실용적인 활용 사례
-
-### 테스트에서의 활용
-
-테스트 코드에서는 몽키 패칭이 특히 유용하다:
+테스트에서는 외부 API 호출을 모의 함수로 바꿀 때 쓴다. 직접 구현하면 테스트가 끝난 뒤 원래 함수를 복원해야 한다.
 
 ```python
 # 외부 API 호출을 시뮬레이션하는 테스트
@@ -176,69 +165,26 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(result, "processed: test data")
 ```
 
-### 성능 모니터링 추가
-
-기존 함수에 성능 측정 코드 추가:
+표준 라이브러리의 [`unittest.mock.patch`](https://docs.python.org/3/library/unittest.mock.html)를 쓰면 저장과 복원을 대신 처리하고, 호출 여부도 확인할 수 있다.
 
 ```python
-import time
-import important_module
+from unittest.mock import patch
 
-# 원래 함수 저장
-original_process = important_module.process_data
-
-# 성능 측정 기능이 추가된 함수
-def process_with_timing(*args, **kwargs):
-    start_time = time.time()
-    result = original_process(*args, **kwargs)
-    elapsed = time.time() - start_time
-    print(f"처리 시간: {elapsed:.4f}초")
-    return result
-
-# 몽키 패치 적용
-important_module.process_data = process_with_timing
+class TestAPIWithPatch(unittest.TestCase):
+    @patch("my_module.api_call", return_value={"status": "success", "data": "test data"})
+    def test_process_data(self, mock_api_call):
+        self.assertEqual(my_module.process_data("test"), "processed: test data")
+        mock_api_call.assert_called_once()
 ```
 
-### 호환성 문제 해결
+## 단점과 지킬 점
 
-다른 환경에서의 호환성 문제 해결:
+코드에 적힌 함수와 실제로 실행되는 함수가 달라져 디버깅이 어렵다. 같은 함수를 쓰는 다른 코드에도 영향이 가고, 라이브러리의 내부 구조가 바뀌면 패치가 동작하지 않는다. 그래서 다음을 지키는 것이 좋다.
 
-```python
-# 특정 환경에서만 나타나는 라이브러리 호환성 문제 해결
-import sys
-import problematic_library
+1. 이유와 제거 조건을 주석이나 문서로 남긴다. 관련 이슈나 고쳐질 버전이 있으면 함께 적는다.
+2. 필요한 부분만 바꾸고, 특정 환경에서만 필요하면 조건을 건다.
+3. 원래 함수를 저장해 두고 필요할 때 복원한다.
+4. 패치가 의존하는 라이브러리 버전을 고정한다.
+5. 임시 해결책으로 보고, 원본 저장소에 수정을 제안하거나 정식 확장 지점이 있는지 찾는다.
 
-if sys.platform == 'win32':
-    # Windows에서만 발생하는 문제를 패치
-    original_function = problematic_library.function
-    
-    def fixed_function(*args, **kwargs):
-        # Windows 환경에 맞게 수정된 로직
-        # ...
-        return modified_result
-    
-    problematic_library.function = fixed_function
-```
-
----
-
-## 안전한 몽키 패칭을 위한 가이드라인
-
-몽키 패칭을 사용할 때는 다음 가이드라인을 따르는 것이 좋다:
-
-1. **문서화**: 모든 몽키 패치는 명확하게 문서화하여 다른 개발자들이 이해할 수 있게 한다.
-2. **범위 제한**: 패치의 범위를 최소한으로 유지하고, 필요한 부분만 변경한다.
-3. **원본 보존**: 원본 함수나 메서드를 항상 저장해두고, 필요시 복원할 수 있게 한다.
-4. **상황 제한**: 테스트나 개발 환경 등 특정 상황에서만 패치를 적용한다.
-5. **임시 해결책**: 몽키 패칭은 영구적인 해결책이 아닌 임시 해결책으로 생각한다.
-
-> [!Note]
-> [[JS 함수 최적화]]에서 다루는 함수 최적화 기법은 코드 구조를 직접 개선하는 방식으로, 몽키 패칭과는 다른 접근법이다. 상황에 맞는 적절한 기법을 선택하는 것이 중요하다.
-
----
-
-## 결론
-
-몽키 패치는 런타임에 코드를 동적으로 수정할 수 있는 강력한 기법이다. 버그 수정, 기능 추가, 테스트 등 다양한 상황에서 유용하게 사용될 수 있지만, 코드의 가독성과 유지보수성을 해칠 수 있다. 따라서 몽키 패칭은 임시 해결책으로 신중하게 사용하고, 가능한 한 정식 개발 프로세스를 통해 코드를 개선하는 것이 바람직하다.
-
-실무에서는 [[JS 함수 최적화]]나 [[통합 프로젝트 기술]]과 같은 체계적인 접근 방식과 함께, 몽키 패칭을 상황에 맞게 전략적으로 활용하는 것이 효과적이다. 특히 개발 과정에서 외부 라이브러리의 제한사항을 빠르게 우회해야 할 때 유용한 도구로 활용할 수 있다. 
+직접 수정할 수 있는 코드라면 패치할 필요 없이 [[JS 함수 최적화]]처럼 코드 자체를 고친다. 라이브러리를 엮어 쓴 구성은 [[통합 프로젝트 기술]]에 정리했다.

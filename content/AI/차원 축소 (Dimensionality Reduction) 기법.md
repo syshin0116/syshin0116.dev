@@ -10,37 +10,33 @@ tags:
 - visualization
 draft: false
 enableToc: true
-description: 데이터의 복잡성을 줄이는 주요 차원 축소 기법인 PCA, t-SNE, UMAP의 개념과 활용법을 정리한 글이다.
-summary: "차원 축소는 고차원 데이터를 저차원으로 변환하여 데이터의 핵심 정보를 보존하면서 복잡성을 줄이는 기법이다. 선형 방법인 PCA와 비선형 방법인 t-SNE, UMAP의 특징과 활용법을 설명한다."
+description: "PCA, t-SNE, UMAP의 원리와 코드를 정리하고 목적별 선택 기준을 비교한 글이다."
+summary: "전처리나 압축에는 선형 방법인 PCA를 먼저 쓰고, 군집을 눈으로 확인할 때는 t-SNE나 UMAP을 쓴다. 세 방법의 원리와 scikit-learn, umap-learn 코드, 결과를 읽을 때의 주의점을 정리했다."
 published: 2023-09-12
-modified: 2023-09-12
+modified: 2026-12-26
 ---
-## 차원 축소의 필요성
+고차원 데이터는 시각화하기 어렵고 계산 비용이 크며, 차원이 늘수록 점 사이의 거리가 비슷해지는 차원의 저주도 겪는다. 차원 축소는 데이터의 주요 구조를 남기면서 특성 수를 줄인다. 전처리나 압축이 목적이면 PCA를 먼저 쓰고, 군집을 눈으로 확인하려면 t-SNE나 UMAP을 쓴다.
 
-고차원 데이터는 분석과 시각화에 어려움을 주고, 계산 비용이 높으며, '차원의 저주'라 불리는 문제를 일으킨다. 차원 축소는 이러한 문제를 해결하면서 데이터의 핵심 패턴을 보존하는 방법이다.
+| 방법 | 유형 | 장점 | 단점 | 적합한 용도 |
+|------|------|------|------|-------------|
+| PCA | 선형 | 빠르고, 축마다 설명된 분산을 알 수 있음 | 비선형 관계를 포착하지 못함 | 데이터 압축, 노이즈 제거, 빠른 시각화 |
+| t-SNE | 비선형 | 가까운 점끼리의 관계를 잘 보존 | 계산 비용이 크고 새 데이터를 변환하기 어려움 | 2D, 3D 군집 시각화 |
+| UMAP | 비선형 | t-SNE보다 빠르고 새 데이터도 변환 가능 | 하이퍼파라미터에 따라 결과가 달라짐 | 대규모 데이터 시각화, 머신러닝 전처리 |
 
-차원 축소는 머신러닝의 전처리 단계에서 중요한 역할을 하며, [[Anomaly Detection|이상 탐지]]와 [[Imbalanced Data Prediction(Anomaly Detection)|불균형 데이터 처리]]에도 효과적으로 활용된다.
+차원 축소는 [[Anomaly Detection|이상 탐지]]와 [[Imbalanced Data Prediction(Anomaly Detection)|불균형 데이터 처리]]의 전처리로도 쓰인다.
 
----
+아래 코드는 모두 같은 데이터를 쓴다.
+
+```python
+from sklearn.datasets import load_digits
+
+# 8x8 손글씨 숫자 이미지: 1,797개, 64차원
+data, labels = load_digits(return_X_y=True)
+```
 
 ## PCA (Principal Component Analysis)
 
-PCA는 가장 널리 사용되는 선형 차원 축소 방법이다.
-
-### 작동 원리
-
-- 데이터의 분산을 최대화하는 주성분(Principal Component) 방향으로 데이터를 투영한다.
-- 주성분은 데이터의 공분산 행렬의 고유벡터로부터 얻어진다.
-- 고유값이 큰 순서대로 주성분을 선택하여 차원을 축소한다.
-
-### 활용 분야
-
-- 노이즈 제거
-- 데이터 시각화
-- 특징 추출
-- 데이터 압축
-
-### 코드 예시
+PCA는 데이터의 분산이 가장 큰 방향(주성분)으로 데이터를 투영한다. 주성분은 공분산 행렬의 고유벡터이고, 고유값이 큰 순서대로 골라 차원을 줄인다. 노이즈 제거, 시각화, 특징 추출, 압축에 쓴다.
 
 ```python
 from sklearn.decomposition import PCA  
@@ -64,40 +60,21 @@ plt.title('PCA Result')
 plt.show()
 ```
 
-> [!Note]
-> PCA는 선형 방법이므로 데이터에 비선형 관계가 있을 경우 효과적으로 차원을 축소하지 못할 수 있다.
+위 데이터에서 두 주성분이 설명하는 분산은 각각 14.9%와 13.6%다. 합쳐도 28.5%이므로 이 2차원 그림에는 원래 분산의 3분의 1도 담기지 않는다. PCA 결과를 해석하기 전에 `explained_variance_ratio_`를 확인해야 하는 이유다.
 
----
+> [!Note]
+> scikit-learn의 `PCA`는 평균만 빼고 표준편차로 나누지는 않는다. 특성의 단위가 서로 다르면 값의 범위가 큰 특성이 주성분을 차지하므로 `StandardScaler`로 먼저 표준화한다.
 
 ## t-SNE (t-Distributed Stochastic Neighbor Embedding)
 
-t-SNE는 비선형 차원 축소 방법으로, 특히 데이터 시각화에 많이 사용된다.
-
-### 작동 원리
-
-- 고차원에서의 데이터 포인트 간 유사성을 저차원에서도 보존하려고 노력한다.
-- 고차원에서는 가우시안 분포를, 저차원에서는 t-분포를 사용하여 점들 간의 거리를 모델링한다.
-- 국소적인 구조(가까운 점들 간의 관계)를 잘 보존하는 특징이 있다.
-
-### 장단점
-
-#### 장점
-- 복잡한 비선형 데이터의 구조를 잘 시각화한다.
-- 군집(클러스터)을 직관적으로 파악하기 좋다.
-
-#### 단점
-- 계산 비용이 높다 (O(n²))
-- 결과가 하이퍼파라미터(perplexity 등)에 민감하다.
-- 글로벌 구조 보존이 상대적으로 약하다.
-
-### 코드 예시
+t-SNE는 점 사이의 유사도를 확률로 바꾸고, 저차원에서도 그 확률이 비슷해지도록 점을 배치하는 비선형 방법이다. 고차원에서는 가우시안 분포를, 저차원에서는 t-분포를 쓴다. 가까운 점끼리의 관계는 잘 보존하지만 군집 사이의 거리와 군집의 크기는 해석하기 어렵고, 결과가 `perplexity` 같은 하이퍼파라미터에 민감하다. 원래 알고리즘의 계산 비용은 O(n²)이다. 수식과 매개변수는 [[T-SNE|t-SNE 글]]에 따로 정리했다.
 
 ```python
 from sklearn.manifold import TSNE  
 import matplotlib.pyplot as plt
 
 # t-SNE 모델 생성
-tsne = TSNE(n_components=2, perplexity=30, n_iter=1000, random_state=42) 
+tsne = TSNE(n_components=2, perplexity=30, max_iter=1000, random_state=42)
 
 # 데이터 변환
 reduced_data = tsne.fit_transform(data)
@@ -110,33 +87,20 @@ plt.title('t-SNE Visualization')
 plt.show()
 ```
 
----
+반복 횟수 인자는 scikit-learn 1.5에서 `n_iter`가 [`max_iter`로 바뀌었다](https://scikit-learn.org/stable/modules/generated/sklearn.manifold.TSNE.html). 1.4 이하에서는 `n_iter`를 쓰고, 2026년 12월 기준 1.10.0에서는 `n_iter`를 넘기면 `TypeError`가 난다.
 
 ## UMAP (Uniform Manifold Approximation and Projection)
 
-UMAP은 최근에 개발된 비선형 차원 축소 방법으로, t-SNE의 장점을 가지면서도 일부 단점을 보완한다.
+[UMAP](https://arxiv.org/abs/1802.03426)은 리만 기하학과 대수적 위상수학에 근거해 데이터의 매니폴드(manifold) 구조를 그래프로 근사하고, 이를 저차원으로 옮긴다. t-SNE보다 계산이 빨라 대규모 데이터셋에도 적용할 수 있고, [학습한 모델로 새 데이터를 변환](https://umap-learn.readthedocs.io/en/latest/transform.html)할 수 있어 시각화 외에 전처리에도 쓴다.
 
-### 작동 원리
-
-- 리만 기하학과 대수적 위상수학 이론을 기반으로 한다.
-- 데이터의 매니폴드(manifold) 구조를 학습하고 이를 저차원에 투영한다.
-- 국소적 구조와 글로벌 구조 모두를 잘 보존하려고 노력한다.
-
-### 장점
-
-- t-SNE보다 계산 효율성이 높다.
-- 글로벌 구조를 더 잘 보존한다.
-- 시각화뿐만 아니라 일반 차원 축소 작업에도 효과적이다.
-- 대규모 데이터셋에도 적용 가능하다.
-
-### 코드 예시
+t-SNE보다 전역 구조를 더 잘 보존한다고 알려져 있지만, 이 차이가 [초기화 방식에서 나온다는 반론](https://www.nature.com/articles/s41587-020-00809-z)도 있다. 두 방법을 비교할 때는 초기화를 같게 맞추는 편이 안전하다.
 
 ```python
 import umap
 import matplotlib.pyplot as plt
 
 # UMAP 모델 생성
-reducer = umap.UMAP(n_neighbors=15, min_dist=0.1, n_components=2, random_state=42) 
+reducer = umap.UMAP(n_neighbors=15, min_dist=0.1, n_components=2, random_state=42)
 
 # 데이터 변환
 reduced_data = reducer.fit_transform(data)
@@ -149,26 +113,4 @@ plt.title('UMAP Visualization')
 plt.show()
 ```
 
----
-
-## 세 가지 방법의 비교
-
-| 방법 | 유형 | 장점 | 단점 | 적합한 사용 사례 |
-|------|------|------|------|-----------------|
-| PCA | 선형 | 빠르고 직관적, 데이터 압축에 효과적 | 비선형 관계 포착 불가 | 데이터 압축, 노이즈 제거, 빠른 시각화 |
-| t-SNE | 비선형 | 복잡한 데이터 구조 시각화에 탁월 | 계산 비용 높음, 글로벌 구조 보존 약함 | 데이터 클러스터 시각화, 패턴 탐색 |
-| UMAP | 비선형 | t-SNE보다 빠르고, 글로벌 구조 보존 | 이론적 배경 복잡, 하이퍼파라미터 튜닝 필요 | 대규모 데이터셋 차원 축소, 일반 머신러닝 파이프라인 |
-
-[[T-SNE|t-SNE에 대한 자세한 분석]]과 [[LangChain|LangChain을 활용한 응용]]을 참고하면 더 깊은 이해가 가능하다.
-
-## 결론
-
-차원 축소는 고차원 데이터를 다루는 데 필수적인 기법이다. 데이터의 특성과 목적에 따라 적절한 방법을 선택하는 것이 중요하다.
-
-PCA는 빠르고 직관적인 선형 방법으로 기본적인 차원 축소에 적합하다. t-SNE는 복잡한 비선형 관계를 시각화하는 데 탁월하지만 계산 비용이 높다. UMAP은 t-SNE의 장점을 유지하면서 더 효율적이고 글로벌 구조를 더 잘 보존한다.
-
-각 방법의 특성을 이해하고 데이터 특성에 맞는 적절한 차원 축소 기법을 선택하면 데이터 분석과 머신러닝 모델링의 효율성과 성능을 크게 향상시킬 수 있다. 
-
-
-$\mathbf{b} = (X^T X)^{-1} X^T \mathbf{y}$
-
+`n_neighbors`를 키우면 넓은 범위의 구조를, 줄이면 가까운 점끼리의 구조를 더 반영한다. `min_dist`는 저차원에서 점들이 얼마나 촘촘하게 모일 수 있는지 정한다.

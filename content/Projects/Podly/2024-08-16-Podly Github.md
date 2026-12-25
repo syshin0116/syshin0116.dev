@@ -10,102 +10,68 @@ tags:
 - GitHub
 draft: false
 enableToc: true
-description: Podly 프로젝트에서 Git 서브모듈을 활용한 효과적인 컴포넌트 관리 방법
-summary: "Podly 프로젝트에서 다양한 컴포넌트를 효과적으로 관리하기 위해 Git 서브모듈을 활용하는 방법을 설명한다. 서브모듈의 사용 목적, 레포지토리 구성, 로컬 환경 설정, 그리고 팀 협업 시 서브모듈 관리 모범 사례를 포함한다."
+description: Podly 백엔드와 프론트엔드 레포를 Git 서브모듈로 묶은 구조와 클론, 업데이트 명령
+summary: "Podly는 백엔드와 프론트엔드를 별도 레포로 관리하고 메인 레포에서 Git 서브모듈로 묶었다. 디렉토리 구조, 최초 클론, 서브모듈 업데이트 명령을 정리하고, 메인 레포가 기록한 커밋으로 맞추는 명령과 원격 최신 커밋을 받는 명령의 차이를 설명한다."
 published: 2024-08-16
-modified: 2024-08-16
+modified: 2026-12-26
 ---
-### Podly 프로젝트에서 Git 서브모듈 활용하기
+Podly는 백엔드와 프론트엔드를 각각 독립된 Git 레포지토리로 두고, 메인 레포지토리에서 서브모듈로 묶어 관리한다. 두 컴포넌트를 따로 개발하고 버전 관리하면서 메인 레포에는 함께 동작하는 커밋 조합을 기록하려는 구성이다.
 
-Podly 프로젝트에서는 다양한 컴포넌트를 효과적으로 관리하기 위해 Git 서브모듈을 활용하고 있음. 이 글에서는 서브모듈이 어떻게 사용되는지, 레포지토리가 어떻게 구성되어 있는지, 그리고 로컬 환경에서의 구조를 간략히 설명함
+## 레포지토리 구조
 
-#### 1. 서브모듈의 사용 목적
-
-Podly 프로젝트는 여러 독립적인 컴포넌트로 구성되어 있으며, 각 컴포넌트는 별도의 Git 레포지토리로 관리됨. 이를 하나의 메인 레포지토리에서 관리하기 위해 서브모듈을 도입했음. 서브모듈을 통해 각 컴포넌트를 독립적으로 개발, 버전 관리할 수 있으며, 메인 레포지토리에서 이들을 통합하여 관리할 수 있음
-
-#### 2. 레포지토리 구성
-
-Podly 메인 레포지토리는 다음과 같은 구조로 구성되어 있음
-
+메인 레포를 서브모듈까지 클론하면 로컬 구조는 다음과 같다.
 
 ```
-podly/ 
-├── .gitmodules  # 서브모듈 정보가 담긴 파일 
-├── backend/     # 백엔드 서브모듈 디렉토리 
-├── frontend/    # 프론트엔드 서브모듈 디렉토리 
-└── README.md    # 프로젝트 설명 파일
-```
-
-
-- **.gitmodules**: 서브모듈의 경로와 원격 레포지토리 URL이 정의되어 있음
-- **backend/**: 백엔드 관련 코드가 포함된 서브모듈 디렉토리
-- **frontend/**: 프론트엔드 관련 코드가 포함된 서브모듈 디렉토리
-
-#### 3. 로컬 환경에서의 구조
-
-로컬에서 Podly 레포지토리를 클론할 때, 서브모듈도 함께 클론하여 사용함. 로컬 환경에서의 파일 구조는 다음과 같음
-
-
-```
-podly/ 
-├── .git/            # Git 관련 디렉토리 
-├── backend/         # 백엔드 서브모듈 (서브모듈의 Git 히스토리 포함) 
-├── frontend/        # 프론트엔드 서브모듈 (서브모듈의 Git 히스토리 포함) 
-├── .gitmodules      # 서브모듈 정보 파일 
+podly/
+├── .git/            # Git 관련 디렉토리
+├── .gitmodules      # 서브모듈의 경로와 원격 레포지토리 URL
+├── backend/         # 백엔드 서브모듈
+├── frontend/        # 프론트엔드 서브모듈
 └── README.md        # 메인 프로젝트 설명 파일
 ```
-로컬에서는 각 서브모듈이 독립된 Git 프로젝트처럼 관리되며, `git submodule update --remote` 명령어를 통해 최신 상태로 업데이트할 수 있음. 이를 통해 메인 레포지토리에서 각 서브모듈의 상태를 최신으로 유지하고, 필요에 따라 커밋하여 메인 레포지토리에 반영할 수 있음
 
-#### 4. 서브모듈 관리 방법
+메인 레포는 서브모듈의 파일을 직접 담지 않고 어느 커밋을 쓰는지만 기록한다. 그래서 서브모듈에 새 커밋이 생겨도 메인 레포에서 그 변경을 커밋하기 전까지는 이전 커밋을 가리킨다.
 
-Podly 프로젝트를 클론하거나 서브모듈을 업데이트하려면 다음 명령어를 사용함
+## 최초 클론
 
-1. **최초 클론**
-    
-    
-    `git clone --recurse-submodules https://github.com/GovTech-GenAI/podly.git`
-    
-2. **메인 레포지토리 및 서브모듈 업데이트**
-    
-    
-    `git pull origin main git submodule update --remote`
-    
-
-이 명령어들을 통해 메인 레포지토리와 서브모듈을 최신 상태로 유지할 수 있음. 서브모듈을 효과적으로 사용하면, 대규모 프로젝트에서도 각 컴포넌트를 독립적으로 관리하면서도 일관된 버전 관리를 할 수 있음
-
-
-
-## Podly Main README.md
-
-# Podly  
-This repository contains Git submodules for managing various components of the project.  
-
-## Cloning the Repository  
-
-To clone this repository along with all its submodules, run the following command:  
-```bash 
+```bash
 git clone --recurse-submodules https://github.com/GovTech-GenAI/podly.git
 ```
 
-This command will clone the main repository and automatically initialize and update all the submodules.
+메인 레포를 클론하면서 서브모듈까지 초기화하고 내려받는다. 2026년 12월 기준 이 주소는 공개 접근이 되지 않아(404) 권한이 있는 계정으로만 클론할 수 있거나 레포가 옮겨진 상태로 보인다.
 
+## 업데이트
 
-## Updating the Repository and Submodules
-
-If the repository is already cloned and you want to update both the main repository and its submodules to their latest versions, follow these steps:
-
-1. **Update the main repository**:
+메인 레포를 먼저 받고 서브모듈을 원격의 최신 커밋으로 옮긴다.
 
 ```bash
 git pull origin main
-```
-
-	This command fetches the latest changes in the main repository.
-    
-2. **Update the submodules**:
-    
-```bash
 git submodule update --remote
 ```
 
-    This command updates all submodules to their latest commits from their respective remote repositories.
+`--remote`로 받은 커밋이 메인 레포의 기록과 다르면 `git status`에 서브모듈이 변경된 파일로 나온다. 이 상태를 팀과 공유하려면 메인 레포에서 커밋한다.
+
+```bash
+git add backend frontend
+git commit -m "서브모듈 업데이트"
+```
+
+다른 팀원이 기록한 조합을 그대로 재현할 때는 `--remote`를 빼고 실행한다.
+
+```bash
+git submodule update --init --recursive
+```
+
+| 명령 | 체크아웃하는 커밋 |
+| --- | --- |
+| `git submodule update --init --recursive` | 메인 레포에 기록된 커밋 |
+| `git submodule update --remote` | 서브모듈 원격 브랜치의 최신 커밋 |
+
+두 명령 모두 기본 설정에서는 서브모듈을 detached HEAD 상태로 둔다. 서브모듈 안에서 코드를 고치려면 `git switch main`처럼 브랜치로 옮긴 다음 작업한다. 옵션별 동작은 [git-submodule 문서](https://git-scm.com/docs/git-submodule)에 있다.
+
+메인 레포의 README에도 클론과 업데이트 명령을 같은 순서로 적어 두었다.
+
+## 관련 글
+
+- [[Projects/Podly/2024-08-17-Podly 백엔드 Todo|Podly 백엔드 개발 계획]]
+- [[Projects/Podly/2024-09-01-Podly_배포|Podly 배포 전략 및 인프라 설계]]

@@ -11,104 +11,72 @@ tags:
 - comparison
 draft: false
 enableToc: true
-description: Git 블로그를 위한 정적 사이트 생성기(SSG) 비교 및 선택 가이드
-summary: "GitHub Pages로 배포하는 정적 웹사이트 생성기(SSG) 중 Jekyll, Hugo, Hexo, Gatsby 등의 특징과 장단점을 비교 분석한다. 각 SSG의 성능, 생태계, 학습 곡선, 커스터마이징 난이도를 평가하여 자신에게 맞는 블로그 플랫폼을 선택하는 가이드를 제공한다."
+description: "GitHub Pages로 배포할 블로그를 새로 만들기 위해 Jekyll, Hexo, Hugo, Gatsby의 언어, 빌드 속도, 배포 방법을 비교하고 Hugo를 먼저 시도하기로 한 이유를 정리한다."
+summary: "깃 블로그를 새로 만들기 위해 Jekyll, Hexo, Hugo, Gatsby를 비교한 기록이다. GitHub Star 수와 사용 언어, 장단점, Markdown과 Obsidian 연결, GitHub Pages 배포 여부를 살펴봤다. Obsidian과 연결되고 GitHub Pages에 배포할 수 있다는 조건에서 Hugo 테마를 먼저 찾고, 마음에 들지 않으면 Gatsby를 시도하기로 했다."
 published: 2024-01-03
-modified: 2024-01-03
+modified: 2026-12-26
 ---
-## Intro: 
-깃 블로그 리뉴얼을 위해 알아보던 중, Github Pages로 배포하는 정적 웹사이트 생성기 방식 중 기존에 내가 쓰던 Jekyll 외에도 Hexo, Hugo, Gatsby 등 많은 SSG(Static Site Generators)가 있다는걸 알게 되었다. 
+깃 블로그를 새로 만들려고 알아보던 중, GitHub Pages로 배포할 수 있는 정적 사이트 생성기(SSG, Static Site Generator)가 기존에 쓰던 Jekyll 말고도 Hexo, Hugo, Gatsby 등 많다는 것을 알게 되었다. 네 가지를 비교한 결과 Hugo 테마를 먼저 찾아보기로 했다.
 
-따라서 이 번 포스트에서는 세 방식의 차이를 비교하고, 나에게 알맞는 방식을 채택하고자 한다.
+## 선택 조건
 
+새 SSG를 알아보게 된 계기는 다음과 같다.
 
-## Github Stars 수
+1. 기존 테마가 마음에 들지 않는다.
+2. 새로운 시도를 해보고 싶다.
+3. 많이 쓰이는 프레임워크를 써보고 싶다.
 
-### Star-history를 통한 Github Stars 트랜드 비교
+반드시 충족해야 하는 조건은 두 가지이다.
 
-출처: [https://star-history.com/](https://star-history.com/)
+1. Obsidian에 연결할 수 있어야 한다(너무 편리하다).
+2. GitHub Pages에 배포할 수 있어야 한다.
 
+## 네 가지 SSG 비교
+
+네 가지 모두 Markdown으로 글을 쓰고 GitHub Pages에 배포할 수 있다. 차이는 실행 환경과 빌드 속도, 커스터마이징에 필요한 지식에 있다.
+
+| 항목 | Jekyll | Hexo | Hugo | Gatsby |
+|---|---|---|---|---|
+| 언어 | Ruby | JavaScript(Node.js) | Go | JavaScript(React) |
+| 특징 | GitHub Pages와 통합하기 쉬움 | 렌더링이 빠르고 사용법이 간단함 | 빌드가 매우 빠르고 대규모 사이트에 적합 | React 기반의 웹사이트, 앱 프레임워크 |
+| 장점 | 블로그나 개인 웹사이트를 빠르게 설정 | 플러그인과 테마가 많고 블로그 관리가 쉬움 | 설치가 간편하고 내장 기능이 많음 | 성능 최적화, 많은 플러그인 |
+| 단점 | Ruby 환경 필요, 사이트가 커지면 빌드가 느려짐 | Node.js 환경 필요, 플러그인과 종속성 문제 가능 | 테마를 고치려면 Go 템플릿 문법을 익혀야 함 | React와 GraphQL을 배워야 하고 간단한 사이트에는 과할 수 있음 |
+| Markdown | 가능 | 가능 | 가능 | 플러그인으로 가능 |
+| Obsidian 연결 | 가능(Markdown 파일 기반) | 가능(Markdown 파일 기반) | 가능(Markdown 파일 기반) | 가능하지만 설정이 복잡할 수 있음 |
+| GitHub Pages 배포 | 가능 | 가능 | 가능 | 가능, 추가 설정 필요 |
+
+Hugo는 Go로 만들었지만 블로그를 쓰는 데 Go 언어를 알 필요는 없다. 테마의 레이아웃을 고칠 때 [Go 템플릿 문법](https://gohugo.io/templates/introduction/)을 사용한다.
+
+### 테마 모음
+
+- Jekyll: [Jekyll Themes](https://jekyllthemes.io/), [Dr. Jekyll's Themes](https://drjekyllthemes.github.io/), [Jekyll Templates](https://www.jekylltemplates.com/)
+- Hexo: [Hexo Themes](https://hexo.io/themes/)
+- Hugo: [Hugo Themes](https://themes.gohugo.io/)
+- Gatsby: [Gatsby Themes](https://www.gatsbyjs.com/plugins/?=gatsby-theme)
+
+## GitHub Star 수
+
+많이 쓰이는 도구를 고르기 위해 GitHub Star 수를 비교했다. 작성 당시(2024년 1월) 순서는 Hugo, Gatsby, Jekyll, Hexo였다.
+
+| SSG | Star 수 |
+|---|---|
+| Hugo | 69,144 |
+| Gatsby | 54,736 |
+| Jekyll | 47,294 |
+| Hexo | 37,457 |
+
+위 수치는 [Jamstack의 Site Generators 목록](https://jamstack.org/generators/)에서 확인했다. 당시 화면은 다음과 같다.
+
+![Jamstack 사이트 생성기 목록을 GitHub Star 순으로 정렬한 화면. Next.js, Hugo, Gatsby 순으로 표시된다](https://i.imgur.com/9NHYVlP.png)
+
+[Star History](https://star-history.com/)에서는 시간에 따른 변화를 볼 수 있다. 이 차트는 접속 시점의 값으로 갱신된다.
 
 [![Star History Chart](https://api.star-history.com/svg?repos=jekyll/jekyll,hexojs/hexo,gatsbyjs/gatsby,gohugoio/hugo&type=Date)](https://star-history.com/#jekyll/jekyll&hexojs/hexo&gatsbyjs/gatsby&gohugoio/hugo&Date)
 
+언어별로 나눠 본 [ssg-dataset](https://ssg-dataset.streamlit.app/)에서도 네 SSG의 순서는 같다.
 
-### 언어별 SSG Github stars 수
+![언어별 SSG의 GitHub Star 수 막대그래프. Hugo, Gatsby, Jekyll, Hexo 순으로 많다](https://i.imgur.com/lzPCS5D.png)
 
-출처: [https://ssg-dataset.streamlit.app/](https://ssg-dataset.streamlit.app/)
+## 결론
 
-![](https://i.imgur.com/lzPCS5D.png)
-
-
-### Jemstars Site Generators Github Stars 순위
-출처: [https://jamstack.org/generators/](https://jamstack.org/generators/)
-
-![](https://i.imgur.com/9NHYVlP.png)
-
-
-
-## Jekyll, Hexo, Hugo, Gatsby 비교
-
-### Jekyll
-
-- **언어**: Ruby
-- **특징**: GitHub Pages와 통합 용이, 블로그나 프로젝트 문서 호스팅에 적합
-- **장점**: 간단한 블로그나 개인 웹사이트 빠르게 설정, 마크다운 사용
-- **단점**: Ruby 환경 설정 필요, 대규모 사이트 빌드 시간 길어짐
-- **Markdown 지원**: 가능
-- **Obsidian 연결**: 가능 (Markdown 파일 기반)
-- **GitHub Pages 배포**: 가능
-- **테마 링크**:
-  - [Jekyll Themes](https://jekyllthemes.io/)
-  - [Dr. Jekyll's Themes](https://drjekyllthemes.github.io/)
-  - [Jekyll Templates](https://www.jekylltemplates.com/)
-
-### Hexo
-
-- **언어**: Node.js
-- **특징**: 빠른 렌더링 속도, 사용법 간단
-- **장점**: 풍부한 플러그인과 테마, 블로그 관리 용이
-- **단점**: Node.js 환경 필요, 플러그인/종속성 문제 발생 가능
-- **Markdown 지원**: 가능
-- **Obsidian 연결**: 가능 (Markdown 파일 기반)
-- **GitHub Pages 배포**: 가능
-- **테마 링크**:
-  - [Hexo Themes](https://hexo.io/themes/)
-
-### Hugo
-
-- **언어**: Go
-- **특징**: 매우 빠른 빌드 속도, 대규모 사이트에 적합
-- **장점**: 설치 간편, 다양한 기능 내장, 빠른 성능
-- **단점**: Go 언어 이해 필요, 사용자 커뮤니티 작음
-- **Markdown 지원**: 가능
-- **Obsidian 연결**: 가능 (Markdown 파일 기반)
-- **GitHub Pages 배포**: 가능
-- **테마 링크**:
-  - [Hugo Themes](https://themes.gohugo.io/)
-
-### Gatsby
-
-- **언어**: React (JavaScript)
-- **특징**: 현대적 웹 프레임워크, 빠른 웹사이트/앱 구축
-- **장점**: 성능 최적화, 플러그인/커뮤니티 풍부, 다양한 콘텐츠 제공
-- **단점**: React/GraphQL 학습 곡선, 간단한 웹사이트에는 과도할 수 있음
-- **Markdown 지원**: 가능 (플러그인을 통해)
-- **Obsidian 연결**: 가능하지만 설정이 복잡할 수 있음 (React 기반)
-- **GitHub Pages 배포**: 가능, 추가 설정 필요
-- **테마 링크**:
-  - [Gatsby Themes](https://www.gatsbyjs.com/plugins/?=gatsby-theme)
-
-
-## 결론:
-
-새로운 깃 블로그 SSG를 알아보게 된 계기를 생각해보자면:
-1. 기존 theme이 맘에 안듬
-2. 새로운 시도
-3. Trending 프레임워크 사용
-
-개인적 조건:
-1. Obsidian에 연결 가능(넘편리함)
-2. Github page 사용 가능
-
-
-위 내용을 종합해 봤을 때, Hugo 기반의 theme을 먼저 찾아보고 정 맘에 들지 않는다면 Gatsby로 시도해볼 생각이다. 
+Obsidian 연결과 GitHub Pages 배포는 네 가지 모두 가능하다. 위 내용을 종합해 Hugo 기반 테마를 먼저 찾아보고, 정 마음에 들지 않으면 Gatsby를 시도해 볼 생각이다. Hugo를 실습한 과정은 [[2024-01-05-Hugo 블로그 생성 연습|Hugo 블로그 생성 연습]]에 정리했다.

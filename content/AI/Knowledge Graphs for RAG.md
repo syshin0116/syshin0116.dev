@@ -10,61 +10,40 @@ tags:
 - graph-database
 draft: false
 enableToc: true
-description: RAG(Retrieval-Augmented Generation) 시스템에서 지식 그래프 활용 방법과 Neo4j 구현
-summary: "지식 그래프(Knowledge Graph)는 노드(entities)와 관계(relationships)로 정보를 저장하는 데이터베이스로, RAG 시스템에서 정보 검색과 컨텍스트 제공을 향상시킨다. Neo4j와 같은 그래프 데이터베이스를 통해 구현되며, Cypher라는 쿼리 언어를 사용해 복잡한 관계를 검색할 수 있다. 지식 그래프는 데이터를 구조화하고 관계를 강조하며, 노드와 엣지 모두 속성을 가질 수 있어 풍부한 정보 표현이 가능하다."
+description: "지식 그래프의 노드와 관계를 정리하고, Neo4j에서 Cypher로 조회해 RAG의 검색에 쓰는 방법을 다룬다."
+summary: "지식 그래프는 개체를 노드로, 개체 사이의 연결을 관계로 저장한다. DeepLearning.AI의 Knowledge Graphs for RAG 강의를 들으며 노드와 관계의 구조, LangChain의 Neo4jGraph 연결, Cypher의 패턴 매칭을 정리하고, 벡터 검색만으로 찾기 어려운 다단계 관계를 조회하는 예를 붙였다."
 published: 2024-08-15
-modified: 2024-08-15
+modified: 2026-12-26
 ---
-## 개요
+지식 그래프(Knowledge Graph)는 개체를 노드로, 개체 사이의 연결을 관계로 저장한다. RAG에 쓰면 "이 배우가 나온 영화를 감독한 사람"처럼 여러 관계를 거쳐야 하는 질문의 근거를 조회할 수 있다. 이 글은 DeepLearning.AI의 [Knowledge Graphs for RAG](https://learn.deeplearning.ai/courses/knowledge-graphs-rag/lesson/1/introduction) 강의를 들으며 그래프의 구조와 Neo4j의 쿼리 언어 Cypher를 정리한 것이다. `Person`, `Course`, `Movie` 노드가 나오는 그림은 강의 자료다.
 
-지식 그래프(Knowledge Graph)는 RAG(Retrieval-Augmented Generation) 시스템에서 정보 검색과 컨텍스트 제공을 향상시키는 데 활용되는 강력한 도구다. 이 문서에서는 지식 그래프의 기본 개념과 Neo4j를 활용한 구현 방법에 대해 알아본다.
+![모나리자, 다빈치, 루브르, 파리 등을 노드로 두고 painted, is located in 같은 관계로 연결한 지식 그래프](https://i.imgur.com/v3dXFGn.png)
 
-### 참고자료
-- [DeepLearning.AI - Knowledge Graphs for RAG](https://learn.deeplearning.ai/courses/knowledge-graphs-rag/lesson/1/introduction)
+## 노드와 관계
 
-## 지식 그래프란?
+노드(node)는 사람이나 강의 같은 개체이고, 관계(relationship)는 두 노드를 잇는 엣지다. 그래프의 패턴은 노드를 소괄호로, 관계를 대괄호로 적는다.
 
-지식 그래프는 노드(nodes)와 관계(relationships)를 사용하여 정보를 저장하는 데이터베이스다.
+![Person 노드 Andreas에서 Andrew로 이어지는 KNOWS 관계](https://i.imgur.com/aqQtqhM.png)
 
-주요 특징:
-- 데이터 정렬 및 구성 방법 제공
-- 개체 간의 관계 강조
-- 그래프 기반 구조 사용:
-  - 노드: 개체(entity) 표현
-  - 엣지: 노드 간의 관계 표현
+`(Person)-[KNOWS]->(Person)`
 
-![지식 그래프 예시](https://i.imgur.com/v3dXFGn.png)
+![두 Person이 KNOWS로 이어지고, 한 사람은 TEACHES, 다른 사람은 INTRODUCES로 같은 Course에 연결된 그래프](https://i.imgur.com/Kmhm0zd.png)
 
-## 기본 개념
+`(Person)-[TEACHES]->(Course)<-[INTRODUCES]-(Person)`
 
-### 노드와 엣지
+관계도 노드처럼 키와 값으로 된 속성을 가질 수 있다. 아래 그림에서는 알게 된 해, 가르친 해, 소개한 섹션이 관계에 저장된다.
 
-노드와 엣지는 지식 그래프의 기본 구성 요소다.
+![KNOWS에 since, TEACHES에 year, INTRODUCES에 section 속성이 붙은 그래프](https://i.imgur.com/bOdx0b4.png)
 
-![노드와 엣지 예시](https://i.imgur.com/aqQtqhM.png)
+- 노드는 라벨을 붙여 묶을 수 있다. `Person`, `Course`가 라벨이다.
+- 관계에는 항상 타입과 방향이 있다.
+- 노드와 관계 모두 속성을 가질 수 있다.
 
-표현 방식: (Person) - [Knows] - (Person)
+## 영화 데이터로 Cypher 익히기
 
-> 노드는 관계 내에 있으며, 속성을 갖는 관계로 연결된다.
+### 연결과 데이터 구조
 
-![복잡한 관계 예시](https://i.imgur.com/Kmhm0zd.png)
-
-표현 방식: (Person) - [TEACHES] → (Course) ← [INTRODUCES] - (Person)
-
-![엣지 속성 예시](https://i.imgur.com/bOdx0b4.png)
-
-노드와 마찬가지로 엣지도 키/값 구조를 가질 수 있다.
-
-**지식 그래프 개요:**
-
-- 지식 그래프: 노드와 관계로 정보 저장
-- 노드와 관계: 둘 다 속성을 가질 수 있음
-- 노드: 라벨을 붙여 그룹화 가능
-- 관계: 항상 타입과 방향을 가짐
-
-## 지식 그래프 쿼리
-
-지식 그래프를 쿼리하기 위해 Neo4jGraph를 사용할 수 있다.
+LangChain의 `Neo4jGraph`로 데이터베이스에 연결한다.
 
 ```python
 from langchain_community.graphs import Neo4jGraph
@@ -74,31 +53,24 @@ kg = Neo4jGraph(
 )
 ```
 
-![그래프 구조 예시](https://i.imgur.com/cutLMPA.png)
+> [!note] 2026년 12월 기준
+> `langchain_community`의 `Neo4jGraph`는 지원이 끝났다. `pip install langchain-neo4j` 후 `from langchain_neo4j import Neo4jGraph`로 [바꿔 가져온다](https://docs.langchain.com/oss/python/integrations/graphs/neo4j_cypher). 데이터는 Neo4j의 [Movies 예제](https://neo4j.com/docs/getting-started/appendix/example-data/)로 준비할 수 있다.
 
-(Person) - [ACTED_IN] → (Movie)
+실습 데이터는 인물(`Person`)과 영화(`Movie`)로 이루어진다.
 
-### 노드 속성
+![Person에서 Movie로 이어지는 ACTED_IN 관계](https://i.imgur.com/cutLMPA.png)
 
-노드는 다양한 속성을 가질 수 있다.
+인물은 이름과 출생 연도를, 영화는 제목, 홍보 문구, 개봉 연도를 속성으로 가진다.
 
-![노드 속성 예시](https://i.imgur.com/A0EADne.png)
+![Person의 속성 name, born과 Movie의 속성 title, tagline, released](https://i.imgur.com/A0EADne.png)
 
-### 엣지-영화와 인물 간의 관계
+두 노드 사이에는 출연 외에도 여러 관계가 있다. 한 사람이 같은 영화에 출연하고 감독도 했다면 `ACTED_IN`과 `DIRECTED`를 각각 연결한다.
 
-엣지는 노드 간의 관계를 표현한다.
+![Person과 Movie 사이의 ACTED_IN, DIRECTED, WROTE, PRODUCED, REVIEWED 관계와 Person 사이의 FOLLOWS 관계](https://i.imgur.com/nqVR5Jg.png)
 
-![엣지 관계 예시](https://i.imgur.com/nqVR5Jg.png)
+### 노드 조회
 
-이를 통해 한 사람이 영화에 출연하고 감독도 한 것과 같은 복잡한 상황을 설명할 수 있다.
-
-### Cypher 쿼리 언어
-
-Cypher는 Neo4j의 쿼리 언어로, 패턴 매칭을 사용하여 그래프 내의 정보를 검색한다.
-
-#### 기본 쿼리
-
-모든 노드의 수를 계산하는 쿼리:
+Cypher는 찾으려는 그래프의 모양을 `MATCH`에 적는다. 모든 노드의 수를 세는 쿼리다.
 
 ```python
 # 모든 노드의 수
@@ -118,9 +90,7 @@ result
 [{'count(n)': 171}]
 ```
 
-#### 별칭 사용
-
-결과에 별칭을 부여하는 방법:
+`AS`로 별칭을 붙이면 결과를 그 이름으로 꺼낼 수 있다.
 
 ```python
 cypher = """
@@ -146,9 +116,7 @@ print(f"There are {result[0]['numberOfNodes']} nodes in this graph.")
 There are 171 nodes in this graph.
 ```
 
-#### 패턴 매칭
-
-특정 라벨을 가진 노드 검색:
+라벨을 지정하면 영화 노드만 센다.
 
 ```python
 cypher = """
@@ -163,7 +131,7 @@ kg.query(cypher)
 [{'numberOfMovies': 38}]
 ```
 
-속성을 가진 특정 노드 검색:
+속성값으로 특정 노드를 찾는다.
 
 ```python
 cypher = """
@@ -178,16 +146,31 @@ kg.query(cypher)
 [{'tom': {'born': 1956, 'name': 'Tom Hanks'}}]
 ```
 
-## RAG에서의 지식 그래프 활용
+### 관계를 따라가는 조회
 
-지식 그래프는 RAG 시스템에서 다음과 같은 이점을 제공한다:
+관계까지 패턴에 넣으면 여러 단계를 한 번에 따라갈 수 있다. 다음은 톰 행크스가 출연한 영화와 그 감독을 찾는 쿼리다.
 
-1. **구조화된 정보 검색**: 단순 키워드 검색이 아닌 관계 기반 검색 가능
-2. **컨텍스트 강화**: 관련 개체와 관계 정보를 통해 LLM에 더 풍부한 컨텍스트 제공
-3. **추론 지원**: 그래프 구조를 통해 복잡한 추론 작업 지원
+```python
+cypher = """
+  MATCH (tom:Person {name:"Tom Hanks"})-[:ACTED_IN]->(m:Movie)<-[:DIRECTED]-(d:Person)
+  RETURN m.title AS movie, d.name AS director
+  ORDER BY m.released, m.title
+  LIMIT 3
+  """
+kg.query(cypher)
+```
 
-## 결론
+결과:
+```
+[{'movie': 'Joe Versus the Volcano', 'director': 'John Patrick Stanley'},
+ {'movie': 'A League of Their Own', 'director': 'Penny Marshall'},
+ {'movie': 'Sleepless in Seattle', 'director': 'Nora Ephron'}]
+```
 
-지식 그래프는 RAG 시스템에서 정보 검색과 컨텍스트 제공을 향상시키는 강력한 도구다. Neo4j와 같은 그래프 데이터베이스와 Cypher 쿼리 언어를 활용하면 복잡한 관계를 효과적으로 모델링하고 검색할 수 있다.
+## RAG에서 쓰는 방법
 
-관련 문서로는 [[LLM Chain Chatbot + RAG]], [[RAG+Groq]], [[Agent 사용 RAG+Tavily]]를 참조하자. 
+벡터 검색은 질문과 비슷한 텍스트를 찾는다. 출연 정보와 감독 정보가 서로 다른 문서에 있으면 두 문서가 모두 검색돼야 답할 수 있다. 지식 그래프에서는 위 쿼리처럼 관계를 따라가 필요한 사실만 LLM에 넘긴다.
+
+대신 개체와 관계를 미리 뽑아 그래프로 만들어야 하고, 원본이 바뀌면 그래프도 갱신해야 한다. 질문이 대부분 한 문서 안에서 해결되면 [[LLM Chain Chatbot + RAG]] 같은 벡터 검색으로 시작하고, 여러 개체의 관계를 묻는 질문이 많을 때 그래프를 더하는 편이 낫다.
+
+LLM으로 문서에서 그래프를 만들고 벡터 검색과 함께 쓰는 구현은 [[2026-03-22-RAG-Anything-파헤치기|RAG-Anything 파헤치기]]에서 자세히 다룬다. 그래프 조회를 Agent의 도구로 붙이는 방법은 [[Agent 사용 RAG+Tavily]]를, 다른 RAG 구성은 [[RAG+Groq]]를 참고한다.
