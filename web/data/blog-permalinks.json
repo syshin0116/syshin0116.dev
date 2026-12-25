@@ -1027,5 +1027,14 @@
   },
   "building-knowledge-with-less-llm": {
     "source": "AI/2026-12-26-개인과-팀의-지식을-쌓는-방법"
+  },
+  "wiki-sse-live-updates": {
+    "source": "wiki/sse-실시간-갱신"
+  },
+  "wiki-durable-agent-runtime": {
+    "source": "wiki/durable-agent-runtime"
+  },
+  "wiki-agent-memory": {
+    "source": "wiki/agent-memory"
   }
 }
