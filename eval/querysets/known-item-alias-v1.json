@@ -1,8 +1,8 @@
 {
   "corpus": {
     "document_count": 339,
-    "fingerprint": "sha256:a84d7fdc4f5f2efee6eb28d80d152fbfcee2d1021d8cd3872b78f6ce0724b2b8",
-    "git_tree_sha": "6c3058b72ac74d1979f153a47fdad2c23c36c939"
+    "fingerprint": "sha256:8ca7e6e7f64a52d33c18a654c25aff9910fb7b45e3acba83a658487e5bd2c033",
+    "git_tree_sha": "dce238ca786b268b026b2f34f7721ac185554ea9"
   },
   "dataset_id": "known-item-alias-v1",
   "dataset_kind": "known-item",
@@ -286,7 +286,7 @@
   "provenance": {
     "generator": "blogeval.wikilink-aliases",
     "generator_version": 1,
-    "included_occurrence_count": 221,
+    "included_occurrence_count": 280,
     "source_artifacts": [
       {
         "derived_from": [
@@ -294,10 +294,10 @@
         ],
         "path": "wikilinks.json",
         "schema": "published-wikilinks-v2",
-        "sha256": "sha256:43170f2351982614e683031b56adf94c3c047a6acd32b1567518b49797a1ed13"
+        "sha256": "sha256:4db9687ce4b49afed628a6bc160bf8099a5df4a950d717a5a4333543ffb75f3e"
       }
     ],
-    "source_occurrence_count": 247
+    "source_occurrence_count": 306
   },
   "qrels": [
     {
@@ -689,6 +689,21 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/RAG+Groq.md",
+          "target": "Agent 사용 RAG+Tavily"
+        }
+      ],
+      "query": "Agent RAG",
+      "query_id": "alias-f821e7d867be0489",
+      "relevant_doc_ids": [
+        "AI/Agent 사용 RAG+Tavily.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "Events/항해99 1일 1아티클 챌린지/항해99 1일 1아티클 챌린지.md",
           "target": "아티클 리뷰 - CAP 이론과 분산 시스템의 이해"
         }
@@ -757,6 +772,60 @@
       "query_id": "alias-d2f67b5f6e2c3d2a",
       "relevant_doc_ids": [
         "Projects/Clidex/04-CLI-UX-Design.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-10-20-Modular RAG 구조.md",
+          "target": "2024-11-17-Modular RAG - Chat History"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-11-25-Modular RAG - RDBMS vs NoSQL.md",
+          "target": "2024-11-17-Modular RAG - Chat History"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-12-22-Modular RAG - Short Term, Long Term Memory.md",
+          "target": "2024-11-17-Modular RAG - Chat History"
+        }
+      ],
+      "query": "Chat History 설계",
+      "query_id": "alias-8222436a8828aff3",
+      "relevant_doc_ids": [
+        "Projects/Modular-RAG/2024-11-17-Modular RAG - Chat History.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/Agent 사용 RAG+Tavily.md",
+          "target": "2025-02-12-cot-web-search"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-01-18-web-search.md",
+          "target": "2025-02-12-cot-web-search"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-02-24-retrospective.md",
+          "target": "2025-02-12-cot-web-search"
+        }
+      ],
+      "query": "CoT 기반 스마트 웹 검색",
+      "query_id": "alias-c89815ee6f347d4b",
+      "relevant_doc_ids": [
+        "Projects/LangChain Open Tutorial/2025-02-12-cot-web-search.md"
       ]
     },
     {
@@ -902,6 +971,21 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-09-01-Podly_배포.md",
+          "target": "Dev/2024-09-23-GCP VSCODE SSH 연결 방법"
+        }
+      ],
+      "query": "GCP VM과 VS Code SSH 연결 설정 가이드",
+      "query_id": "alias-b903bb7a5cfb211d",
+      "relevant_doc_ids": [
+        "Dev/2024-09-23-GCP VSCODE SSH 연결 방법.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "wiki/agentic-decision-workflow.md",
           "target": "github-actions-gcp-cicd"
         }
@@ -962,6 +1046,21 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "Projects/Hostit/Hostit 구조.md",
+          "target": "Hostit 개요"
+        }
+      ],
+      "query": "HostIt",
+      "query_id": "alias-3a91a50522088941",
+      "relevant_doc_ids": [
+        "Projects/Hostit/Hostit 개요.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "Dev/2025-05-24-Supabase-NextJS.md",
           "target": "Hostit 개요"
         }
@@ -1000,6 +1099,21 @@
       "query_id": "alias-c172a224108520eb",
       "relevant_doc_ids": [
         "Projects/Hostit/Hostit 구조.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Tools/2024-01-03-Git Blog SSG 비교.md",
+          "target": "2024-01-05-Hugo 블로그 생성 연습"
+        }
+      ],
+      "query": "Hugo 블로그 생성 연습",
+      "query_id": "alias-b1d0249d3c608957",
+      "relevant_doc_ids": [
+        "Tools/2024-01-05-Hugo 블로그 생성 연습.md"
       ]
     },
     {
@@ -1082,14 +1196,92 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Track Anything: Segment Anything Meets Videos.md",
-          "target": "LangChain"
+          "source_doc_id": "AI/LangGraph.md",
+          "target": "2026-04-29-LLM-에이전트-스트리밍과-durability-아키텍처"
         }
       ],
-      "query": "LangChain",
-      "query_id": "alias-63c34d5ded165a69",
+      "query": "LLM 에이전트 스트리밍과 durability",
+      "query_id": "alias-1b3b9b789835bf50",
       "relevant_doc_ids": [
-        "AI/LangChain.md"
+        "AI/2026-04-29-LLM-에이전트-스트리밍과-durability-아키텍처.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/Agent 사용 RAG+Tavily.md",
+          "target": "2025-06-04-Agent Architecture Comparison"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/LLM Compiler for Parallel Function Calling.md",
+          "target": "2025-06-04-Agent Architecture Comparison"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/LangGraph.md",
+          "target": "2025-06-04-Agent Architecture Comparison"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Hostit/Hostit 구조.md",
+          "target": "2025-06-04-Agent Architecture Comparison"
+        }
+      ],
+      "query": "LLM 에이전트 아키텍처 비교",
+      "query_id": "alias-96ea72d18eb67c9b",
+      "relevant_doc_ids": [
+        "AI/2025-06-04-Agent Architecture Comparison.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-01-18-web-search.md",
+          "target": "LLM Compiler for Parallel Function Calling"
+        }
+      ],
+      "query": "LLMCompiler 논문 리뷰",
+      "query_id": "alias-eb87231485262d60",
+      "relevant_doc_ids": [
+        "AI/LLM Compiler for Parallel Function Calling.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-02-24-project-retrospective.md",
+          "target": "2025-02-24-retrospective"
+        }
+      ],
+      "query": "LangChain Open Tutorial 프로젝트 회고록",
+      "query_id": "alias-770b4e2dde3a7886",
+      "relevant_doc_ids": [
+        "Projects/LangChain Open Tutorial/2025-02-24-retrospective.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/LLM Compiler for Parallel Function Calling.md",
+          "target": "2025-01-18-web-search"
+        }
+      ],
+      "query": "LangChain Open Tutorial의 Web Search 연구",
+      "query_id": "alias-9460ef7c28434540",
+      "relevant_doc_ids": [
+        "Projects/LangChain Open Tutorial/2025-01-18-web-search.md"
       ]
     },
     {
@@ -1112,36 +1304,6 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/차원 축소 (Dimensionality Reduction) 기법.md",
-          "target": "LangChain"
-        }
-      ],
-      "query": "LangChain을 활용한 응용",
-      "query_id": "alias-5a57ea0570ee1fa7",
-      "relevant_doc_ids": [
-        "AI/LangChain.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/Track Anything: Segment Anything Meets Videos.md",
-          "target": "LangGraph"
-        }
-      ],
-      "query": "LangGraph",
-      "query_id": "alias-845bbc27a312cec7",
-      "relevant_doc_ids": [
-        "AI/LangGraph.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
           "source_doc_id": "AI/pdf-parser/2026-03-26-PDF-파서-5종-비교-분석.md",
           "target": "2026-03-26-LiteParse-PDF-파서-분석"
         }
@@ -1150,6 +1312,42 @@
       "query_id": "alias-f91f5f2406bbc363",
       "relevant_doc_ids": [
         "AI/pdf-parser/2026-03-26-LiteParse-PDF-파서-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-02-24-retrospective.md",
+          "target": "2025-01-12-llamaparse"
+        }
+      ],
+      "query": "LlamaParse 튜토리얼",
+      "query_id": "alias-3da1af0504f43d1e",
+      "relevant_doc_ids": [
+        "Projects/LangChain Open Tutorial/2025-01-12-llamaparse.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Hostit/Hostit 개요.md",
+          "target": "MCP(Model Context Protocal)"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Hostit/Hostit 구조.md",
+          "target": "MCP(Model Context Protocal)"
+        }
+      ],
+      "query": "MCP 정리 글",
+      "query_id": "alias-b7a115100fff29d9",
+      "relevant_doc_ids": [
+        "AI/MCP(Model Context Protocal).md"
       ]
     },
     {
@@ -1207,6 +1405,51 @@
       "query_id": "alias-2a304aa41fcd7e98",
       "relevant_doc_ids": [
         "AI/pdf-parser/2026-03-26-Marker-PDF-파서-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Men-in-Black/2023-12-19-ZoeDepth.md",
+          "target": "2023-11-19-Men in Black readme file"
+        }
+      ],
+      "query": "Men in Black 프로젝트",
+      "query_id": "alias-4aa9d1565315e4d4",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-11-19-Men in Black readme file.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Men-in-Black/2023-12-19-ZoeDepth.md",
+          "target": "2023-12-05-MiDas v3"
+        }
+      ],
+      "query": "MiDaS",
+      "query_id": "alias-9268d240742881cd",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-12-05-MiDas v3.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Men-in-Black/2023-11-19-Men in Black readme file.md",
+          "target": "2023-12-05-MiDas v3"
+        }
+      ],
+      "query": "MiDaS v3.1",
+      "query_id": "alias-89629a761d260c45",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-12-05-MiDas v3.md"
       ]
     },
     {
@@ -1580,6 +1823,108 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-17-Podly 백엔드 Todo.md",
+          "target": "Projects/Podly/2024-08-17-Podly AI Todo"
+        }
+      ],
+      "query": "Podly AI 개발 계획",
+      "query_id": "alias-3d83a088198c11f1",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-08-17-Podly AI Todo.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-16-Podly Github.md",
+          "target": "Projects/Podly/2024-09-01-Podly_배포"
+        }
+      ],
+      "query": "Podly 배포 전략 및 인프라 설계",
+      "query_id": "alias-0c7e3f8a985a0652",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-09-01-Podly_배포.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-16-Podly Github.md",
+          "target": "Projects/Podly/2024-08-17-Podly 백엔드 Todo"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-17-Podly AI Todo.md",
+          "target": "Projects/Podly/2024-08-17-Podly 백엔드 Todo"
+        }
+      ],
+      "query": "Podly 백엔드 개발 계획",
+      "query_id": "alias-59864259af704d1c",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-08-17-Podly 백엔드 Todo.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-31-Podly_Authentication 과정.md",
+          "target": "Projects/Podly/2024-09-01-Podly_플로우"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-09-04-Podly_화면.md",
+          "target": "Projects/Podly/2024-09-01-Podly_플로우"
+        }
+      ],
+      "query": "Podly 사용자 플로우",
+      "query_id": "alias-540ec6538c0c91f1",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-09-01-Podly_플로우.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-09-01-Podly_플로우.md",
+          "target": "Projects/Podly/2024-09-04-Podly_화면"
+        }
+      ],
+      "query": "Podly 서비스 화면 및 UI 소개",
+      "query_id": "alias-2b1571810609f9ee",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-09-04-Podly_화면.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-09-01-Podly_플로우.md",
+          "target": "Projects/Podly/2024-08-31-Podly_Authentication 과정"
+        }
+      ],
+      "query": "Podly 인증 시스템 구현",
+      "query_id": "alias-16a9f694bbc99641",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-08-31-Podly_Authentication 과정.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/pdf-parser/2026-03-26-LiteParse-PDF-파서-분석.md",
           "target": "2026-03-25-PyMuPDF4LLM-PDF-파서-분석"
         }
@@ -1712,6 +2057,12 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/Knowledge Graphs for RAG.md",
+          "target": "2026-03-22-RAG-Anything-파헤치기"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/pdf-parser/2026-03-23-MinerU-2x-파이프라인-분석.md",
           "target": "2026-03-22-RAG-Anything-파헤치기"
         }
@@ -1735,6 +2086,27 @@
       "query_id": "alias-089e68eba4a1e958",
       "relevant_doc_ids": [
         "AI/Knowledge Graphs for RAG.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-10-20-Modular RAG 구조.md",
+          "target": "2024-11-25-Modular RAG - RDBMS vs NoSQL"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-11-17-Modular RAG - Chat History.md",
+          "target": "2024-11-25-Modular RAG - RDBMS vs NoSQL"
+        }
+      ],
+      "query": "RDBMS와 NoSQL 선택",
+      "query_id": "alias-69a806b792d107dc",
+      "relevant_doc_ids": [
+        "Projects/Modular-RAG/2024-11-25-Modular RAG - RDBMS vs NoSQL.md"
       ]
     },
     {
@@ -1787,14 +2159,14 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
-          "target": "T-SNE"
+          "source_doc_id": "Projects/Hostit/Hostit 개요.md",
+          "target": "2025-05-24-Supabase-NextJS"
         }
       ],
-      "query": "T-Distributed Stochastic Neighbor Embedding",
-      "query_id": "alias-761338627dfc6425",
+      "query": "Supabase와 Next.js 글",
+      "query_id": "alias-ea05458634eaa86a",
       "relevant_doc_ids": [
-        "AI/T-SNE.md"
+        "Dev/2025-05-24-Supabase-NextJS.md"
       ]
     },
     {
@@ -1817,6 +2189,36 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "Tools/2024-07-29-Zettelkasten.md",
+          "target": "2024-08-25-Visual Zettelkasten"
+        }
+      ],
+      "query": "Visual Zettelkasten",
+      "query_id": "alias-28625c923152290e",
+      "relevant_doc_ids": [
+        "Tools/2024-08-25-Visual Zettelkasten.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-02-12-cot-web-search.md",
+          "target": "2025-01-18-web-search"
+        }
+      ],
+      "query": "Web Search 연구",
+      "query_id": "alias-06573845977bba2f",
+      "relevant_doc_ids": [
+        "Projects/LangChain Open Tutorial/2025-01-18-web-search.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/07-개인-팀-조직-지식-통합-중앙집중-대신-federation.md",
           "target": "llm-wiki"
         }
@@ -1825,6 +2227,57 @@
       "query_id": "alias-63ec69fde300e6d6",
       "relevant_doc_ids": [
         "wiki/llm-wiki.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Tools/2024-08-02-Second-Brain-RAG.md",
+          "target": "2024-07-29-Zettelkasten"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Tools/2024-08-25-Visual Zettelkasten.md",
+          "target": "2024-07-29-Zettelkasten"
+        }
+      ],
+      "query": "Zettelkasten 노트 작성 방법론",
+      "query_id": "alias-748bb8caafbb12fa",
+      "relevant_doc_ids": [
+        "Tools/2024-07-29-Zettelkasten.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Men-in-Black/2023-11-19-Men in Black readme file.md",
+          "target": "2023-12-19-ZoeDepth"
+        }
+      ],
+      "query": "ZoeDepth",
+      "query_id": "alias-3022f9f247cce9f3",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-12-19-ZoeDepth.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Men-in-Black/2023-12-05-MiDas v3.md",
+          "target": "2023-12-19-ZoeDepth"
+        }
+      ],
+      "query": "ZoeDepth 정리 글",
+      "query_id": "alias-82ded9aee596c483",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-12-19-ZoeDepth.md"
       ]
     },
     {
@@ -1961,6 +2414,42 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/LangChain.md",
+          "target": "2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-11-25-Modular RAG - RDBMS vs NoSQL.md",
+          "target": "2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension"
+        }
+      ],
+      "query": "pgvector",
+      "query_id": "alias-44f3c8ab3bb645ae",
+      "relevant_doc_ids": [
+        "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-11-25-Modular RAG - RDBMS vs NoSQL.md",
+          "target": "2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison"
+        }
+      ],
+      "query": "pgvector vs Qdrant vs Milvus 비교",
+      "query_id": "alias-e00d9a939026225e",
+      "relevant_doc_ids": [
+        "AI/2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/2025-10-13-pgvector-PostgreSQL-Vector-Database-Extension.md",
           "target": "2025-10-13-pgvector-vs-Qdrant-vs-Milvus-Performance-Comparison"
         },
@@ -2048,7 +2537,7 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 2.md",
+          "source_doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
           "target": "T-SNE"
         }
       ],
@@ -2067,8 +2556,8 @@
           "target": "T-SNE"
         }
       ],
-      "query": "t-SNE에 대한 자세한 분석",
-      "query_id": "alias-2d01bb94560c1f2d",
+      "query": "t-SNE 글",
+      "query_id": "alias-a707a9b963164459",
       "relevant_doc_ids": [
         "AI/T-SNE.md"
       ]
@@ -2086,6 +2575,33 @@
       "query_id": "alias-2c56afdd8aa6c70c",
       "relevant_doc_ids": [
         "wiki/vibe-coding.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-17-Podly AI Todo.md",
+          "target": "Projects/Podly/2024-08-30-Podly_개발보고서"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-17-Podly 백엔드 Todo.md",
+          "target": "Projects/Podly/2024-08-30-Podly_개발보고서"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-09-04-Podly_화면.md",
+          "target": "Projects/Podly/2024-08-30-Podly_개발보고서"
+        }
+      ],
+      "query": "개발 보고서",
+      "query_id": "alias-b0b6d9163164abf4",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-08-30-Podly_개발보고서.md"
       ]
     },
     {
@@ -2174,21 +2690,6 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Anomaly Detection.md",
-          "target": "LangChain"
-        }
-      ],
-      "query": "고급 ML 파이프라인",
-      "query_id": "alias-2046d4fd5b85a508",
-      "relevant_doc_ids": [
-        "AI/LangChain.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
           "source_doc_id": "AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md",
           "target": "06-구현에서-드러나는-요구사항과-ADR-피드포워드"
         },
@@ -2210,29 +2711,20 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/T-SNE.md",
-          "target": "차원 축소 (Dimensionality Reduction) 기법"
-        }
-      ],
-      "query": "다른 차원 축소 기법",
-      "query_id": "alias-8117085fa1381d75",
-      "relevant_doc_ids": [
-        "AI/차원 축소 (Dimensionality Reduction) 기법.md"
-      ]
-    },
-    {
-      "evidence": [
+          "source_doc_id": "Projects/Modular-RAG/2024-10-20-Modular RAG 구조.md",
+          "target": "2024-12-22-Modular RAG - Short Term, Long Term Memory"
+        },
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 2.md",
-          "target": "차원 축소 (Dimensionality Reduction) 기법"
+          "source_doc_id": "Projects/Modular-RAG/2024-11-17-Modular RAG - Chat History.md",
+          "target": "2024-12-22-Modular RAG - Short Term, Long Term Memory"
         }
       ],
-      "query": "다양한 차원 축소 방법",
-      "query_id": "alias-310077a958a8b2d4",
+      "query": "단기 기억과 장기 기억",
+      "query_id": "alias-4dfe61d79fcab5f5",
       "relevant_doc_ids": [
-        "AI/차원 축소 (Dimensionality Reduction) 기법.md"
+        "Projects/Modular-RAG/2024-12-22-Modular RAG - Short Term, Long Term Memory.md"
       ]
     },
     {
@@ -2255,14 +2747,35 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
-          "target": "Tensorflow Deep-Learning Computer-Vision Guide Notes 2"
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-01-05-brainstorm.md",
+          "target": "2025-02-01-conversation-memory"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-02-24-retrospective.md",
+          "target": "2025-02-01-conversation-memory"
         }
       ],
-      "query": "더 복잡한 모델",
-      "query_id": "alias-8ae9d7e14715f13b",
+      "query": "대화 메모리 관리 시스템",
+      "query_id": "alias-39b032f3428a21e6",
       "relevant_doc_ids": [
-        "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 2.md"
+        "Projects/LangChain Open Tutorial/2025-02-01-conversation-memory.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Modular-RAG/2024-12-22-Modular RAG - Short Term, Long Term Memory.md",
+          "target": "2025-02-01-conversation-memory"
+        }
+      ],
+      "query": "대화 메모리 관리 시스템 튜토리얼",
+      "query_id": "alias-31e6760938133674",
+      "relevant_doc_ids": [
+        "Projects/LangChain Open Tutorial/2025-02-01-conversation-memory.md"
       ]
     },
     {
@@ -2321,6 +2834,12 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "AI/LangGraph.md",
+          "target": "Multi-Agent Architecture and Large-Scale Implementation Strategies"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/MCP(Model Context Protocal).md",
           "target": "Multi-Agent Architecture and Large-Scale Implementation Strategies"
         }
@@ -2336,21 +2855,6 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Track Anything: Segment Anything Meets Videos.md",
-          "target": "LayoutLM"
-        }
-      ],
-      "query": "문서 레이아웃 인식",
-      "query_id": "alias-ca82e017ad3ed729",
-      "relevant_doc_ids": [
-        "AI/LayoutLM.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
           "source_doc_id": "AI/문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구.md",
           "target": "문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용"
         }
@@ -2359,6 +2863,27 @@
       "query_id": "alias-1cde9fdf27926835",
       "relevant_doc_ids": [
         "AI/문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-17-Podly 백엔드 Todo.md",
+          "target": "Projects/Podly/2024-09-01-Podly_배포"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-30-Podly_개발보고서.md",
+          "target": "Projects/Podly/2024-09-01-Podly_배포"
+        }
+      ],
+      "query": "배포 전략",
+      "query_id": "alias-7ccf20e8b510cdd7",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-09-01-Podly_배포.md"
       ]
     },
     {
@@ -2393,12 +2918,6 @@
     },
     {
       "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/Anomaly Detection.md",
-          "target": "Imbalanced Data Prediction(Anomaly Detection)"
-        },
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
@@ -2480,6 +2999,57 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-05-사업계획서-1,2번.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-24-고용노동 공모전 계획.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안"
+        }
+      ],
+      "query": "사업계획서 초안",
+      "query_id": "alias-75a235140d93c6d7",
+      "relevant_doc_ids": [
+        "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-30-Podly_개발보고서.md",
+          "target": "Projects/Podly/2024-09-01-Podly_플로우"
+        }
+      ],
+      "query": "사용자 플로우",
+      "query_id": "alias-94546e39f9355204",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-09-01-Podly_플로우.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-30-Podly_개발보고서.md",
+          "target": "Projects/Podly/2024-09-04-Podly_화면"
+        }
+      ],
+      "query": "서비스 화면",
+      "query_id": "alias-d68be091fb18c3f9",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-09-04-Podly_화면.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
           "source_doc_id": "AI/문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용 연구.md",
           "target": "문서(pdf 등) 내 시각 자료와 텍스트의 추출 및 활용"
         }
@@ -2510,21 +3080,6 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
-          "target": "LangChain"
-        }
-      ],
-      "query": "신경망 기반 접근법",
-      "query_id": "alias-9f87f8ec95de94dc",
-      "relevant_doc_ids": [
-        "AI/LangChain.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
           "source_doc_id": "Events/항해99 1일 1아티클 챌린지/항해99 1일 1아티클 챌린지.md",
           "target": "아티클 리뷰 - 성공적인 애플리케이션 현대화를 위한 12가지 기본 원칙"
         }
@@ -2533,6 +3088,21 @@
       "query_id": "alias-0586a1959aee7b19",
       "relevant_doc_ids": [
         "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 성공적인 애플리케이션 현대화를 위한 12가지 기본 원칙.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/LangChain Open Tutorial/2025-01-18-web-search.md",
+          "target": "2025-06-04-Agent Architecture Comparison"
+        }
+      ],
+      "query": "에이전트 아키텍처 비교",
+      "query_id": "alias-e36422f01af2555b",
+      "relevant_doc_ids": [
+        "AI/2025-06-04-Agent Architecture Comparison.md"
       ]
     },
     {
@@ -2585,13 +3155,7 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 1.md",
-          "target": "Anomaly Detection"
-        },
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/Tensorflow Deep-Learning Computer-Vision Guide Notes 2.md",
+          "source_doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
           "target": "Anomaly Detection"
         },
         {
@@ -2603,21 +3167,6 @@
       ],
       "query": "이상 탐지",
       "query_id": "alias-0d20da72fce28fb7",
-      "relevant_doc_ids": [
-        "AI/Anomaly Detection.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
-          "source_doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
-          "target": "Anomaly Detection"
-        }
-      ],
-      "query": "이상 탐지 시스템",
-      "query_id": "alias-0f3c93992a6aa098",
       "relevant_doc_ids": [
         "AI/Anomaly Detection.md"
       ]
@@ -2650,6 +3199,27 @@
       "query_id": "alias-44031bd01039ff60",
       "relevant_doc_ids": [
         "AI/pdf-parser/2026-03-23-MinerU-2x-파이프라인-분석.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-17-Podly 백엔드 Todo.md",
+          "target": "Projects/Podly/2024-08-31-Podly_Authentication 과정"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Podly/2024-08-30-Podly_개발보고서.md",
+          "target": "Projects/Podly/2024-08-31-Podly_Authentication 과정"
+        }
+      ],
+      "query": "인증 시스템 구현",
+      "query_id": "alias-cfa041b5d2937db0",
+      "relevant_doc_ids": [
+        "Projects/Podly/2024-08-31-Podly_Authentication 과정.md"
       ]
     },
     {
@@ -2710,6 +3280,36 @@
       "query_id": "alias-39dc156e7e4c6b0c",
       "relevant_doc_ids": [
         "Events/항해99 1일 1아티클 챌린지/아티클 리뷰 - 7개월간의 자바스프링 독학 회고.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Tools/2024-01-01-깃 블로그 생성.md",
+          "target": "2024-01-03-Git Blog SSG 비교"
+        }
+      ],
+      "query": "정적 사이트 생성기 비교",
+      "query_id": "alias-c03c13988b64efe7",
+      "relevant_doc_ids": [
+        "Tools/2024-01-03-Git Blog SSG 비교.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-05-사업계획서-1,2번"
+        }
+      ],
+      "query": "제품 목적 및 기능",
+      "query_id": "alias-1d6b46aa8df05886",
+      "relevant_doc_ids": [
+        "Projects/고용노동 공공데이터 활용 공모전/2024-06-05-사업계획서-1,2번.md"
       ]
     },
     {
@@ -2792,28 +3392,25 @@
         {
           "kind": "wikilink-alias",
           "occurrences": 1,
-          "source_doc_id": "AI/Track Anything: Segment Anything Meets Videos.md",
-          "target": "차원 축소 (Dimensionality Reduction) 기법"
-        }
-      ],
-      "query": "차원 축소",
-      "query_id": "alias-8334e5d2f4b92da4",
-      "relevant_doc_ids": [
-        "AI/차원 축소 (Dimensionality Reduction) 기법.md"
-      ]
-    },
-    {
-      "evidence": [
-        {
-          "kind": "wikilink-alias",
-          "occurrences": 1,
           "source_doc_id": "AI/Anomaly Detection.md",
           "target": "차원 축소 (Dimensionality Reduction) 기법"
         },
         {
           "kind": "wikilink-alias",
-          "occurrences": 2,
+          "occurrences": 1,
           "source_doc_id": "AI/Imbalanced Data Prediction(Anomaly Detection).md",
+          "target": "차원 축소 (Dimensionality Reduction) 기법"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/T-SNE.md",
+          "target": "차원 축소 (Dimensionality Reduction) 기법"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "AI/다중공선성 (Multicollinearity).md",
           "target": "차원 축소 (Dimensionality Reduction) 기법"
         }
       ],
@@ -2836,6 +3433,21 @@
       "query_id": "alias-b80da2001cf577f3",
       "relevant_doc_ids": [
         "Projects/Nuartz/01-Motivation.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/Men-in-Black/2023-11-19-Men in Black readme file.md",
+          "target": "2023-10-29-차량 블랙박스 영상속 도로 교통 법규 위반 차량 감지"
+        }
+      ],
+      "query": "초기 기획 문서",
+      "query_id": "alias-ca88f5e3cbd9517c",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-10-29-차량 블랙박스 영상속 도로 교통 법규 위반 차량 감지.md"
       ]
     },
     {
@@ -2866,6 +3478,63 @@
       "query_id": "alias-e968f036d457b1c0",
       "relevant_doc_ids": [
         "AI/2025-10-26-context-engineering-for-ai-agents.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 2,
+          "source_doc_id": "Projects/Men-in-Black/2023-10-29-차량 블랙박스 영상속 도로 교통 법규 위반 차량 감지.md",
+          "target": "2023-11-19-Men in Black readme file"
+        }
+      ],
+      "query": "프로젝트 README",
+      "query_id": "alias-a08a3bd8b2dd8b46",
+      "relevant_doc_ids": [
+        "Projects/Men-in-Black/2023-11-19-Men in Black readme file.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-24-고용노동 공모전 계획"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-13-고용노동 공모전 프로젝트구조.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-24-고용노동 공모전 계획"
+        }
+      ],
+      "query": "프로젝트 계획",
+      "query_id": "alias-98baf0579eb609b6",
+      "relevant_doc_ids": [
+        "Projects/고용노동 공공데이터 활용 공모전/2024-06-24-고용노동 공모전 계획.md"
+      ]
+    },
+    {
+      "evidence": [
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-03-사업계획서_초안.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-13-고용노동 공모전 프로젝트구조"
+        },
+        {
+          "kind": "wikilink-alias",
+          "occurrences": 1,
+          "source_doc_id": "Projects/고용노동 공공데이터 활용 공모전/2024-06-24-고용노동 공모전 계획.md",
+          "target": "Projects/고용노동 공공데이터 활용 공모전/2024-06-13-고용노동 공모전 프로젝트구조"
+        }
+      ],
+      "query": "프로젝트 아키텍처",
+      "query_id": "alias-20cbbe8efe88461c",
+      "relevant_doc_ids": [
+        "Projects/고용노동 공공데이터 활용 공모전/2024-06-13-고용노동 공모전 프로젝트구조.md"
       ]
     },
     {
