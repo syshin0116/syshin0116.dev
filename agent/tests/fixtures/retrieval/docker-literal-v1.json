@@ -1,6 +1,6 @@
 {
   "behavioral_baseline": {
-    "expected_recall_at_13": 2,
+    "expected_recall_at_13": 1,
     "implementation": "legacy-kiwi-nn-vv-va-sl-v1",
     "top_doc_id": "Study/Code-Test/2024-01-17-lvl2_뒤에 있는 큰 수 찾기.md"
   },
