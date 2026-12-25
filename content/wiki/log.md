@@ -73,3 +73,8 @@
 ## [2026-12-25 20:24 UTC] ingest | 144 revised sources → 0 new, 3 updated
 - Updated: object-detection.md, sql-relational-db.md, transformer-architecture.md
 - Reason: the owner-requested error fixes corrected an undefined `input_shape`, a Homebrew formula name, and what Query, Key, and Value refer to, which these pages repeated. Sources cited by other pages kept their cited claims or are not cited.
+
+## [2026-12-25 21:14 UTC] ingest | 4 new sources → 3 new, 1 updated, 1 skipped
+- New: sse-실시간-갱신.md, durable-agent-runtime.md, agent-memory.md
+- Updated: llm-wiki.md
+- Skipped: content/AI/2026-12-26-Pots-Hermes-LangBot-비교.md (point-in-time comparison of three products; no page a reader would look up yet)

@@ -1015,5 +1015,17 @@
   },
   "wiki-information-processing-engineer": {
     "source": "wiki/정보처리기사"
+  },
+  "replacing-polling-with-sse-and-redis": {
+    "source": "Dev/2026-12-26-4초-폴링을-SSE와-Redis로-바꾸기"
+  },
+  "pi-durable-vs-langgraph-aegra": {
+    "source": "AI/2026-12-26-pi-durable과-LangGraph-Aegra-비교"
+  },
+  "pots-hermes-langbot-comparison": {
+    "source": "AI/2026-12-26-Pots-Hermes-LangBot-비교"
+  },
+  "building-knowledge-with-less-llm": {
+    "source": "AI/2026-12-26-개인과-팀의-지식을-쌓는-방법"
   }
 }
