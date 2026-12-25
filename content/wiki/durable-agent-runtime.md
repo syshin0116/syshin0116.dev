@@ -3,7 +3,7 @@ title: "Durable 에이전트 런타임"
 tags:
   - AI
   - agent
-  - LangGraph
+  - langgraph
   - durability
   - Backend
   - comparison
