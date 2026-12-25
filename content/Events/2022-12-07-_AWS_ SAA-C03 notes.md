@@ -9,9 +9,9 @@ tags:
 draft: false
 enableToc: true
 description: "AWS Solutions Architect Associate(SAA-C03) 강의 노트: 리전과 가용 영역, IAM과 AWS CLI 등 주요 서비스 정리"
-summary: "Services covered in this course: Question: If you need to launch a new application, where should you do it?"
+summary: "AWS Solutions Architect Associate(SAA-C03) 강의 노트이다. 다루는 서비스 목록, 리전을 고르는 기준과 가용 영역, IAM 사용자와 그룹, 권한 정책, 계정 별칭을 정리했다."
 published: 2022-12-07 16:50:23 +0900
-modified: 2022-12-07 16:50:23 +0900
+modified: 2026-12-26
 categories:
 - AWS
 - Architect-Associate
@@ -23,7 +23,7 @@ AWS: Amazon Web Services
 Services covered in this course:
 
 * EC2
-* CVR
+* ECR
 * ECS
 * Elastic Beanstalk
 * Lambda
@@ -34,7 +34,7 @@ Services covered in this course:
 * SES
 * RDS
 * Aurora
-* DymamoDB
+* DynamoDB
 * ElastiCache
 * SQS
 * SNS
@@ -52,32 +52,32 @@ Services covered in this course:
 
 Question: If you need to launch a new application, where should you do it?
 
-1. Compliance with data governmance and legal requirements:
-	* ex) if you want your data to leave a specific region
+1. Compliance with data governance and legal requirements:
+	* ex) if you don't want your data to leave a specific region
 2. Proximity to customers(close to target users):
 	* reduced latency
-3. Available Services witin a region:
-	* new services and new feature aren't available in very Region
+3. Available Services within a region:
+	* new services and new features aren't available in every Region
 4. Pricing: 
-	* pricing varies region to region and is transparent in the sevice pricing page 
+	* pricing varies region to region and is transparent in the service pricing page
 
 ### AWS Availability Zones
 
-* Each region has multiple ZA(availability zones) example:
+* Each region has multiple AZ(availability zones) example:
 	* ap-southeast-2a
 	* ap-southeast-2b
 
-Each availability zones(ZA):
+Each availability zone(AZ):
 
 * is one or more discrete data centers with redundant power, networking, and connectivity
-* is sesparate from each other -> isolated from disasters
+* is separate from each other -> isolated from disasters
 * is connected with high bandwidth, ultra-low latency networking
 
 
 ## IAM & AWS CLI
 ### IAM: Users & Groups
 
-* IAM : Identity and Access Management, Gloabal service
+* IAM : Identity and Access Management, Global service
 * Root account : created by default, shouldn't be used or shared
 * Users are people within your organization, and can be grouped
 * Groups can only contain users, not other groups
@@ -99,7 +99,8 @@ Account Alias: an account nickname user can create
 
 * once created, sign-in url is created below
 
-<img width="355" alt="image" src="https://user-images.githubusercontent.com/99532836/206187759-94cdaac2-4ab6-45b9-a9c0-793541006ea0.png">
-<img width="355" alt="image" src="https://user-images.githubusercontent.com/99532836/206188142-2a239fb9-266b-4fa3-ae4d-a8d921fdb994.png">
+![AWS 계정 ID, 별칭, IAM 사용자 로그인 주소가 나오는 화면](assets/aws-account-alias.png)
+
+![별칭으로 접속한 IAM 사용자 로그인 화면](assets/aws-iam-sign-in.png)
 
 ### IAM Policies inheritance

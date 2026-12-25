@@ -10,14 +10,14 @@ tags:
 - indexing
 draft: false
 enableToc: true
-description: LlamaIndex의 장점과 실무 활용 방법을 다룬 온라인 세미나 정리
-summary: "POSCO E&C 조우철 연구원의 LlamaIndex 활용 세미나 내용을 정리한 노트이다. LlamaIndex의 주요 장점(쉽고 간결한 코드, 빠른 프로토타이핑), LangChain과의 비교, Document Loaders와 Readers 활용, Indexing 전략, Query Engine 구성, 그리고 실무에서의 활용 사례와 팁을 포함한다."
+description: LlamaIndex의 장점, LLM-as-a-Judge 평가, LlamaIndex로 만드는 RAG를 다룬 온라인 세미나 정리
+summary: "LlamaIndex 온라인 세미나의 세 발표를 정리한 노트이다. 조우철님이 꼽은 LlamaIndex의 장점, Jamin Shin님의 텍스트 평가 방식과 LLM-as-a-Judge, Ravi Theja님의 RAG 발표 목차를 담았다."
 published: 2024-05-30
-modified: 2024-05-30
+modified: 2026-12-26
 ---
 # Why I use LlamaIndex
 - 조우철님 발표 
-- Applied AI Researcer @POSCO E&C
+- Applied AI Researcher @POSCO E&C
 
 ## LlamaIndex 장점
 
@@ -43,14 +43,14 @@ modified: 2024-05-30
 ### Lexical-based Metrics
 - reference의 단어가 얼마나 겹쳤는가
 - semantic information을 고려하지 않음
-- ex) Accuracy, ROUGE, BLUE, CiDER, METEOR
+- ex) Accuracy, ROUGE, BLEU, CIDEr, METEOR
 
 ![](https://i.imgur.com/JIpK8QK.png)
 
 
 ### Embedding-based Metrics
 - Cosine Similarity 비교
-- Expressiveness Bottlenect
+- Expressiveness Bottleneck
 - ex) BERT-score, BART-score
 
 ![](https://i.imgur.com/Zd4g1Zm.png)
@@ -64,7 +64,7 @@ modified: 2024-05-30
 ![](https://i.imgur.com/Pf5QtEs.jpeg)
 
 Human Evaluation이 어려운 예시:
-- 우측 답변이 딱 봤을떄는 더 잘 써진 글 같지만, 사실은 왼쪽이 맞는 답변임
+- 우측 답변이 딱 봤을때는 더 잘 써진 글 같지만, 사실은 왼쪽이 맞는 답변임
 
 
 AI로 Evaluation을 대체하는 많은 시도가 있지만 한계가 있다
@@ -94,6 +94,6 @@ AI로 Evaluation을 대체하는 많은 시도가 있지만 한계가 있다
 
 ### Document Comparisons
 
-## Recursive Rretrieval
+## Recursive Retrieval
 
 ## Data Agents

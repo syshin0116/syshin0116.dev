@@ -13,7 +13,7 @@ enableToc: true
 description: "생성 디자인 패턴 Abstract Factory와 Singleton의 개념, 장점, 예제 코드와 Factory Method 비교"
 summary: "Creational Patterns에 대한 내용을 다룬다."
 published: 2024-08-11 15:51 +0900
-modified: 2024-08-11 15:51 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - 스터디
@@ -43,7 +43,7 @@ math: true
 
 ### Abstract Factory vs Factory Method
 
-- Factory Method: 조건에 따른 생성을 팩토리 클래스로 위임하여, 팩토리 클래스에서 객체를 생성하는 패턴
+- Factory Method: 객체를 생성하는 메서드를 상위 클래스에 정의하고, 어떤 클래스의 객체를 만들지는 하위 클래스가 결정하는 패턴
 - Abstract Factory: 서로 관련이 있는 개체들을 통째로 묶어서 팩토리 클래스로 만들고, 이들 팩토리를 조건에 따라 생성하도록 다시 팩토리를 만들어서 객체를 생성하는 패턴
 
 
@@ -168,7 +168,7 @@ if __name__ == "__main__":
 ### 코드
 #### 1. 메타클래스 사용  Singleton 구현
 ```python
-### 메타데이터 사용 방법
+### 메타클래스 사용 방법
 class SingletonMeta(type):
     """
     The Singleton class can be implemented in different ways in Python. Some

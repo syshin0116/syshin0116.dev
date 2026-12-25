@@ -20,7 +20,7 @@ status: budding
 confidence: high
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-26
 draft: false
 ---
 
@@ -70,7 +70,7 @@ from keras.models import Sequential
 from keras.layers import Conv2D, AveragePooling2D, Flatten, Dense
 
 model = Sequential([
-    Conv2D(6, kernel_size=(5,5), activation='tanh', input_shape=input_shape, padding='same'),
+    Conv2D(6, kernel_size=(5,5), activation='tanh', input_shape=(28,28,1), padding='same'),
     AveragePooling2D(pool_size=(2,2), strides=2),
     Conv2D(16, kernel_size=(5,5), activation='tanh', padding='valid'),
     AveragePooling2D(pool_size=(2,2), strides=2),

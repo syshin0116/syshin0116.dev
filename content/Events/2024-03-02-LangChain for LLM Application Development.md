@@ -11,10 +11,10 @@ tags:
 - Vector-Database
 draft: false
 enableToc: true
-description: LangChain을 활용한 LLM 애플리케이션 개발 강의 전체 내용 정리
+description: DeepLearning.AI의 LangChain for LLM Application Development 강의 노트
 summary: "DeepLearning.AI의 LangChain 강의 전체 내용을 정리한 노트이다. LangChain의 핵심 컴포넌트(Models, Prompts, Indexes, Chains, Agents), 프롬프트 템플릿 활용법, 출력 파서, 메모리 관리, RAG 구현, Document Loaders와 Text Splitters, Vector Stores와 Embeddings, Question Answering, Evaluation, Agents와 Tools 활용까지 LLM 애플리케이션 개발의 전 과정을 포괄한다."
 published: 2024-03-02
-modified: 2024-03-02
+modified: 2026-12-26
 ---
 [https://www.deeplearning.ai/short-courses/langchain-for-llm-application-development/](https://www.deeplearning.ai/short-courses/langchain-for-llm-application-development/)
 
@@ -137,19 +137,19 @@ Let's start with a direct API calls to OpenAI.
 
 def get_completion(prompt, model=llm_model):
 
-messages = [{"role": "user", "content": prompt}]
+	messages = [{"role": "user", "content": prompt}]
 
-response = openai.ChatCompletion.create(
+	response = openai.ChatCompletion.create(
 
-model=model,
+		model=model,
 
-messages=messages,
+		messages=messages,
 
-temperature=0,
+		temperature=0,
 
-)
+	)
 
-return response.choices[0].message["content"]
+	return response.choices[0].message["content"]
 
   
 
@@ -205,7 +205,7 @@ right now, matey!
 
   
 
-Let's start with a direct API calls to OpenAI.
+# Let's start with a direct API calls to OpenAI.
 
   
 
@@ -470,33 +470,23 @@ from langchain.output_parsers import StructuredOutputParser
 gift_schema = ResponseSchema(name="gift",
 
 description="Was the item purchased\
-
 as a gift for someone else? \
-
 Answer True if yes,\
-
 False if not or unknown.")
 
 delivery_days_schema = ResponseSchema(name="delivery_days",
 
 description="How many days\
-
 did it take for the product\
-
 to arrive? If this \
-
 information is not found,\
-
 output -1.")
 
 price_value_schema = ResponseSchema(name="price_value",
 
 description="Extract any\
-
 sentences about the value or \
-
 price, and output them as a \
-
 comma separated Python list.")
 
   
@@ -757,13 +747,13 @@ Chatbots appear to have memory by providing the full conversation as 'context'
 >- **맥락 제한**: 이전 맥락을 고려하지 않아 긴 대화나 복잡한 상호작용 처리에 제한이 있을 수 있음
 >- **상태 유지 필요성**: 특정 애플리케이션에서 사용자 맥락이 중요할 경우, 외부 시스템을 통한 상태 정보 관리가 필요
 >
->LLMs의 stateless 특성은 강력한 언어 처리 능력을 제공하지만, 복잡한 상호작용을 처리하기 위해서는 상태 정보의 관>리가 필요할 수 있음
+>LLMs의 stateless 특성은 강력한 언어 처리 능력을 제공하지만, 복잡한 상호작용을 처리하기 위해서는 상태 정보의 관리가 필요할 수 있음
 
 
 LangChain provides several kinds of 'memory' to store and accumulate the conversation
 
 ```python
-from langchain.char_models import ChatOpenAI
+from langchain.chat_models import ChatOpenAI
 from langchain.chains import ConversationChain
 from langchain.memory import ConversationBufferMemory
 
@@ -776,7 +766,7 @@ conversation = ConversationChain(llm=llm,
 
 ```
 
-### Outline[](https://s172-31-10-142p57746.lab-aws-production.deeplearning.ai/notebooks/L2-Memory.ipynb#Outline)
+### Outline
 
 #### Memory
 
@@ -857,11 +847,11 @@ target_date = datetime.date(2024, 6, 12)
 
 if current_date > target_date:
 
-llm_model = "gpt-3.5-turbo"
+    llm_model = "gpt-3.5-turbo"
 
 else:
 
-llm_model = "gpt-3.5-turbo-0301"
+    llm_model = "gpt-3.5-turbo-0301"
 
 ```
 
@@ -910,19 +900,19 @@ conversation.predict(input="Hi, my name is Andrew")
 
   
 
-	[1m> Entering new ConversationChain chain...[0m
+	> Entering new ConversationChain chain...
 	
 	Prompt after formatting:
 	
-	[32;1m[1;3mThe following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
+	The following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
 	
 	Current conversation:
 	
 	Human: Hi, my name is Andrew
 	
-	AI:[0m
+	AI:
 	
-	[1m> Finished chain.[0m
+	> Finished chain.
 
   
 
@@ -939,11 +929,11 @@ conversation.predict(input="What is 1+1?")
 
   
 	
-	[1m> Entering new ConversationChain chain...[0m
+	> Entering new ConversationChain chain...
 	
 	Prompt after formatting:
 	
-	[32;1m[1;3mThe following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
+	The following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
 	
 	Current conversation:
 	
@@ -953,9 +943,9 @@ conversation.predict(input="What is 1+1?")
 	
 	Human: What is 1+1?
 	
-	AI:[0m
+	AI:
 	
-	[1m> Finished chain.[0m
+	> Finished chain.
 	
 	  
 	  
@@ -976,11 +966,11 @@ conversation.predict(input="What is my name?")
 
   
 	
-	[1m> Entering new ConversationChain chain...[0m
+	> Entering new ConversationChain chain...
 	
 	Prompt after formatting:
 	
-	[32;1m[1;3mThe following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
+	The following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
 	
 	Current conversation:
 	
@@ -994,9 +984,9 @@ conversation.predict(input="What is my name?")
 	
 	Human: What is my name?
 	
-	AI:[0m
+	AI:
 	
-	[1m> Finished chain.[0m
+	> Finished chain.
 	
 	  
 	  
@@ -1284,17 +1274,11 @@ from langchain.memory import ConversationSummaryBufferMemory
 # create a long string
 
 schedule = "There is a meeting at 8am with your product team. \
-
 You will need your powerpoint presentation prepared. \
-
 9am-12pm have time to work on your LangChain \
-
 project which will go quickly because Langchain is such a powerful tool. \
-
 At Noon, lunch at the italian resturant with a customer who is driving \
-
 from over an hour away to meet you to understand the latest in AI. \
-
 Be sure to bring your laptop to show the latest LLM demo."
 
   
@@ -1337,11 +1321,11 @@ conversation.predict(input="What would be a good demo to show?")
 
   
 
-	[1m> Entering new ConversationChain chain...[0m
+	> Entering new ConversationChain chain...
 	
 	Prompt after formatting:
 	
-	[32;1m[1;3mThe following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
+	The following is a friendly conversation between a human and an AI. The AI is talkative and provides lots of specific details from its context. If the AI does not know the answer to a question, it truthfully says it does not know.
 	
 	Current conversation:
 	
@@ -1349,9 +1333,9 @@ conversation.predict(input="What would be a good demo to show?")
 	
 	Human: What would be a good demo to show?
 	
-	AI:[0m
+	AI:
 	
-	[1m> Finished chain.[0m
+	> Finished chain.
 	
 	  
 	  
@@ -1768,11 +1752,11 @@ target_date = datetime.date(2024, 6, 12)
 
 if current_date > target_date:
 
-llm_model = "gpt-3.5-turbo"
+    llm_model = "gpt-3.5-turbo"
 
 else:
 
-llm_model = "gpt-3.5-turbo-0301"
+    llm_model = "gpt-3.5-turbo-0301"
 
 ```
 
@@ -1843,7 +1827,6 @@ vectorstore_cls=DocArrayInMemorySearch
 ```python
 
 query ="Please list all your shirts with sun protection \
-
 in a table in markdown and summarize each one."
 
 ```
@@ -2093,7 +2076,6 @@ qdocs = "".join([docs[i].page_content for i in range(len(docs))])
 ```python
 
 response = llm.call_as_llm(f"{qdocs} Question: Please list all your \
-
 shirts with sun protection in a table in markdown and summarize each one.")
 
   
@@ -2149,7 +2131,6 @@ verbose=True
 ```python
 
 query = "Please list all your shirts with sun protection in a table \
-
 in markdown and summarize each one."
 
 ```
@@ -2165,9 +2146,9 @@ response = qa_stuff.run(query)
 
   
 
-[1m> Entering new RetrievalQA chain...[0m
+> Entering new RetrievalQA chain...
 
-[1m> Finished chain.[0m
+> Finished chain.
 
   
   
@@ -2231,7 +2212,7 @@ embedding=embeddings,
 
   
 
-Reminder: Download your notebook to you local computer to save your work.
+Reminder: Download your notebook to your local computer to save your work.
 
 
 
@@ -2241,13 +2222,13 @@ Reminder: Download your notebook to you local computer to save your work.
 ![](https://i.imgur.com/ZYzpL6C.png)
 
 
-## Evaulation
+## Evaluation
 
 ### Outline:
 
 * Example generation
 
-* Manual evaluation (and debuging)
+* Manual evaluation (and debugging)
 
 * LLM-assisted evaluation
 
@@ -2296,11 +2277,11 @@ target_date = datetime.date(2024, 6, 12)
 
 if current_date > target_date:
 
-llm_model = "gpt-3.5-turbo"
+    llm_model = "gpt-3.5-turbo"
 
 else:
 
-llm_model = "gpt-3.5-turbo-0301"
+    llm_model = "gpt-3.5-turbo-0301"
 
 ```
 
@@ -2414,7 +2395,6 @@ examples = [
 {
 
 "query": "Do the Cozy Comfort Pullover Set\
-
 have side pockets?",
 
 "answer": "Yes"
@@ -2424,7 +2404,6 @@ have side pockets?",
 {
 
 "query": "What collection is the Ultra-Lofty \
-
 850 Stretch Down Hooded Jacket from?",
 
 "answer": "The DownTek collection"
@@ -2660,17 +2639,17 @@ graded_outputs = eval_chain.evaluate(examples, predictions)
 
 for i, eg in enumerate(examples):
 
-print(f"Example {i}:")
+    print(f"Example {i}:")
 
-print("Question: " + predictions[i]['query'])
+    print("Question: " + predictions[i]['query'])
 
-print("Real Answer: " + predictions[i]['answer'])
+    print("Real Answer: " + predictions[i]['answer'])
 
-print("Predicted Answer: " + predictions[i]['result'])
+    print("Predicted Answer: " + predictions[i]['result'])
 
-print("Predicted Grade: " + graded_outputs[i]['text'])
+    print("Predicted Grade: " + graded_outputs[i]['text'])
 
-print()
+    print()
 
 ```
 
@@ -2729,9 +2708,11 @@ graded_outputs[0]
 
   
 
-The LangChain evaluation platform, LangChain Plus, can be accessed here https://www.langchain.plus/.
+The LangChain evaluation platform, LangChain Plus, can be accessed here: https://smith.langchain.com
 
 Use the invite code `lang_learners_2023`
+
+> 2026년 12월 기준 LangChain Plus는 LangSmith로 이름이 바뀌었고, 기존 주소(langchain.plus)는 열리지 않는다.
 
 
 ## Agents

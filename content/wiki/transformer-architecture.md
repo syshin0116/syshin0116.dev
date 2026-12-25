@@ -17,7 +17,7 @@ status: seedling
 confidence: medium
 reviewed: null
 created: 2026-04-26
-updated: 2026-11-15
+updated: 2026-12-26
 draft: false
 ---
 
@@ -25,16 +25,16 @@ draft: false
 
 - Seq2Seq의 두 가지 문제: (1) RNN 사용으로 긴 시퀀스에서 **기울기 소실** 발생, (2) 인코더가 가변 길이 입력을 **고정 크기 벡터**로 압축하는 과정에서 정보 손실.[^1]
 - Attention Function: Q(Query, 현재 디코더 상태) · K(Key, 인코더 은닉 상태들) · V(Value, 인코더 은닉 상태들) 세 요소로 입력과 가장 관련 있는 정보를 동적으로 탐색한다.[^1]
-- Transformer: 인코더는 문장 전체를 입력받고(최대 512 tokens), 디코더는 단어 하나씩 생성한다.[^1]
+- Transformer: 인코더는 문장 전체를 입력받고(논문에서 단어마다 512차원 벡터), 디코더는 단어 하나씩 생성한다.[^1]
 - **Teacher Forcing**: 학습 중 이전 예측 대신 실제 정답 토큰을 다음 입력으로 제공한다. 학습 속도·효율 향상이 장점이지만, 과도한 의존 시 추론 성능 저하 위험.[^1]
 - Positional Encoding: 짝수 인덱스(2i)에 사인, 홀수 인덱스(2i+1)에 코사인 함수를 적용해 위치 정보를 임베딩에 주입한다.[^2]
 
 ## Examples / Code
 
 Attention 예시 (한국어→영어 번역):
-- Query: '나는'
-- Key: 학습 데이터의 유사 구조/의미 요소들
-- Value: 영어 문장 구조 요소 → 'I'
+- Query: 다음 영어 단어 'I'를 만들려는 디코더의 현재 은닉 상태
+- Key: 인코더가 '나는 학교에 간다'의 각 단어를 처리한 은닉 상태
+- Value: 각 Key에 대응하는 인코더의 은닉 상태. '나는'의 Value에 큰 가중치를 두고 더한 값으로 'I'를 예측
 
 Positional Encoding (TensorFlow):
 

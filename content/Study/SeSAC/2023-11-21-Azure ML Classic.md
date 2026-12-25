@@ -11,7 +11,7 @@ enableToc: true
 description: "Azure ML Classic으로 데이터 불러오기부터 결측치 처리, 모델 학습과 평가까지 진행한 실습 기록"
 summary: "Azure ML Classic에서 빈 Experiment를 만들고 데이터 불러오기, 열 선택, 메타데이터 편집, 결측치 처리, 데이터 분할, 모델 학습과 점수 매기기까지 진행한 실습 기록이다."
 published: 2023-11-21 14:58 +0900
-modified: 2023-11-21 14:58 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - SeSAC
@@ -23,8 +23,10 @@ math: true
 - No Coding Tool 이 아닌 Low Coding Tool이라 부른다
 - `Python`이나 `R` 코드를 사용할 수 있기 때문
 
+> Azure ML Classic은 2024년 8월 31일에 지원이 종료되어, 2026년 12월 기준 아래 주소에 접속할 수 없다.
+
 ### 접속
-1. https://studio.azureml.net/ 접속
+1. `studio.azureml.net` 접속
 2. 회원가입 & 로그인
 
 ### Blank Experiments 생성
@@ -35,7 +37,7 @@ math: true
 
 ### 데이터 불러오기
 
-1. https://gallery.azure.ai/Experiment/Titanic-1-2
+1. Azure AI Gallery의 Titanic 1 실험(`gallery.azure.ai/Experiment/Titanic-1-2`) 접속
 
 ![](https://i.imgur.com/e9ZU1iz.png)
 
@@ -96,7 +98,7 @@ math: true
 
 
 #### 모델 추가
-- 좌측 Machine Learning - Iitialize Model - Classification - Two-Class Decision Tree 드래그
+- 좌측 Machine Learning - Initialize Model - Classification - Two-Class Decision Forest 드래그
 
 ![](https://i.imgur.com/S4ZARmf.png)
 

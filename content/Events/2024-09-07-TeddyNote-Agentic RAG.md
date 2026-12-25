@@ -11,10 +11,10 @@ tags:
 - teddynote
 draft: false
 enableToc: true
-description: Agentic RAG의 개념과 구현 방법을 다룬 TeddyNote 세미나 정리
-summary: "TeddyNote의 Agentic RAG 세미나 내용을 정리한 노트이다. Agent의 정의와 경계, Tool Calling의 개념, RAG와 Agent의 결합인 Agentic RAG의 특징, LangGraph를 활용한 복잡한 워크플로우 구현, 그리고 실제 구현 예시와 사례 연구를 포함한다. Agent가 도구를 능동적으로 선택하고 활용하여 더 정확한 답변을 생성하는 과정을 다룬다."
+description: Agent의 정의와 Agent 프레임워크를 다룬 TeddyNote Agentic RAG 세미나 정리
+summary: "TeddyNote의 Agentic RAG 세미나 노트이다. Agent의 경계가 모호한 이유와 Agentic하다는 말의 뜻, 계획을 세우는 LLM을 두는 팁, 노코드 도구와 비교한 코드의 필요성, CrewAI와 AutoGen의 특징을 짧게 정리했다."
 published: 2024-09-07
-modified: 2024-09-07
+modified: 2026-12-26
 ---
 테디노트 유튜브 링크 [https://www.youtube.com/watch?v=J610NhUrj-s&t=2236s](https://www.youtube.com/watch?v=J610NhUrj-s&t=2236s)
 
@@ -22,8 +22,7 @@ modified: 2024-09-07
 ## Agent란?
 - 경계가 명확하지 않아 쉽게 정의 내리기 어렵다
 - Tool을 사용한다면 Agent인가?
-
-		→ Tool Calling이 아니더라도 Tool이지 않나?
+	- → Tool Calling이 아니더라도 Tool이지 않나?
 		- ex) RAG를 Tool Calling으로 호출하지 않아도 RAG는 도구지 않나?
 
 ![](https://i.imgur.com/tbTh6Vg.png)
@@ -59,4 +58,3 @@ modified: 2024-09-07
 
 ### AutoGen
 - Microsoft 제작
-- 

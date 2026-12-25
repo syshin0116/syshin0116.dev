@@ -10,9 +10,9 @@ tags:
 draft: false
 enableToc: true
 description: "SeSAC 딥러닝 영상처리 수업: Roboflow 사용법, 이미지 분류와 객체 탐지의 차이, AI 프로젝트 사이클"
-summary: "Image Classification과 Object Detection의 차이: ImageNet - 1000만장이 넘는 이미지에 1000개 class"
+summary: "Roboflow 수업에서 배운 AI 프로젝트 사이클, YOLO의 장단점, 이미지 분류와 객체 탐지의 차이, 라벨링과 어노테이션의 차이를 정리한다."
 published: 2023-08-25 09:09 +0900
-modified: 2023-08-25 09:09 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - SeSAC
@@ -57,11 +57,11 @@ Image Classification과 Object Detection의 차이:
 - 객체 인식: 위치 + 라벨
 - 객체 인지: 위치
 
-ImageNet - 1000만장이 넘는 이미지에 1000개 class
+ImageNet - 1000만장이 넘는 이미지에 2만개가 넘는 class(대회용 ILSVRC 데이터가 1000개 class)
 
-Label과 Anotate의 차이:
+Label과 Annotate의 차이:
 - Label: 라벨(Classification)
-- Anotate: 라벨 + 위치정보 (Object Detection)
+- Annotate: 라벨 + 위치정보 (Object Detection)
 
 Train_test_split 함수의 파라메터:
 - stratify 
