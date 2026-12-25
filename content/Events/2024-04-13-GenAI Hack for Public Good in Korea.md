@@ -11,9 +11,9 @@ tags:
 draft: false
 enableToc: true
 description: 생성형 AI로 공공부문 업무혁신을 실현하는 해커톤 참가 기록
-summary: "생성형 AI 기술로 공공부문의 업무혁신을 실현할 수 있는 아이디어를 창출하고 솔루션을 개발하는 해커톤 행사 참가 기록이다. 공공 서비스 개선을 위한 GenAI 활용 방안, 팀 구성 및 프로젝트 기획, 기술 스택 선정, 그리고 실제 솔루션 개발 과정을 포함한다."
+summary: "공공부문 업무혁신을 주제로 한 무박 2일 생성형 AI 해커톤 참가 기록이다. 행사 일정과 주제, 팀을 꾸리고 챗봇을 만들며 겪은 일과 후기, Azure 포털에서 Azure OpenAI 리소스를 만드는 화면을 담았다."
 published: 2024-04-13
-modified: 2024-04-13
+modified: 2026-12-26
 ---
 ## Hack for Public Good in Korea 해커톤
 
@@ -45,7 +45,7 @@ modified: 2024-04-13
 해커톤 동안 팀원들과 많은 대화를 나누며 경험을 쌓았고, 다른 팀의 발표를 보니 많은 능력자들이 참가했다는 것을 알 수 있었다. 특히 회사 단위로 참가한 팀들은 준비를 매우 철저히 한 듯했다. 발표도 잘하는 분들이 많아 아직 성장해야 할 부분이 많다는 것을 느껴 좋은 자극이 되었다. 특히 아버지뻘 되는 분들이 무박 2일에 참가하셔서 열정을 다하시는 모습을 보고 진짜 멋있고 나도 저런 사람이 되고 싶다라는 생각도 들었다.
 
 
-무박 2일 해커톤이라 일반 해커톤과 분위기가 비슷했을지는 모르겠지만, 해커톤에 대한 후기를 내놓자면, 우선 시간이 짧아 아쉬울 수 밖에 없을것 같다. 공모전은 오랜 기간 동안 시간을 많이 투자할 수 있지만, 해커톤은 정말 짧은 시간 안에 이뤄져야 하기 떄문에, 어떻게든 끝나고 아쉬움이 남을것 같다. 따라서 시간이 없다면 해커톤을 참가하겠지만, 공모전을 앞으로 우선으로 참가할 것 같다. 
+무박 2일 해커톤이라 일반 해커톤과 분위기가 비슷했을지는 모르겠지만, 해커톤에 대한 후기를 내놓자면, 우선 시간이 짧아 아쉬울 수 밖에 없을것 같다. 공모전은 오랜 기간 동안 시간을 많이 투자할 수 있지만, 해커톤은 정말 짧은 시간 안에 이뤄져야 하기 때문에, 어떻게든 끝나고 아쉬움이 남을것 같다. 따라서 시간이 없다면 해커톤을 참가하겠지만, 공모전을 앞으로 우선으로 참가할 것 같다.
 
 ps) 평가 기준은 도대체 뭔지 모르겠다. 진짜 넘사벽이라고 생각했던 팀들이 몇 있었는데 모두 떨어졌다. 주제, 발표, 기능 그 어떤 기준으로도 잘하셨다고 생각했는데 의외였다
 
@@ -55,21 +55,21 @@ ps) 평가 기준은 도대체 뭔지 모르겠다. 진짜 넘사벽이라고 �
 
 1. https://portal.azure.com/#home 접속, 로그인
 
-![](https://i.imgur.com/UrTQ6yK.png)
+![Azure 포털 첫 화면](assets/azure-portal-home.png)
 
-![](https://i.imgur.com/uNcCPym.png)
-![](https://i.imgur.com/vV9srKx.png)
+![비어 있는 리소스 그룹 화면](assets/azure-resource-group.png)
+![Marketplace 화면](assets/azure-marketplace.png)
 openai 검색 → Azure OpenAI
 
-![](https://i.imgur.com/Z6yko2x.png)
+![Marketplace의 Azure OpenAI 상품 화면](assets/azure-openai-offer.png)
 
 만들기
 
-![](https://i.imgur.com/xZmGkpY.png)
+![Azure OpenAI 만들기의 기본 사항 단계](assets/azure-openai-create-basics.png)
 
 
-![](https://i.imgur.com/yaErErZ.png)
-![](https://i.imgur.com/GfDwmr2.png)
-![](https://i.imgur.com/kJhKX5M.png)
+![Azure OpenAI 만들기의 네트워크 단계](assets/azure-openai-create-network.png)
+![Azure OpenAI 만들기의 태그 단계](assets/azure-openai-create-tags.png)
+![Azure OpenAI 만들기의 검토 단계](assets/azure-openai-create-review.png)
 
 

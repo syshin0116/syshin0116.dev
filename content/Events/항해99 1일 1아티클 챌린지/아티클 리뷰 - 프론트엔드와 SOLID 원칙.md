@@ -13,12 +13,12 @@ description: 카카오엔터테인먼트 임성묵님의 '프론트엔드와 SOL
   그 중요성에 대해 리뷰한다.
 summary: "이 글은 카카오엔터테인먼트 FE 개발자 임성묵(steve)님의 \"프론트엔드와 SOLID 원칙\" 아티클에 대한 리뷰이다. 원문은 객체지향 설계의 5가지 기본 원칙인 SOLID를 프론트엔드 관점에서 재해석하고, 실제 적용 방법을 제시한다. 특히 SOLID가 단순한 코딩 기법이 아닌 '원칙(Principle)'이라는 점과 프론트엔드 특성에 맞게 이를 어떻게 적용할 수 있는지에 대한 통찰이 돋보인다. 이 리뷰에서는 아티클의 핵심 내용과 함께 SOLID 원칙이 현대 프론트엔드 개발에 가져다주는 가치, 그리고 리액트와 같은 컴포넌트 기반 개발에 어떻게 적용할 수 있는지에 대한 생각을 담았다."
 published: 2025-04-15
-modified: 2025-04-15
+modified: 2026-12-26
 ---
 > [!info]
 > 이 글은 [[항해99 1일 1아티클 챌린지|항해99 1일 1아티클 챌린지]] 참여 글이다.
 > - [챌린지 페이지 바로가기](https://99clubarticle.vercel.app/)
-> - [챌린지 소개 페이지](https://hanghae99.spartacodingclub.kr/99club-1day1study)
+> - 챌린지 소개 페이지
 > - 원본 아티클: [프론트엔드와 SOLID 원칙](https://fe-developers.kakaoent.com/2023/230330-frontend-solid/)
 
 ## 아티클 내용
@@ -49,7 +49,7 @@ modified: 2025-04-15
 4. **ISP (Interface Segregation Principle)**: 클라이언트는 사용하지 않는 인터페이스에 의존하지 않아야 한다는 원칙
 5. **DIP (Dependency Inversion Principle)**: 추상화에 의존해야 하며, 추상화는 세부사항에 의존하면 안 된다는 원칙
 
-![Conway's Law](https://fe-developers.kakaoent.com/static/2e646b535623007c9034d049ad18606f/78612/conway.png)
+![Conway's Law](https://tech.kakaoent.com/static/2e646b535623007c9034d049ad18606f/f058b/conway.png)
 
 특히 SRP를 '단일 책임'이 아닌 '변경의 이유가 하나'라는 관점에서 해석하는 부분이 인상적이었다. 스티브님은 '책임'을 '변경의 이유'로 해석할 때, 컴포넌트를 과도하게 분리하는 문제를 피할 수 있다고 설명한다.
 
@@ -60,8 +60,6 @@ modified: 2025-04-15
 **SRP 적용 예시**:
 - 상태 관리와 UI 렌더링을 분리
 - 커스텀 훅을 활용한 로직의 분리
-
-![SRP 적용 예시 코드 위치]
 
 **OCP 적용 예시**:
 - 확장 가능한 컴포넌트 설계

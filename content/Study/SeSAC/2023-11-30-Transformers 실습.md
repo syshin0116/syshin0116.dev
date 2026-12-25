@@ -10,9 +10,9 @@ tags:
 draft: false
 enableToc: true
 description: "Transformer 모델로 챗봇을 구현한 실습 기록"
-summary: "<table border=\"1\" class=\"dataframe\"> <tr style=\"text-align: right;\">"
+summary: "텐서플로로 포지셔널 인코딩과 멀티 헤드 어텐션, 인코더, 디코더를 구현해 Transformer를 만들고, 한국어 챗봇 데이터로 학습시켜 답변을 확인한다."
 published: 2023-11-30 16:09 +0900
-modified: 2023-11-30 16:09 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - SeSAC

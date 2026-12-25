@@ -12,9 +12,9 @@ tags:
 draft: false
 enableToc: true
 description: TeddyNote의 LangGraph를 활용한 에이전트 워크플로우 구축 세미나 정리
-summary: "TeddyNote의 LangGraph 세미나 내용을 정리한 노트이다. LangGraph의 개념과 LangChain과의 차이, 그래프 기반 워크플로우 설계, State Graph 구조, 노드와 엣지 정의, 조건부 라우팅, 에이전트 간 협업 구현, 그리고 실제 복잡한 AI 워크플로우 구축 사례를 포함한다."
+summary: "TeddyNote의 LangGraph 세미나 노트이다. 단계가 고정된 기존 RAG의 문제점, State와 노드와 엣지로 흐름을 제어하는 방법, 조건부 엣지와 체크포인터, 그래프 실행, Self-RAG와 Corrective-RAG를 다룬다."
 published: 2024-07-13
-modified: 2024-07-13
+modified: 2026-12-26
 ---
 ## TeddyNote LangGraph 
 
@@ -28,7 +28,7 @@ modified: 2024-07-13
 
 ### Conventional RAG의 문제점
 
-- 기본 RAG의 모든 점( chuck size, query, 검색 방법 등등)이 고정되어있다. 유연하지 않다
+- 기본 RAG의 모든 점(chunk size, query, 검색 방법 등등)이 고정되어있다. 유연하지 않다
    - 따라서 모든 단계를 한번에 다 잘해야 함
    - 이전 단계로 되돌아가기 어려움
 
@@ -63,7 +63,7 @@ modified: 2024-07-13
 
 - 평가(4번)에서 BAD가 뜬 경우
    1. 질문 재작성
-   2. 문서 재검색(다른 retriever 사용, chuck size 변경, 추가 rag 방법, web 검색 추가 등등)
+   2. 문서 재검색(다른 retriever 사용, chunk size 변경, 추가 rag 방법, web 검색 추가 등등)
    3. 답변 재생성(다른 llm사용, temperature값 변경, 프롬프트 조절 등등)
 
 ![](https://i.imgur.com/5jd7Uzo.png)
@@ -86,7 +86,7 @@ modified: 2024-07-13
 
 #### 조건부 엣지(Edge)
 
-- `add_contitional_edges("노드이름", 조건부 판단 함수, dict로 다음 단계 결정)`
+- `add_conditional_edges("노드이름", 조건부 판단 함수, dict로 다음 단계 결정)`
 
 ![](https://i.imgur.com/pf96zBY.png)
 

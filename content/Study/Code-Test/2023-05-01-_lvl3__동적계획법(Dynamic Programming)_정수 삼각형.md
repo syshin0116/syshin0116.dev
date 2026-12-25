@@ -8,15 +8,15 @@ tags:
 draft: false
 enableToc: true
 description: "프로그래머스 lvl3 정수 삼각형 문제를 동적계획법으로 푼 Python 풀이"
-summary: "위와 같은 삼각형의 꼭대기에서 바닥까지 이어지는 경로 중, 거쳐간 숫자의 합이 가장 큰 경우를 찾아보려고 합니다. 아래 칸으로 이동할 때는 대각선 방향으로 한 칸 오른쪽 또는 왼쪽으로만 이동 가능합니다. 예를 들어 3에서는 그 아래칸의 8 또는 1로만 이동이 가능합니다."
+summary: "삼각형의 꼭대기에서 바닥까지 이어지는 경로 중, 거쳐간 숫자의 합이 가장 큰 경우를 찾아보려고 합니다. 아래 칸으로 이동할 때는 대각선 방향으로 한 칸 오른쪽 또는 왼쪽으로만 이동 가능합니다. 예를 들어 3에서는 그 아래칸의 8 또는 1로만 이동이 가능합니다."
 published: 2023-05-01 10:31:29 +0900
-modified: 2023-05-01 10:31:29 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - Code-Test
 - Programmers
 ---
-출처: [Programmers > 코딩테스트 연습 > 연습문제 > 동적계획법(Dynamic Programming) > 정수 삼각형"](https://school.programmers.co.kr/learn/courses/30/lessons/43105)
+출처: [Programmers > 코딩테스트 연습 > 연습문제 > 동적계획법(Dynamic Programming) > 정수 삼각형](https://school.programmers.co.kr/learn/courses/30/lessons/43105)
 
 ## 문제 설명:
 
@@ -83,18 +83,6 @@ solution = lambda t, l = []: max(l) if not t else solution(t[1:], [max(x,y)+z fo
 ```
 
 ## 우수답변자2 코드:
-```python
-def solution(n, words):
-    p = [words[0][0]]
-    for i, w in enumerate(words):
-        if w not in p and p[-1][-1] == w[0]:
-            p.append(w)
-        else:
-            return [i % n + 1, (i//n)+1]
-    return [0, 0]
-```
-
-## 우수답변자3 코드:
 ```python
 def solution(triangle):
 

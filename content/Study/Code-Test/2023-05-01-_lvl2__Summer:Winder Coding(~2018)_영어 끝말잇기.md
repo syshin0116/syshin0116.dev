@@ -11,13 +11,13 @@ enableToc: true
 description: "프로그래머스 lvl2 Summer/Winter Coding 영어 끝말잇기 문제의 Python 풀이와 우수 답안 비교"
 summary: "1부터 n까지 번호가 붙어있는 n명의 사람이 영어 끝말잇기를 하고 있습니다. 영어 끝말잇기는 다음과 같은 규칙으로 진행됩니다."
 published: 2023-05-01 10:31:29 +0900
-modified: 2023-05-01 10:31:29 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - Code-Test
 - Programmers
 ---
-출처: [Programmers > 코딩테스트 연습 > 연습문제 > Summer/Winder Coding(~2018) > 영어 끝말잇기](https://school.programmers.co.kr/learn/courses/30/lessons/12981)
+출처: [Programmers > 코딩테스트 연습 > 연습문제 > Summer/Winter Coding(~2018) > 영어 끝말잇기](https://school.programmers.co.kr/learn/courses/30/lessons/12981)
 
 ## 문제 설명:
 
@@ -40,6 +40,7 @@ tank → kick → know → wheel → land → dream → mother → robot → tan
 * 3번 사람이 자신의 첫 번째 차례에 know를 말합니다.
 * 1번 사람이 자신의 두 번째 차례에 wheel을 말합니다.
 * (계속 진행)
+
 끝말잇기를 계속 진행해 나가다 보면, 3번 사람이 자신의 세 번째 차례에 말한 tank 라는 단어는 이전에 등장했던 단어이므로 탈락하게 됩니다.
 
 사람의 수 n과 사람들이 순서대로 말한 단어 words 가 매개변수로 주어질 때, 가장 먼저 탈락하는 사람의 번호와 그 사람이 자신의 몇 번째 차례에 탈락하는지를 구해서 return 하도록 solution 함수를 완성해주세요.

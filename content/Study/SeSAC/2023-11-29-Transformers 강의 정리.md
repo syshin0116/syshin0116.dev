@@ -10,9 +10,9 @@ tags:
 draft: false
 enableToc: true
 description: "Transformer 강의 정리: Seq2Seq의 한계와 Attention 함수, Query, Key, Value의 동작"
-summary: "예를 들어, '나는'이라는 단어(Query)에 대해, 모델은 학습 데이터에서 이와 관련된 Key-Value 쌍을 찾아 'I'(Value)로 번역한다. 이러한 과정이 전체 문장에 걸쳐 이루어지며, 최종적으로 '나는 학교에 간다'는 'I go to school'로 변환된다."
+summary: "Attention 함수의 Query, Key, Value가 하는 일을 번역 예시로 살펴보고, Seq2Seq의 문제점과 Transformer 구조, Teacher Forcing을 정리한다."
 published: 2023-11-30 16:08 +0900
-modified: 2023-11-30 16:08 +0900
+modified: 2026-12-26
 layout: post
 categories:
 - SeSAC
@@ -36,14 +36,14 @@ math: true
 
 '나는 학교에 간다'를 영어로 번역한다면
 
-- Key : 번역 모델이 학습한 데이터에서 '나는 학교에 간다'와 유사한 구조나 의미를 가진 요소들
-- Query: '나는 학교에 간다'라는 문장의 각 단어
-- Value: '나는 학교에 간다'에 해당하는 영어 문장 구조의 요소들이 Value
+- Key : 인코더가 '나는 학교에 간다'의 각 단어를 처리한 은닉 상태
+- Query: 다음 영어 단어를 만들려는 디코더의 현재 은닉 상태
+- Value: 각 Key에 대응하는 인코더의 은닉 상태로, 가중합에 쓰이는 값
 
 - Attention Function은 이 세 요소를 사용하여 입력된 Query와 가장 관련이 높은 정보를 Key-Value 쌍에서 찾아냄. 
-- 이 과정을 통해, 모델은 '나는 학교에 간다'라는 문장의 각 단어나 구문이 영어로 어떻게 번역되어야 할지를 학습한 데이터를 기반으로 결정
+- 이 과정을 통해, 모델은 '나는 학교에 간다'라는 문장의 각 단어나 구문이 영어로 어떻게 번역되어야 할지를 결정
 
-예를 들어, '나는'이라는 단어(Query)에 대해, 모델은 학습 데이터에서 이와 관련된 Key-Value 쌍을 찾아 'I'(Value)로 번역한다. 이러한 과정이 전체 문장에 걸쳐 이루어지며, 최종적으로 '나는 학교에 간다'는 'I go to school'로 변환된다.
+예를 들어, 'I'를 만드는 시점의 Query가 '나는'의 Key와 가장 비슷하면 '나는'의 Value에 큰 가중치를 두고, 이렇게 더한 값으로 'I'를 예측한다. 이러한 과정이 단어마다 반복되며, 최종적으로 '나는 학교에 간다'는 'I go to school'로 변환된다.
 
 이 과정에서 중요한 것은 모델이 각 단어의 맥락을 이해하고, 문장 전체의 의미를 유지하면서 적절한 번역을 찾아내는 것이다.
 
@@ -54,7 +54,7 @@ math: true
 - **인코더 부분에서 입력 시퀀스를 고정된 크기의 vector로 만들기 때문에 정보를 압축하는 과정에서 손실**이 발생. 
 - 이러한 문제는 입력 시퀀스가 클수록 성능을 많이 저하시킴
 
-Seq to Seq 논문: [https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf](https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf)
+Seq to Seq 논문: [https://proceedings.neurips.cc/paper_files/paper/2014/file/5a18e133cbf9f257297f410bb7eca942-Paper.pdf](https://proceedings.neurips.cc/paper_files/paper/2014/file/5a18e133cbf9f257297f410bb7eca942-Paper.pdf)
 
 
 ### Transformers
@@ -62,7 +62,7 @@ Seq to Seq 논문: [https://proceedings.neurips.cc/paper_files/paper/2014/file/a
 ![](https://i.imgur.com/L7sDZke.png)
 
 
-- Encoder의 입력: 문장 전체(논문에서 512 element, input length: 512)
+- Encoder의 입력: 문장 전체(논문에서 단어마다 512차원 벡터)
 - Decoder로 전달시: 단어 하나씩
 
 
@@ -87,7 +87,6 @@ Seq to Seq 논문: [https://proceedings.neurips.cc/paper_files/paper/2014/file/a
 
 
 #### Encoder Self-Attention
-- 
 
 ![](https://i.imgur.com/61Oa9Rh.png)
 

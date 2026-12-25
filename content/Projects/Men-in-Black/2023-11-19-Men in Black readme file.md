@@ -262,7 +262,7 @@ Canny Edge Detection:
 
 ### [\[AIHUB\]차로 위반 영상 데이터](https://aihub.or.kr/aihubdata/data/view.do?currMenu=115&topMenu=100&aihubDataSe=data&dataSetSn=628)
 
-- 80,000장 이미지
+- 800,000장 이미지
 - 원시 데이터: MP4 동영상 클립, FHD 해상도, 초당 5 프레임
 - 원천 데이터: 이미지를 추출해 비식별화한 JPG, FHD 해상도. 사람 얼굴, 자동차 번호판, 개인 전화번호 등을 비식별화 처리
 
