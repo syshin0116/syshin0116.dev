@@ -486,9 +486,10 @@ async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     # read_post's `offset` argument and paging docstring add exactly 230 more, and
     # the guest prompt's search and run-budget guidance adds 288, and its [wiki]
     # citation sentence 137. The post revisions lengthened the captured
-    # top-10 result by 97 (2026-12-23) and 392 (2026-12-26).
+    # top-10 result by 97 (2026-12-23) and 392 (2026-12-26), and the four posts added
+    # on 2026-12-26 changed which posts rank in it, which shortened it by 645.
     assert len(observed_reservations) == 1
-    assert 13_205 <= observed_reservations[0] <= 13_530
+    assert 12_560 <= observed_reservations[0] <= 12_885
     assert observed_reservations == ledger_reservations
     assert sum(observed_reservations) < 64_000
     assert snapshot.charged_tokens == 2_564
@@ -553,9 +554,10 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
     # guest prompt search and run-budget guidance, and 137 of [wiki] citation guidance.
     # The last two also carry the 97 and 392 tokens the 2026-12-23 and 2026-12-26 post
     # revisions added to results, and the last one 1_816 for the longer LangGraph post.
+    # The four posts added on 2026-12-26 changed the top-10 and took 645 off the last two.
     for reservation, (minimum, maximum) in zip(
         observed_reservations,
-        ((7_091, 7_416), (13_205, 13_530), (20_271, 20_596)),
+        ((7_091, 7_416), (12_560, 12_885), (19_626, 19_951)),
         strict=True,
     ):
         assert minimum <= reservation <= maximum
