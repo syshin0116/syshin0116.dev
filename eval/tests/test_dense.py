@@ -632,7 +632,8 @@ def test_registered_dense_and_rrf_top10_and_fingerprints_are_unchanged(
         },
         DENSE_RRF_METHOD_ID: {
             "도커 컨테이너": ("a-title", "b-body", "d", "e", "c", "f"),
-            "에이전트 평가": ("f", "e", "c", "d", "b-body", "a-title"),
+            # Kiwi 0.26 reads 랭그래프 as one noun, so e and f tie in BM25 length.
+            "에이전트 평가": ("e", "f", "c", "d", "b-body", "a-title"),
         },
     }
 

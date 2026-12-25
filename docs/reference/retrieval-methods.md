@@ -297,7 +297,7 @@ a wiki page's sources in `read_post`.
 
 ## The Korean tokenizer problem
 
-Reproduced against the installed `kiwipiepy`:
+Reproduced against `kiwipiepy` 0.23.2:
 
 ```
 '도커'   → [('도','JX'), ('크','VA'), ('어','EF')]   → kept: ['크']
@@ -309,7 +309,8 @@ Kiwi does not know `도커`, so it parses it as the particle 도 + the adjective
 ending. The keep-filter (`NN`, `VV`, `VA`, `SL`) then retains only `크`. **Docker is
 indexed as the word "big."** That is why a Docker query returns coding-test posts about
 큰 수. `랭그래프` collapses into 그래프 the same way. Terms already in Kiwi's dictionary
-are fine, so the failure is silent and selective.
+are fine, so the failure is silent and selective. Kiwi 0.26.0 knows `랭그래프` as one noun
+but still misreads `도커`.
 
 Three independent fixes, all needed:
 
@@ -332,7 +333,7 @@ Three independent fixes, all needed:
 The second fix is the structural one: it converts a silent failure into a loud one. The
 first two alone would fix `도커` and leave the next unknown term to fail the same way.
 
-The deployed tokenizer pins Kiwi 0.23.2, the separate `kiwipiepy-model` 0.23.0 data
+The deployed tokenizer pins Kiwi 0.26.0, the separate `kiwipiepy-model` 0.26.0 data
 package, and the `cong` model; it keeps the default dictionary and disables the typo and
 Wikidata multiword dictionaries. The latter avoids a roughly 150 MiB runtime cost and
 preserves component tokens; the exact `s:` channel still covers a full surface form. The
