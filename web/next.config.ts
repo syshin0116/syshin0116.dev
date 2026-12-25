@@ -3,6 +3,7 @@ import { withBotId } from "botid/next/config";
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  experimental: { agentUpgrade: false },
   poweredByHeader: false,
   serverExternalPackages: [
     "@beoe/rehype-graphviz",
