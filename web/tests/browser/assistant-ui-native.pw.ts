@@ -585,6 +585,7 @@ test.describe.serial("native assistant-ui production journey", () => {
     await resetFixture(page)
     await page.goto("/")
     const composer = page.getByRole("textbox", { name: "AI에게 보낼 메시지" })
+    await expect(page.getByText("연결됨", { exact: true })).toBeVisible()
     await composer.fill("취소 후 후속 질문")
     await attachEvidence(page, testInfo, "busy-input")
     await page.getByRole("button", { name: "메시지 보내기" }).click()
