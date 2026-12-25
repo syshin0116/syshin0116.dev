@@ -149,6 +149,8 @@ BLOG-26에 쓸 고정 산출물은 정하지 않고 `dense-bge-m3`와 `dense-kur
 
 고정된 sentence-transformers 5.6.0과 transformers 5.14.1에서 `trust_remote_code` 없이 돌아간다. 저장소에 원격 코드 파일이 없고, 모델 카드의 예시 점수 [0.5386, 0.0152, -0.0211]이 CPU float32에서 [0.5386, 0.0148, -0.0206]으로 나온다. 카드보다 한 패치 낮은 sentence-transformers라는 경고와 `apply_yarn_scaling` 키를 모른다는 경고가 뜬다. M4 Pro CPU에서 348토큰 문서 하나를 인코딩하는 데 float32는 1.1초, 저장된 형식인 bfloat16은 7.9초가 걸려 float32로 고정했다.
 
+이 문서의 측정은 모두 위 버전에서 했다. 2026-12-25에 sentence-transformers 6.3.0, transformers 5.27.1, torch 2.16.0, numpy 2.5.5로 올리면서 글 38편과 `topic-v2` 질의 46개의 벡터를 비교했다. 다섯 모델 모두 성분 차이가 최대 2.1e-6이고 질의별 상위 10개 순위가 같았다.
+
 ## 확인하지 못한 것
 
 - 위 측정 결과 절을 제외한 한국어 점수는 모델 카드나 리더보드의 보고치다. 주제형 질의셋에서는 아직 재지 않았다.
