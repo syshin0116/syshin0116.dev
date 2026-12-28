@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
 import { join, normalize, relative, resolve, sep } from "node:path"
+import { decodeHTMLAttribute } from "entities"
 import { permalinks } from "@/lib/blog-permalinks"
 import { CONTENT_DIR } from "@/lib/content"
 import { mediaTypeForPath } from "@/lib/media"
@@ -32,10 +33,6 @@ export const DESCRIPTION_EXEMPT = new Set(["wiki/index", "wiki/log"])
 const STATIC_ROUTES = new Set(["/", "/about", "/blog", "/projects", "/login", "/feed.xml", "/robots.txt"])
 const LINK_ATTRIBUTE = /<(a|img|source|video|audio|iframe)\b[^>]*?\s(href|src)="([^"]*)"/gi
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
-
-function decodeEntities(value: string): string {
-  return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-}
 
 function decodePath(pathname: string): string | undefined {
   try {
@@ -79,7 +76,7 @@ export function unresolvedReason(url: string, site: SiteIndex): string | undefin
 export function brokenLinks(page: RenderedPage, site: SiteIndex): string[] {
   const problems: string[] = []
   for (const match of page.html.matchAll(LINK_ATTRIBUTE)) {
-    const url = decodeEntities(match[3])
+    const url = decodeHTMLAttribute(match[3])
     const reason = unresolvedReason(url, site)
     if (reason) problems.push(`${page.slug}: ${match[1].toLowerCase()} ${match[2]}="${url}" (${reason})`)
   }

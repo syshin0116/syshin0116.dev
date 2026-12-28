@@ -1,4 +1,5 @@
 import path from "node:path"
+import { decodeHTMLAttribute, escapeAttribute } from "entities"
 
 export interface RenderedLinkContext {
   /** Source path of the rendered note, without `.md` (e.g. `AI/Some Post`). */
@@ -14,14 +15,6 @@ export interface RenderedLinkContext {
 const TOKEN = /<(\/?)(a|img)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
 const ATTRIBUTE = (name: string) => new RegExp(`(\\s${name}=")([^"]*)(")`, "i")
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\/blog\/|\/api\/|\/_next\/)/i
-
-function decodeAttribute(value: string): string {
-  return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'")
-}
-
-function encodeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
-}
 
 function safeDecode(value: string): string {
   try {
@@ -105,7 +98,7 @@ export function rewriteRenderedLinks(html: string, context: RenderedLinkContext)
   return html.replace(TOKEN, (raw, closing: string, name: string, attributes: string) => {
     if (name.toLowerCase() === "img") {
       return raw.replace(ATTRIBUTE("src"), (_, before, value, after) =>
-        before + encodeAttribute(rewriteContentUrl(decodeAttribute(value), context, "img")) + after)
+        before + escapeAttribute(rewriteContentUrl(decodeHTMLAttribute(value), context, "img")) + after)
     }
     if (closing) return open.pop() ?? raw
 
@@ -116,6 +109,6 @@ export function rewriteRenderedLinks(html: string, context: RenderedLinkContext)
     }
     open.push("</a>")
     return raw.replace(ATTRIBUTE("href"), (_, before, value, after) =>
-      before + encodeAttribute(rewriteContentUrl(decodeAttribute(value), context, "a")) + after)
+      before + escapeAttribute(rewriteContentUrl(decodeHTMLAttribute(value), context, "a")) + after)
   })
 }
