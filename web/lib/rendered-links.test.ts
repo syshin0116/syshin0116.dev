@@ -78,6 +78,14 @@ describe("rewriteRenderedLinks", () => {
     }
   })
 
+  test("query separators in image and link URLs are escaped exactly once", async () => {
+    const html = await render(
+      "![badge](https://example.com/badge?style=flat&logo=python) [chart](https://example.com/chart?a=1&b=2)",
+    )
+    expect(html).toContain('src="https://example.com/badge?style=flat&amp;logo=python"')
+    expect(html).toContain('href="https://example.com/chart?a=1&amp;b=2"')
+  })
+
   test("note links to missing or out-of-tree files render as text", async () => {
     const html = await render("[d](missing.md) [e](../../../outside.md)", "AI/post")
     expect(html).not.toContain("<a")
