@@ -78,3 +78,6 @@
 - New: sse-실시간-갱신.md, durable-agent-runtime.md, agent-memory.md
 - Updated: llm-wiki.md
 - Skipped: content/AI/2026-12-26-Pots-Hermes-LangBot-비교.md (point-in-time comparison of three products; no page a reader would look up yet)
+
+## [2026-12-29 06:08 UTC] ingest | 1 new source → 1 new, 0 updated, 0 skipped
+- New: agent-session-manager.md

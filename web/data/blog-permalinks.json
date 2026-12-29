@@ -1036,5 +1036,11 @@
   },
   "wiki-agent-memory": {
     "source": "wiki/agent-memory"
+  },
+  "agent-session-manager": {
+    "source": "AI/2026-12-29-에이전트-세션-관리-도구"
+  },
+  "wiki-agent-session-manager": {
+    "source": "wiki/agent-session-manager"
   }
 }

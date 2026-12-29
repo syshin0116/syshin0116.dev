@@ -5,6 +5,7 @@
 | Page | Summary | Status | Tags | Sources | Updated |
 |------|---------|------|------|---------|---------|
 | [[agent-memory]] | 에이전트 메모리는 지난 대화와 사실을 저장해 다음 작업에 쓰는 방법이다. 최근 비교 실험에서는 원문을 두고 검색하는 방식이 메모리 구조와 맞먹거나 앞서기도 했다. 원문을 남기고, 다시 찾은 내용만 정리하고, 바뀐 사실은 대체 표시로 관리하는 순서를 권한다. | seedling | AI, agent, memory, mem0, knowledge-graph, retrieval, knowledge-management | 1 | 2026-12-26 |
+| [[agent-session-manager]] | 에이전트 세션 관리 도구는 Claude Code나 Codex를 여러 개 띄워 두고 어느 쪽이 입력을 기다리는지 보여 준다. 앱을 꺼도 세션이 남는지, 서버가 죽어도 에이전트가 계속 도는지, 상태를 화면에서 추측하는지 훅으로 받는지에 따라 도구마다 구조가 다르다. | seedling | AI, AI-Agent, Claude-Code, Codex, architecture, comparison | 1 | 2026-12-29 |
 | [[agentic-decision-workflow]] | Agentic decision workflow는 에이전트가 GitHub issue, 리서치, ADR, PR, 리뷰 댓글 반영을 자동화하되 사람은 되돌리기 어려운 선택과 trade-off 승인에 집중하는 운영 패턴이다. 실행 기록은 issue/PR에, 결정의 이유는 append-only ADR에, 현재 팀 지식은 mutable wiki에 남기는 3층 구조가 핵심이다. | budding | AI, agent, GitHub, ADR, decision-making, knowledge-base, automation, workflow, human-in-the-loop | 11 | 2026-11-15 |
 | [[ai-기초개념]] | AI 접근 방식은 규칙 기반 기호주의(Symbolism)와 뉴럴 네트워크 기반 연결주의(Connectionism)로 나뉜다. 기호주의는 1980년대 쇠락했고, 연결주의(퍼셉트론 → 딥러닝)가 현재 주류다. 데이터 분석 프로세스 표준인 CRISP-DM도 함께 정리한다. | seedling | AI, machine-learning, deep-learning, symbolism, connectionism, neural-network, crisp-dm, Data-Science | 2 | 2026-11-15 |
 | [[blog-seo]] | 블로그를 검색 엔진에 노출시키기 위한 단계별 가이드다. Google Search Console 등록(HTML 파일/메타 태그/Google Analytics 세 가지 소유권 확인 방법), sitemap 제출, robots.txt 설정을 다루며, Quartz 기반 블로그에서의 구체적인 설정 방법을 포함한다. | seedling | SEO, Google Search Console, sitemap, blog, Quartz, frontend, Search | 1 | 2026-12-25 |
@@ -52,6 +53,7 @@
 | content/AI/2026-10-05-RAG-대신-위키.md | [[rag]] |
 | content/AI/2026-12-26-pi-durable과-LangGraph-Aegra-비교.md | [[durable-agent-runtime]] |
 | content/AI/2026-12-26-개인과-팀의-지식을-쌓는-방법.md | [[agent-memory]], [[llm-wiki]] |
+| content/AI/2026-12-29-에이전트-세션-관리-도구.md | [[agent-session-manager]] |
 | content/AI/AX-Engineering/05-AI-ready-데이터의-오해와-준비-방법.md | [[rag]] |
 | content/AI/Agent 사용 RAG+Tavily.md | [[rag]] |
 | content/AI/Knowledge Graphs for RAG.md | [[rag]] |
