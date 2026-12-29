@@ -41,7 +41,6 @@ AGENT_ALLOWED_FILES = frozenset(
         "agent/corpus-policy.toml",
         "agent/src/agent/api.py",
         "agent/src/agent/nested/retriever.py",
-        "agent/skills/blog-retrieval/SKILL.md",
         "eval/pyproject.toml",
         "scripts/build_index.py",
         "content/AI/probe.md",
@@ -66,7 +65,6 @@ AGENT_EXPECTED_FILES = AGENT_ALLOWED_FILES | frozenset(
 UNRELATED_FILES = frozenset(
     {
         "agent/README.md",
-        "agent/skills/blog-retrieval/SKILL.md",
         "agent/tests/conftest.py",
         "docs/rag-restack-plan.md",
         "eval/README.md",
