@@ -161,7 +161,10 @@ Guest `run.start` carries exactly one `user` message containing plain UTF-8 text
 assistant-ui text blocks. It must reject client assistant/tool history and non-text
 content before any paid rate or spend consumption. Each accepted client message ID is
 wrapped in a server-unique checkpoint ID; public state/SSE projection restores the safe
-client ID for native assistant-ui correlation. Bodyless guest GET and cancel routes reject
+client ID for native assistant-ui correlation. State keeps each tool step as a call ID,
+tool name, and success or error, with arguments and results blanked, so the client can
+place the answer after its tools. One SSE connection may send the visitor 2 MiB and read
+16 MiB from Aegra, whose state events repeat every tool result so far. Bodyless guest GET and cancel routes reject
 any payload bytes. The root model's direct retrieval tools must equal, in this literal order,
 `keyword_search`, `semantic_search`, `metadata_filter`, `graph_traverse`, `list_posts`,
 and `read_post`; startup and graph creation must reject duplicates, reordering, or a

@@ -3,6 +3,7 @@ import { ProtocolSseTransportAdapter } from "@langchain/langgraph-sdk"
 import {
   expect,
   test,
+  type Locator,
   type Page,
   type TestInfo,
 } from "@playwright/test"
@@ -203,6 +204,34 @@ async function selectFixtureThread(
   }
 }
 
+function bottomGap(viewport: Locator): Promise<number> {
+  return viewport.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)
+}
+
+/** Open a conversation that already overflows, then send a question answered in eight tool steps. */
+async function startToolSteps(page: Page, guest: boolean): Promise<Locator> {
+  await resetFixture(page)
+  await page.goto("/")
+  await expect(page.getByText("연결됨", { exact: true })).toBeVisible()
+  const composer = page.getByRole("textbox", { name: "AI에게 보낼 메시지" })
+  await composer.fill("연속 검색 레이아웃 검증")
+  await composer.press("Enter")
+  await expect(page.getByText("레이아웃 답변 끝", { exact: true })).toBeInViewport()
+  await expect(page.getByRole("button", { name: "응답 중지" })).toBeHidden()
+  await settleChatLayout(page)
+  await page.evaluate(() => {
+    Object.assign(window, { queueSeen: false })
+    new MutationObserver(() => {
+      if (document.querySelector('[aria-label="전송 대기열"]')) Object.assign(window, { queueSeen: true })
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await composer.fill(`연속 검색 도구 단계 검증 ${guest ? "방문자" : "로그인"}`)
+  await composer.press("Enter")
+  const viewport = page.getByLabel("대화 메시지", { exact: true })
+  await expect(viewport.locator("summary", { hasText: "read_post" }).first()).toBeVisible()
+  return viewport
+}
+
 test.describe.serial("native assistant-ui production journey", () => {
   test("preserves a draft through connection setup, offline mode, and recovery", async ({ page }, testInfo) => {
     await resetFixture(page)
@@ -347,6 +376,43 @@ test.describe.serial("native assistant-ui production journey", () => {
     await expect(page.getByText("브라우저 fixture 응답이 완료되었습니다.", { exact: true })).toHaveCount(2)
     await expect(page.getByText("서브에이전트 · researcher", { exact: true })).toHaveCount(0)
     await attachEvidence(page, testInfo, "subagent-next-turn")
+  })
+
+  for (const guest of [false, true]) {
+    test(`follows tool steps without a queue flash and settles their status for a ${guest ? "guest" : "signed-in"} wire`, async ({ page }, testInfo) => {
+      const viewport = await startToolSteps(page, guest)
+      await expect(page.getByText("브라우저 fixture 응답이 완료되었습니다.", { exact: true })).toBeInViewport()
+      await expect(page.getByRole("button", { name: "응답 중지" })).toBeHidden()
+      await settleChatLayout(page)
+      await expect.poll(() => bottomGap(viewport)).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => (window as unknown as { queueSeen: boolean }).queueSeen)).toBe(false)
+      await expect(viewport.locator("summary", { hasText: "read_post" })).toHaveCount(8)
+      await expect(viewport.getByText("완료", { exact: true })).toHaveCount(8)
+      await expect(viewport.getByText("실행 중", { exact: true })).toHaveCount(0)
+      await attachEvidence(page, testInfo, `tool-steps-${guest ? "guest" : "owner"}`)
+    })
+  }
+
+  test("resumes following after a small nudge or a closed tool, and stays put after a real scroll up", async ({ page }) => {
+    const answer = page.getByText("브라우저 fixture 응답이 완료되었습니다.", { exact: true })
+    let viewport = await startToolSteps(page, false)
+    const firstTool = viewport.locator("summary", { hasText: "read_post" }).first()
+    await firstTool.click()
+    await expect(viewport.locator("details[open]")).toHaveCount(1)
+    await firstTool.click()
+    await expect(answer).toBeInViewport()
+
+    viewport = await startToolSteps(page, false)
+    await viewport.locator("summary", { hasText: "read_post" }).first().hover()
+    await page.mouse.wheel(0, -3)
+    await expect(answer).toBeInViewport()
+
+    viewport = await startToolSteps(page, false)
+    await viewport.locator("summary", { hasText: "read_post" }).first().hover()
+    await page.mouse.wheel(0, -400)
+    await expect(page.getByRole("button", { name: "응답 중지" })).toBeHidden()
+    await expect(answer).not.toBeInViewport()
+    expect(await bottomGap(viewport)).toBeGreaterThan(300)
   })
 
   test("replaces the waiting effect with streamed text and resolves blog images", async ({ page }, testInfo) => {

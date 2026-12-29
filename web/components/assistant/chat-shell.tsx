@@ -95,6 +95,7 @@ import {
 import { MarkdownText } from "./markdown-text"
 import { MAX_COMPOSER_CODE_UNITS, MAX_COMPOSER_UTF8_BYTES, useMessageQueue } from "./use-message-queue"
 import { AnswerActivity } from "./answer-activity"
+import { FollowLatest } from "./follow-latest"
 import {
   inspectionSourcesFromUnknown,
   internalSourcePath,
@@ -148,9 +149,15 @@ const ToolPart = memo(function ToolPart({
   isError,
   status,
 }: ToolCallMessagePartProps) {
-  const running =
-    status.type === "running" ||
-    status.type === "requires-action"
+  const threadRunning = useAuiState((state) => state.thread.isRunning)
+  const isLast = useAuiState((state) => state.message.isLast)
+  const interrupted = useLangChainInterrupts().length > 0
+  // A run that stops early leaves tool calls without a result. Only a live run
+  // can still be running them.
+  const unsettled =
+    (status.type === "running" || status.type === "requires-action") && isLast
+  const running = unsettled && threadRunning
+  const failed = isError || status.type === "incomplete" || (unsettled && !threadRunning)
   const argumentSummary = toolArgumentSummary(argsText)
   const resultText = toolResultText(result)
   const subagentType =
@@ -176,9 +183,11 @@ const ToolPart = memo(function ToolPart({
         <span className="text-xs font-normal text-muted-foreground">
           {running
             ? "실행 중"
-            : isError || status.type === "incomplete"
-              ? "완료하지 못함"
-              : "완료"}
+            : unsettled && interrupted
+              ? "입력 대기"
+              : failed
+                ? "완료하지 못함"
+                : "완료"}
         </span>
         <ChevronRight className="size-3.5 transition-transform motion-reduce:transition-none [[open]>&]:rotate-90" />
       </summary>
@@ -731,10 +740,10 @@ function Composer({ interrupted }: { interrupted: boolean }) {
             action={(countdown) => noticeAction(notice, countdown)}
           />
         ) : null}
-        {queue.items.length > 0 ? (
+        {queue.items.length > 0 && (running || queue.paused || !ready || interrupted) ? (
           <section aria-label="전송 대기열" className="mb-3 rounded-xl border border-border/60 bg-muted/30 p-3">
             <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <p role="status">{queue.items.length}개 대기 · {queue.paused ? "전송 일시정지" : running ? "응답 후 함께 전송" : "함께 전송 준비 중"}</p>
+              <p role="status">{queue.items.length}개 대기 · {queue.paused ? "전송 일시정지" : running ? "응답 후 함께 전송" : "연결되면 함께 전송"}</p>
               {queue.paused && !notice ? <button type="button" disabled={!ready || interrupted} onClick={queue.resume} className="underline underline-offset-4">대기 메시지 보내기</button> : null}
             </div>
             <ul className="max-h-32 overflow-y-auto">
@@ -893,10 +902,13 @@ function Composer({ interrupted }: { interrupted: boolean }) {
 
 function Conversation() {
   const isEmpty = useAuiState((state) => state.thread.isEmpty)
+  const viewportRef = useRef<HTMLDivElement>(null)
   return (
     <ThreadPrimitive.Root data-empty={isEmpty} className="chat-conversation min-h-0 min-w-0 flex-1">
       <ThreadPrimitive.ViewportProvider>
+        <FollowLatest viewportRef={viewportRef} />
         <ThreadPrimitive.Viewport
+          ref={viewportRef}
           aria-label="대화 메시지"
           className={cn(
             "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable_both-edges]",

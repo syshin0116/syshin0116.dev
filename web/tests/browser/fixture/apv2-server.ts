@@ -537,12 +537,51 @@ async function emitPublicRootStateFallback(
   if (thread) thread.status = "interrupted"
 }
 
+/**
+ * Stream one tool call per model step, as the search agent does. The guest wire
+ * keeps the steps in state but blanks the tool results.
+ */
+async function emitSearchSteps(
+  threadId: string, run: RunRow, { steps, guest }: { steps: number; guest: boolean }
+): Promise<void> {
+  const thread = state.threads.get(threadId)
+  const send = (method: string, data: JsonRecord) =>
+    emit(threadId, protocolEvent(method, [], data, undefined, run.run_id))
+  for (let step = 1; step <= steps; step += 1) {
+    const id = `step-${step}-${run.run_id}`
+    const messageId = `browser-${id}`
+    const call = { id, name: "read_post", args: {} }
+    send("messages", { event: "message-start", id: messageId, role: "ai" })
+    send("messages", {
+      event: "content-block-start", index: 0, content: { type: "tool_call_chunk", ...call, args: "" },
+    })
+    await Bun.sleep(80)
+    send("messages", {
+      event: "content-block-finish", index: 0, content: { type: "tool_call", ...call },
+    })
+    send("messages", { event: "message-finish", reason: "tool_use" })
+    send("tools", { event: "tool-started", tool_call_id: id, tool_name: "read_post", input: {} })
+    if (thread) {
+      thread.messages = [...thread.messages, { id: messageId, type: "ai", content: "", tool_calls: [call] }]
+    }
+    send("values", threadState(threadId).values as JsonRecord)
+    await Bun.sleep(120)
+    send("tools", { event: "tool-finished", tool_call_id: id, output: guest ? null : "본문" })
+    if (thread) {
+      thread.messages = [...thread.messages, { id: `result-${id}`, type: "tool", tool_call_id: id, content: guest ? "" : "본문" }]
+    }
+    send("values", threadState(threadId).values as JsonRecord)
+    await Bun.sleep(80)
+  }
+}
+
 async function emitCompletedRun(
   threadId: string,
   run: RunRow,
   delayMs = 0,
   showTools = false,
-  answerText = "브라우저 fixture 응답이 완료되었습니다."
+  answerText = "브라우저 fixture 응답이 완료되었습니다.",
+  search?: { steps: number; guest: boolean }
 ): Promise<void> {
   await waitForStreams(threadId, false)
   // Let the command acknowledgement arrive before the simulated model response.
@@ -581,6 +620,7 @@ async function emitCompletedRun(
       event: "tool-finished", tool_call_id: taskId, output: "검색 완료",
     }, undefined, run.run_id))
   }
+  if (search) await emitSearchSteps(threadId, run, search)
   if (delayMs) await Bun.sleep(delayMs)
   const answerId = `browser-answer-${run.run_id}`
   for (const [index, event] of messageEvents(run.run_id, answerText, answerId).entries()) {
@@ -946,7 +986,8 @@ const server = Bun.serve({
             : serialized.includes("레이아웃 검증")
               ? Array.from({ length: 24 }, (_, index) => `레이아웃 문단 ${index + 1}`).join("\n\n") +
                 "\n\n| 검색 방법 | 측정값 |\n| --- | --- |\n| " + "retrieval_".repeat(40) + " | 0.82 |\n\n레이아웃 답변 끝"
-              : undefined).catch((error: unknown) => {
+              : undefined, serialized.includes("도구 단계 검증")
+            ? { steps: 8, guest: serialized.includes("방문자") } : undefined).catch((error: unknown) => {
             state.errors.push(error instanceof Error ? error.message : "search failed")
           })
         } else if (serialized.includes("취소")) {
