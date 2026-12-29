@@ -11,8 +11,6 @@ agent/**
 !agent/corpus-policy.toml
 !agent/src/
 !agent/src/**
-!agent/skills/
-!agent/skills/**
 
 # uv must see every workspace member manifest, but no evaluation source or results.
 !eval/

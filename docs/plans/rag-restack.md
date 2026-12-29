@@ -9,7 +9,7 @@ when_to_read: >
   or when deciding what comes next.
 tags: [plan, aegra, assistant-ui, deepagents, retrieval, evaluation, deploy]
 status: draft
-updated: "2026-10-25"
+updated: "2026-12-29"
 owners: ["@syshin0116"]
 refs:
   - ../adr/0008-chatbot-is-a-rag-evaluation-testbed.md
@@ -149,8 +149,6 @@ scripts/
 └── verify_*.py / validate_*.py    # protocol, governance, release, and delivery gates
 agent/
 ├── pyproject.toml
-├── skills/
-│   └── blog-retrieval/SKILL.md    # one mounted workflow skill
 ├── .index/                        # GENERATED, gitignored, image input only
 │   ├── posts/
 │   ├── catalog.json
@@ -538,8 +536,9 @@ gate**. Add a macro gate only with owner-reviewed `topic-smoke-v1` in P4.
 - **No content backend route.** `ls`/`glob`/`grep`/`read_file` are in the compiled ToolNode
   **unconditionally**, whatever you pass as `tools=` - they are only dangerous if a backend
   route points them at content. Deleting the `/blog/` route removes the leak class.
-- **Mount `/skills/`** on a read-only FilesystemBackend and pass `skills=["/skills/"]`.
-  The legacy absolute host path went through `SkillsMiddleware`, missed every backend
+- **Mount `/skills/`** (removed 2026-12-29: every blog question needed the one skill, so its
+  rules moved into the prompt and tool descriptions) on a read-only
+  FilesystemBackend and pass `skills=["/skills/"]`. The legacy absolute host path went through `SkillsMiddleware`, missed every backend
   route, and fell through to `StateBackend`. The mounted route now loads the consolidated
   workflow skill with zero warnings.
 - **Collapse six SKILL.md files into one workflow skill.** Six files each restating one
@@ -841,9 +840,7 @@ the bounded code interpreter.
   genuinely novel decompositions. The main agent chooses at runtime whether and how to
   delegate through `task`.
 - Subagents are stateless. Every dispatch must contain the complete question, allowed
-  corpus/method scope, expected output schema, and stopping condition. Custom subagents
-  receive their fixed skill preloaded through child `SkillsMiddleware`; they do not
-  inherit the main agent's skills or spend a model tool call loading it.
+  corpus/method scope, expected output schema, and stopping condition.
 - Give specialists the smallest tool set they need. They return evidence and ranked IDs;
   only the main agent writes the final visitor-facing answer.
 - Add an atomic `RunBudget` outside the model loop. Reserve before every model, tool, and

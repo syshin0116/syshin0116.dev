@@ -488,8 +488,9 @@ async def test_published_semantic_top10_answer_fits_both_guest_ledgers(
     # citation sentence 137. The post revisions lengthened the captured
     # top-10 result by 97 (2026-12-23) and 392 (2026-12-26), and the four posts added
     # on 2026-12-26 changed which posts rank in it, which shortened it by 645.
+    # Cutting the guest prompt and tool descriptions on 2026-12-29 removed 1_023.
     assert len(observed_reservations) == 1
-    assert 12_560 <= observed_reservations[0] <= 12_885
+    assert 11_537 <= observed_reservations[0] <= 11_862
     assert observed_reservations == ledger_reservations
     assert sum(observed_reservations) < 64_000
     assert snapshot.charged_tokens == 2_564
@@ -555,9 +556,10 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
     # The last two also carry the 97 and 392 tokens the 2026-12-23 and 2026-12-26 post
     # revisions added to results, and the last one 1_816 for the longer LangGraph post.
     # The four posts added on 2026-12-26 changed the top-10 and took 645 off the last two.
+    # The 2026-12-29 prompt and tool description cut took 1_023 off all three.
     for reservation, (minimum, maximum) in zip(
         observed_reservations,
-        ((7_091, 7_416), (12_560, 12_885), (19_626, 19_951)),
+        ((6_068, 6_393), (11_537, 11_862), (18_603, 18_928)),
         strict=True,
     ):
         assert minimum <= reservation <= maximum
@@ -576,12 +578,12 @@ async def test_published_semantic_then_read_post_is_cumulatively_admitted(
 # 23_282/23_358 once tool results carry a post URL. Both include the 186 tokens
 # that langchain-openai 1.8's explicit `"strict": false` tool field adds, and the
 # 230 of read_post's `offset` argument, 288 of guest prompt guidance, and 137 of
-# [wiki] citation guidance. The
-# read-post case is one 8 KiB page, so it reserves 8_192 fewer than the 16 KiB
+# [wiki] citation guidance, less the 1_023 cut from the prompt and tool
+# descriptions on 2026-12-29. The read-post case is one 8 KiB page, so it reserves 8_192 fewer than the 16 KiB
 # read it replaced.
 @pytest.mark.parametrize(
     ("attack", "exact_input", "minimum_reservation", "maximum_reservation"),
-    [("user", 16_000, 23_291, 23_691), ("read-post", 8_000, 15_499, 15_899)],
+    [("user", 16_000, 22_268, 22_668), ("read-post", 8_000, 14_476, 14_876)],
 )
 async def test_16_kib_guest_input_is_admitted_within_the_actual_token_cap(
     monkeypatch: pytest.MonkeyPatch,

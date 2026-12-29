@@ -212,7 +212,7 @@ def keyword_search(
     top_k: int = 10,
     runtime: ToolRuntime = None,  # type: ignore[assignment]
 ) -> str:
-    """Rank published posts by literal substring occurrence count.
+    """Find posts containing an exact name, error text, or phrase, ranked by count.
 
     Args:
         query: A literal keyword or phrase. Regular expressions are not accepted.
@@ -244,7 +244,7 @@ def semantic_search(
     top_k: int = 10,
     runtime: ToolRuntime = None,  # type: ignore[assignment]
 ) -> str:
-    """Rank published posts with the configured registry retriever (BM25 by default).
+    """Rank posts for a natural-language query.
 
     Args:
         query: The natural-language retrieval query.
@@ -302,7 +302,9 @@ def metadata_filter(
 
 @tool
 def graph_traverse(slug: str, depth: int = 1) -> str:
-    """Find related published posts through the built-time wikilink graph.
+    """Find posts linked to a known post by the author's wikilinks.
+
+    Few posts have wikilinks, so an empty result does not mean nothing is related.
 
     Args:
         slug: An exact path, title, or unique filename stem.
@@ -351,7 +353,7 @@ def read_post(path: str, offset: int = 0) -> str:
     A longer post ends the page with the offset to continue from.
 
     Args:
-        path: Canonical content-relative Markdown path returned by another tool.
+        path: The exact path from a tool result, including `.md`.
         offset: Body character offset to start from; 0 reads from the beginning.
     """
 

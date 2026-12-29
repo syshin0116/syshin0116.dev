@@ -25,7 +25,6 @@ RUN test -n "${VCS_REF}" \
       --no-install-project
 
 COPY agent/src ./agent/src
-COPY agent/skills ./agent/skills
 COPY agent/bm25-policy.toml agent/corpus-policy.toml ./agent/
 RUN uv sync \
       --frozen \
@@ -60,7 +59,6 @@ WORKDIR /app
 COPY --from=builder --chown=10001:10001 /opt/agent-venv /opt/agent-venv
 COPY --chown=10001:10001 aegra.json ./aegra.json
 COPY --chown=10001:10001 agent/src ./agent/src
-COPY --chown=10001:10001 agent/skills ./agent/skills
 COPY --from=builder --chown=10001:10001 /app/agent/.index ./agent/.index
 
 USER 10001:10001

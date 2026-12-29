@@ -9,7 +9,7 @@ when_to_read: >
 tags: [runbook, web, botid, anonymous, assistant-ui, vercel]
 status: stable
 date: "2026-07-28"
-updated: "2026-12-17"
+updated: "2026-12-29"
 owners: ["@syshin0116"]
 refs:
   - ../adr/0005-adopt-assistant-ui.md
@@ -168,9 +168,7 @@ and `read_post`; startup and graph creation must reject duplicates, reordering, 
 seventh direct retrieval tool. Canonical guests additionally receive the native `task`
 tool for the existing server-declared specialists. The guest root mounts no skill,
 filesystem, persistent memory, todo, or QuickJS capability; children are stateless,
-read-only, depth one, and cannot delegate. Their fixed server-owned retrieval skill is
-preloaded through child `SkillsMiddleware` without a separate model tool call. Task calls
-share up to eight model calls,
+read-only, depth one, and cannot delegate. Task calls share up to eight model calls,
 64,000-token, 45-second, rate, concurrency, and daily spend ceilings, with 768 output
 tokens per call. The guest prompt targets a complete final answer within 600 output tokens.
 OpenAI responses that are not explicitly complete fail closed instead of exposing a

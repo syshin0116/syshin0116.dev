@@ -188,7 +188,7 @@ def test_read_post_pages_through_a_wiki_page_with_many_sources(
 def test_system_prompts_allow_citing_a_wiki_page_without_source_posts(
     prompt: str,
 ) -> None:
-    text = " ".join(prompt.split())
+    text = " ".join(prompt.split()).lower()
 
     assert "cite and link the source posts" in text
     assert "wiki page itself" in text

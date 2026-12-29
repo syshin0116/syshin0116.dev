@@ -13,7 +13,6 @@ from threading import Barrier, BrokenBarrierError, Lock
 from types import SimpleNamespace
 
 import pytest
-from deepagents.backends import FilesystemBackend
 from langgraph.prebuilt import ToolRuntime
 
 from agent import tools
@@ -158,8 +157,7 @@ def configured_runtime(
 def test_generic_filesystem_has_no_blog_content_route() -> None:
     backend = _build_backend()
 
-    assert set(backend.routes) == {"/memories/", "/skills/"}
-    assert isinstance(backend.routes["/skills/"], FilesystemBackend)
+    assert set(backend.routes) == {"/memories/"}
     assert "/blog/" not in backend.routes
 
 
