@@ -312,6 +312,11 @@ def extract_trajectory(
     output_tokens = 0
     retrieved: set[str] = set()
     read: set[str] = set()
+    completed = {
+        message.tool_call_id
+        for message in messages
+        if isinstance(message, ToolMessage) and message.status != "error"
+    }
     for message in messages:
         if isinstance(message, AIMessage):
             model_calls += 1
@@ -322,7 +327,11 @@ def extract_trajectory(
                 args = call.get("args") or {}
                 tool_calls.append(ToolCall(name=call["name"], args=args))
                 path = args.get("path")
-                if call["name"] == "read_post" and path in known_doc_ids:
+                if (
+                    call["name"] == "read_post"
+                    and call["id"] in completed
+                    and path in known_doc_ids
+                ):
                     read.add(path)
         elif isinstance(message, ToolMessage):
             retrieved.update(
@@ -442,9 +451,11 @@ async def run_trajectory_evaluation(
 ) -> tuple[RunSummary, tuple[ItemResult, ...]]:
     if arm not in ARMS:
         raise TrajectoryError(f"arm must be one of {sorted(ARMS)}")
+    if limit is not None and limit < 1:
+        raise TrajectoryError("limit must be positive")
     known = published_doc_ids(runtime)
     url_to_doc_id = {_url_key(url_for(doc_id)): doc_id for doc_id in known}
-    items = dataset.items[:limit] if limit else dataset.items
+    items = dataset.items[:limit]
     expected_by_item = {
         item.query_id: resolve_expected(item, runtime) for item in items
     }
@@ -567,7 +578,11 @@ def production_graph_runner() -> GraphRunner:
         )
         recorder = RunRecorder()
         config = {
-            "configurable": {"thread_id": str(uuid.uuid4())},
+            "configurable": {
+                "thread_id": str(uuid.uuid4()),
+                # The memory backend scopes files by this identity.
+                "langgraph_auth_user": user,
+            },
             "callbacks": [recorder],
         }
         delegates = arm == "guest" or dynamic_subagents_allowed(runtime)

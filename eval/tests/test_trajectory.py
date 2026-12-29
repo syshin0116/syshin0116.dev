@@ -325,3 +325,41 @@ def test_recorder_counts_the_tools_and_tokens_of_a_delegated_agent():
     assert trajectory.input_tokens == 330
     assert trajectory.read_doc_ids == known
     assert trajectory.final_text == "[AI/mid.md] answer"
+
+
+def test_a_failed_read_is_not_credited():
+    known = frozenset({"AI/mid.md", "Dev/old.md"})
+    messages = [
+        AIMessage(
+            "",
+            tool_calls=[
+                {"name": "read_post", "args": {"path": "AI/mid.md"}, "id": "1"},
+                {"name": "read_post", "args": {"path": "Dev/old.md"}, "id": "2"},
+            ],
+        ),
+        ToolMessage("invalid offset", tool_call_id="1", status="error"),
+    ]
+
+    trajectory = extract_trajectory(messages, url_to_doc_id={}, known_doc_ids=known)
+
+    assert len(trajectory.tool_calls) == 2
+    assert trajectory.read_doc_ids == frozenset()
+    assert trajectory.retrieved_doc_ids == frozenset()
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_a_nonpositive_limit_stops_before_any_run(limit):
+    async def run_graph(arm, query):
+        raise AssertionError("no paid run may start")
+
+    with pytest.raises(TrajectoryError, match="limit"):
+        asyncio.run(
+            run_trajectory_evaluation(
+                parse_trajectory_set(_item()),
+                arm="guest",
+                runtime=FakeRuntime(),
+                run_graph=run_graph,
+                url_for=url_for,
+                limit=limit,
+            )
+        )
