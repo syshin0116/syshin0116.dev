@@ -20,18 +20,14 @@ from aegra_api.services.langgraph_service import (
     LangGraphService,
     create_run_config,
 )
-from deepagents import FilesystemPermission
 from deepagents.backends import (
     CompositeBackend,
-    FilesystemBackend,
     StateBackend,
     StoreBackend,
 )
-from deepagents.middleware.skills import SkillsMiddleware
 from deepagents.profiles.harness.harness_profiles import (
     _harness_profile_for_model,
 )
-from langchain.agents.middleware.todo import WRITE_TODOS_SYSTEM_PROMPT
 from langchain_core.language_models.fake_chat_models import (
     FakeMessagesListChatModel,
 )
@@ -53,14 +49,12 @@ from agent.capabilities.budget import (
 )
 from agent.capabilities.quickjs import (
     QUICKJS_RESULT_SCHEMA,
-    QUICKJS_SYSTEM_PROMPT,
     QUICKJS_TOOL_NAME,
     BoundedQuickJSMiddleware,
 )
 from agent.capabilities.subagents import (
     BOUNDED_TASK_TOOL_DESCRIPTION,
     SUBAGENT_NAMES,
-    SUBAGENT_ROOT_PROMPT,
 )
 from agent.capabilities.token_counting import (
     OPENAI_API_BASE_URL,
@@ -87,7 +81,6 @@ from agent.graph import (
     _bounded_model,
     _build_backend,
     _disable_general_purpose_subagent,
-    _filesystem_permissions,
     _memory_namespace,
     _normalized_guest_model_spec,
     _normalized_model_spec,
@@ -100,6 +93,7 @@ from agent.guest_budget import (
     minimum_guest_run_reservation_micro_usd,
 )
 from agent.inspection import InspectionEventTransformer
+from agent.prompts import GUEST_SYSTEM_PROMPT, SYSTEM_PROMPT, render_system_prompt
 from agent.run_liveness import GuestExecutionFenceUnavailableError
 from agent.tools import TOOLS, keyword_search
 
@@ -887,7 +881,7 @@ def test_prebuilt_production_model_resolves_fail_closed_harness_profile(monkeypa
     assert profile.general_purpose_subagent.enabled is False
     assert "SummarizationMiddleware" in profile.excluded_middleware
     assert profile.excluded_tools == frozenset({"delete"})
-    assert profile.tool_description_overrides == {"task": BOUNDED_TASK_TOOL_DESCRIPTION}
+    assert profile.tool_description_overrides["task"] == BOUNDED_TASK_TOOL_DESCRIPTION
 
 
 def test_repeated_injected_anthropic_graph_creation_registers_provider_profile_once(
@@ -1021,7 +1015,7 @@ async def test_owner_default_luna_preserves_dynamic_subagents_and_quickjs_topolo
     bound_tools = model.bound_tool_names[0]
     assert {"task", "write_todos", QUICKJS_TOOL_NAME} <= bound_tools
     task_tool = compiled.nodes["tools"].bound._tools_by_name["task"]
-    assert "shared run budget" in task_tool.description
+    assert "same run budget" in task_tool.description
     assert all(f"- {name}:" in task_tool.description for name in SUBAGENT_NAMES)
     snapshot = budget.finalize()
     assert snapshot.provider_usage_complete is True
@@ -1258,17 +1252,9 @@ def test_guest_and_owner_graphs_route_distinct_server_owned_counters(monkeypatch
     assert owner_middleware._root_tool_allowlist is None
     assert guest_middleware._input_token_count_preparer is None
     assert owner_middleware._input_token_count_preparer is None
-    guest_skills, owner_skills = (
-        next(m for m in call["middleware"] if isinstance(m, SkillsMiddleware))
-        for call in captured
-    )
-    assert guest_skills.sources == []
-    assert owner_skills.sources == ["/skills/"]
-    guest_prompt = captured[0]["system_prompt"]
-    assert "semantic_search" in guest_prompt
-    assert "keyword_search" in guest_prompt
-    assert "no mounted skill" in guest_prompt
-    assert "Use the mounted blog-retrieval skill" not in guest_prompt
+    guest_prompt, owner_prompt = (call["system_prompt"] for call in captured)
+    assert "600 output tokens" in guest_prompt
+    assert "600 output tokens" not in owner_prompt
 
 
 def test_real_openai_guest_graph_wires_atomic_count_preparation(monkeypatch):
@@ -1471,9 +1457,7 @@ async def test_runtime_without_owner_permission_hides_task_and_delegation_prompt
     assert QUICKJS_TOOL_NAME not in model.bound_tool_names[0]
     assert len(root_prompts) == 1
     prompt_text = str(root_prompts[0])
-    assert SUBAGENT_ROOT_PROMPT.strip() not in prompt_text
     assert all(name not in prompt_text for name in SUBAGENT_NAMES)
-    assert QUICKJS_SYSTEM_PROMPT.strip() not in prompt_text
     assert budget.snapshot().model_calls == 1
 
 
@@ -1505,8 +1489,8 @@ async def test_canonical_guest_runtime_forces_low_budget_and_no_paid_capabilitie
         for block in model.invoked_messages[0][0].content_blocks
         if block["type"] == "text"
     )
-    assert WRITE_TODOS_SYSTEM_PROMPT not in guest_system_text
-    assert "within 600 output tokens" in guest_system_text
+    assert guest_system_text.strip() == render_system_prompt(GUEST_SYSTEM_PROMPT)
+    assert "600 output tokens" in guest_system_text
     assert re.search(
         r"Current date \(Asia/Seoul\): \d{4}-\d{2}-\d{2}", guest_system_text
     )
@@ -2237,12 +2221,11 @@ async def test_exact_counter_sees_the_token_affecting_payload_delivered_to_model
         for block in counted.system_message.content_blocks
         if block["type"] == "text"
     )
-    assert WRITE_TODOS_SYSTEM_PROMPT in owner_system_text
-    assert owner_system_text.count("## Skills System") == 1
+    # Middleware must not append its own usage guides to the prompt.
+    assert owner_system_text.strip() == render_system_prompt(SYSTEM_PROMPT)
     assert re.search(
         r"Current date \(Asia/Seoul\): \d{4}-\d{2}-\d{2}", owner_system_text
     )
-    assert "blog-retrieval" in owner_system_text
     task_tools = [
         tool
         for tool in counted.tools
@@ -2255,8 +2238,7 @@ async def test_exact_counter_sees_the_token_affecting_payload_delivered_to_model
         else task_tools[0].description
     )
     assert isinstance(task_description, str)
-    assert "shared run budget" in task_description
-    assert "limits task dispatch count" in task_description
+    assert "same run budget" in task_description
     assert all(f"- {name}:" in task_description for name in SUBAGENT_NAMES)
 
 
@@ -2437,10 +2419,7 @@ async def test_server_capability_axes_have_exact_prompt_and_tool_order(
         for block in counted.system_message.content_blocks
         if block["type"] == "text"
     )
-    root_prompt = SUBAGENT_ROOT_PROMPT.strip()
-    quickjs_prompt = QUICKJS_SYSTEM_PROMPT.strip()
-    assert (root_prompt in system_text) is subagents_enabled
-    assert (quickjs_prompt in system_text) is quickjs_enabled
+    assert system_text.strip() == render_system_prompt(SYSTEM_PROMPT)
     if subagents_enabled:
         task_tools = [
             tool
@@ -2455,13 +2434,9 @@ async def test_server_capability_axes_have_exact_prompt_and_tool_order(
         )
         assert isinstance(task_description, str)
         assert all(f"- {name}:" in task_description for name in SUBAGENT_NAMES)
-        assert "shared run budget" in task_description
-        assert "limits task dispatch count" in task_description
+        assert "same run budget" in task_description
         assert "Question:" in task_description
         assert "Stopping condition:" in task_description
-        assert system_text.count(root_prompt) == 1
-    if quickjs_enabled:
-        assert system_text.count(quickjs_prompt) == 1
 
 
 async def test_experiment_subagent_allowlist_rejects_other_specialists_before_reservation():
@@ -2542,7 +2517,7 @@ Stop after one verdict.
         else task_tools[0].description
     )
     assert isinstance(task_description, str)
-    assert "shared run budget" in task_description
+    assert "same run budget" in task_description
     assert "Question:" in task_description
     assert "Stopping condition:" in task_description
     assert "- evidence-checker:" in task_description
@@ -3026,8 +3001,7 @@ def test_backend_uses_instances_for_all_routes():
     assert not callable(backend)
     assert isinstance(backend.default, StateBackend)
     assert isinstance(backend.routes["/memories/"], StoreBackend)
-    assert isinstance(backend.routes["/skills/"], FilesystemBackend)
-    assert set(backend.routes) == {"/memories/", "/skills/"}
+    assert set(backend.routes) == {"/memories/"}
 
 
 def test_guest_backend_has_ephemeral_thread_files_and_no_persistent_memory():
@@ -3035,33 +3009,7 @@ def test_guest_backend_has_ephemeral_thread_files_and_no_persistent_memory():
 
     assert isinstance(backend, CompositeBackend)
     assert isinstance(backend.default, StateBackend)
-    assert isinstance(backend.routes["/skills/"], FilesystemBackend)
-    assert set(backend.routes) == {"/skills/"}
-
-
-def test_skills_are_the_only_host_filesystem_route_and_are_write_denied():
-    permissions = _filesystem_permissions()
-
-    assert permissions == [
-        FilesystemPermission(
-            operations=["write"],
-            paths=["/skills", "/skills/**"],
-            mode="deny",
-        )
-    ]
-
-
-def test_single_blog_workflow_skill_loads_without_warnings(caplog):
-    middleware = SkillsMiddleware(backend=_build_backend(), sources=["/skills/"])
-
-    update = middleware.before_agent({}, Runtime(), {})
-
-    assert update is not None
-    assert update.get("skills_load_errors", []) == []
-    assert [(skill["name"], skill["path"]) for skill in update["skills_metadata"]] == [
-        ("blog-retrieval", "/skills/blog-retrieval/SKILL.md")
-    ]
-    assert not caplog.records
+    assert backend.routes == {}
 
 
 def test_expected_blog_tools_are_registered():
@@ -3140,8 +3088,6 @@ def test_guests_keep_their_own_far_lower_ceiling() -> None:
 
 def test_system_prompts_render_the_site_date_instead_of_a_placeholder():
     from datetime import UTC, datetime
-
-    from agent.prompts import GUEST_SYSTEM_PROMPT, SYSTEM_PROMPT, render_system_prompt
 
     # 15:30 UTC is already the next day in Seoul.
     now = datetime(2026, 12, 17, 15, 30, tzinfo=UTC)

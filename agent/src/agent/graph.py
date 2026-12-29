@@ -12,11 +12,9 @@ import threading
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 from deepagents import (
-    FilesystemPermission,
     GeneralPurposeSubagentProfile,
     HarnessProfile,
     create_deep_agent,
@@ -24,13 +22,11 @@ from deepagents import (
 )
 from deepagents.backends import (
     CompositeBackend,
-    FilesystemBackend,
     StateBackend,
     StoreBackend,
 )
 from deepagents.backends.protocol import WriteResult
 from deepagents.backends.utils import create_file_data
-from deepagents.middleware.skills import SkillsMiddleware
 from langchain.agents.middleware import TodoListMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
@@ -58,7 +54,6 @@ from agent.capabilities.quickjs import (
 from agent.capabilities.subagents import (
     BOUNDED_TASK_TOOL_DESCRIPTION,
     SUBAGENT_NAMES,
-    SUBAGENT_ROOT_PROMPT,
     build_subagents,
     dynamic_subagents_allowed,
     validate_capability_config,
@@ -154,8 +149,26 @@ _OWNER_OPENAI_MODEL_CONTRACT = _owner_openai_model_contract(DEFAULT_MODEL)
 _OWNER_OPENAI_INPUT_TOKEN_COUNTER = _owner_openai_input_token_counter(DEFAULT_MODEL)
 _OWNER_OPENAI_INPUT_TOKEN_PREPARER = _owner_openai_input_token_preparer(DEFAULT_MODEL)
 _MODEL_SPEC = re.compile(r"^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+# The library defaults spend about 3,000 tokens on usage guides for these tools.
+WRITE_TODOS_DESCRIPTION = """\
+Track the steps of a long task. Each call replaces the whole list.
+
+Known pitfalls:
+- The list is not an answer. Finish with a message that answers the user.
+"""
+_FILE_TOOL_DESCRIPTIONS = {
+    "ls": "List a directory.",
+    "read_file": "Read a file. The leading `@@ ... @@` line is not file content.",
+    "write_file": "Create a file or replace all of it.",
+    "edit_file": "Replace exact text in a file you have read.",
+    "glob": "Find files by glob pattern. `*.md` matches at any depth.",
+    "grep": "Search files for literal text, not a regular expression.",
+}
 NO_GENERAL_PURPOSE_SUBAGENT = HarnessProfile(
-    tool_description_overrides={"task": BOUNDED_TASK_TOOL_DESCRIPTION},
+    tool_description_overrides={
+        **_FILE_TOOL_DESCRIPTIONS,
+        "task": BOUNDED_TASK_TOOL_DESCRIPTION,
+    },
     excluded_tools=frozenset({"delete"}),
     general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False),
     # This middleware performs its own provider call outside user middleware,
@@ -240,9 +253,6 @@ GUEST_ROOT_TOOL_NAMES = frozenset(
         "read_post",
     }
 )
-
-AGENT_DIR = Path(__file__).resolve().parent.parent.parent  # agent/
-SKILLS_DIR = str(AGENT_DIR / "skills")
 
 
 def _memory_namespace(runtime: Runtime[Any]) -> tuple[str, str, str]:
@@ -419,26 +429,11 @@ def _build_backend(*, persistent_memory: bool = True) -> CompositeBackend:
 
     /            -> StateBackend (ephemeral working files per thread)
     /memories/   -> StoreBackend (persistent cross-thread memory)
-    /skills/     -> read-only Deep Agents skills
     """
-    routes = {
-        "/skills/": FilesystemBackend(root_dir=SKILLS_DIR, virtual_mode=True),
-    }
+    routes = {}
     if persistent_memory:
         routes["/memories/"] = CreateOnlyStoreBackend(namespace=_memory_namespace)
     return CompositeBackend(default=StateBackend(), routes=routes)
-
-
-def _filesystem_permissions() -> list[FilesystemPermission]:
-    """Keep mounted skills read-only while leaving thread and memory files writable."""
-
-    return [
-        FilesystemPermission(
-            operations=["write"],
-            paths=["/skills", "/skills/**"],
-            mode="deny",
-        )
-    ]
 
 
 def _validate_guest_root_tool_contract() -> None:
@@ -803,17 +798,11 @@ def create_graph(
     system_prompt = render_system_prompt(
         GUEST_SYSTEM_PROMPT if is_guest else SYSTEM_PROMPT
     )
-    if allow_subagents:
-        system_prompt = f"{system_prompt}\n\n{SUBAGENT_ROOT_PROMPT}"
-    todo_middleware = (
-        TodoListMiddleware(system_prompt="") if is_guest else TodoListMiddleware()
+    todo_middleware = TodoListMiddleware(
+        system_prompt="", tool_description=WRITE_TODOS_DESCRIPTION
     )
 
     backend = _build_backend(persistent_memory=not is_guest)
-    skills_middleware = SkillsMiddleware(
-        backend=backend,
-        sources=[] if is_guest else ["/skills/"],
-    )
 
     compiled = create_deep_agent(
         model=selected_model,
@@ -822,7 +811,6 @@ def create_graph(
         middleware=[
             todo_middleware,
             quickjs_middleware,
-            skills_middleware,
             RunBudgetMiddleware(
                 run_budget,
                 depth=0,
@@ -836,7 +824,6 @@ def create_graph(
                 allow_quickjs=allow_quickjs,
                 root_tool_allowlist=effective_root_tool_allowlist,
                 root_tool_denylist=ROOT_TOOL_DENYLIST,
-                skills=skills_middleware,
             ),
         ],
         subagents=build_subagents(
@@ -849,7 +836,6 @@ def create_graph(
             allowed_subagents=selected_subagents,
         ),
         backend=backend,
-        permissions=_filesystem_permissions(),
     )
     return compiled.copy(
         update={

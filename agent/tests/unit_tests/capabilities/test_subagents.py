@@ -15,11 +15,10 @@ from langgraph.store.memory import InMemoryStore
 from pydantic import Field
 
 from agent.capabilities.budget import DEFAULT_RUN_BUDGET_POLICY, RunBudget
-from agent.capabilities.quickjs import QUICKJS_SYSTEM_PROMPT, BoundedQuickJSMiddleware
+from agent.capabilities.quickjs import BoundedQuickJSMiddleware
 from agent.capabilities.subagents import (
     BOUNDED_TASK_TOOL_DESCRIPTION,
     SUBAGENT_NAMES,
-    SUBAGENT_SKILLS,
     build_subagents,
     dynamic_subagents_allowed,
     validate_capability_config,
@@ -120,7 +119,6 @@ async def test_compiled_subagents_enforce_real_state_and_backend_isolation():
         "general-purpose",
     ]
     assert {spec["name"] for spec in specs} == SUBAGENT_NAMES
-    assert SUBAGENT_SKILLS == ("/blog-retrieval/SKILL.md",)
 
     for spec in specs:
         assert set(spec) == {"name", "description", "runnable"}
@@ -178,14 +176,7 @@ async def test_compiled_subagents_enforce_real_state_and_backend_isolation():
             for block in request.system_message.content_blocks
             if block["type"] == "text"
         )
-        normalized_system_text = " ".join(system_text.split())
-        assert "Exactly one server-owned skill" in system_text
-        assert "complete instructions are already loaded" in normalized_system_text
-        assert "/blog-retrieval/SKILL.md" in system_text
-        assert "Start with `semantic_search(query, top_k)`" in system_text
-        assert "The tools read one generated, checksum-verified snapshot" in system_text
-        assert "read_blog_retrieval_skill" not in tool_names
-        assert QUICKJS_SYSTEM_PROMPT.strip() not in system_text
+        assert "Known pitfalls:" in system_text
         assert "QuickJS" not in system_text
         assert "tools.eval" not in system_text
         assert "task()" not in system_text
@@ -207,9 +198,7 @@ def test_eval_inventory_compiles_only_the_evidence_checker():
 
 def test_bounded_task_description_preserves_native_inventory_and_budget_hooks():
     assert "{available_agents}" in BOUNDED_TASK_TOOL_DESCRIPTION
-    assert "Launch an ephemeral subagent" in BOUNDED_TASK_TOOL_DESCRIPTION
-    assert "shared run budget" in BOUNDED_TASK_TOOL_DESCRIPTION
-    assert "limits task dispatch count" in BOUNDED_TASK_TOOL_DESCRIPTION
+    assert "same run budget" in BOUNDED_TASK_TOOL_DESCRIPTION
     for heading in (
         "Question:",
         "Allowed corpus/method scope:",

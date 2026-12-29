@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 
 from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain.tools import ToolRuntime
-from langchain_core.messages import SystemMessage, ToolMessage
+from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from langchain_quickjs import CodeInterpreterMiddleware
 from langgraph_sdk.runtime import ServerRuntime
@@ -78,26 +78,18 @@ _ALLOWED_STATUSES = frozenset(
     }
 )
 
-QUICKJS_SYSTEM_PROMPT = f"""\
-### Bounded JavaScript data transforms
+QUICKJS_TOOL_DESCRIPTION = """\
+Run JavaScript on data you already have. The value of the last expression is the result.
 
-`{QUICKJS_TOOL_NAME}` runs JavaScript asynchronously in a fresh, isolated QuickJS-WASM
-context. Use it only when code materially helps transform already-retrieved pure data:
-ranked-list comparison, metrics, table transforms, or citation validation. Do not use it
-for ordinary prose.
+Known pitfalls:
+- Nothing persists between calls.
+- There is no filesystem, network, clock, or randomness.
+"""
 
-- No state persists across calls.
-- No filesystem, environment, network, module loader, console, Python/host callable,
-  LangChain tool, or subagent/task bridge is available.
-- Use only deterministic JavaScript pure-data built-ins such as arrays, objects,
-  strings, deterministic Math functions, and JSON. Host time and entropy are
-  unavailable: Date, performance, crypto, Temporal, Math.random, weak references, and
-  finalizers cannot be used or redefined.
-- Source is capped at {QUICKJS_MAX_SOURCE_BYTES} UTF-8 bytes and serialized output at
-  {QUICKJS_MAX_OUTPUT_BYTES} UTF-8 bytes.
-- Each call has a {QUICKJS_TIMEOUT_SECONDS:.1f}s native execution deadline, a
-  {QUICKJS_MEMORY_LIMIT_BYTES // (1024 * 1024)} MiB heap ceiling, and a
-  {QUICKJS_STACK_LIMIT_BYTES // 1024} KiB stack ceiling.
+QUICKJS_SUBAGENT_TOOL_DESCRIPTION = f"""\
+{QUICKJS_TOOL_DESCRIPTION}- `await task({{description, subagentType, label}})` runs one specialist and returns text.
+  Write `description` as the `task` tool specifies. Use Promise.all for independent tasks,
+  at most two at a time. `responseSchema` is rejected.
 """
 
 
@@ -247,16 +239,6 @@ def _without_quickjs(request: ModelRequest[Any]) -> ModelRequest[Any]:
     )
 
 
-def _append_system_prompt(
-    system_message: SystemMessage | None,
-    prompt: str,
-) -> SystemMessage:
-    if system_message is None:
-        return SystemMessage(content=prompt)
-    blocks = [*system_message.content_blocks, {"type": "text", "text": prompt}]
-    return system_message.model_copy(update={"content": blocks})
-
-
 class BoundedQuickJSMiddleware(CodeInterpreterMiddleware):
     """Native CodeInterpreterMiddleware with an async-only, fail-closed surface."""
 
@@ -334,7 +316,11 @@ class BoundedQuickJSMiddleware(CodeInterpreterMiddleware):
         self.tools = [
             StructuredTool.from_function(
                 name=native_tool.name,
-                description=native_tool.description,
+                description=(
+                    QUICKJS_SUBAGENT_TOOL_DESCRIPTION
+                    if subagents
+                    else QUICKJS_TOOL_DESCRIPTION
+                ),
                 coroutine=async_eval,
                 infer_schema=False,
                 args_schema=native_tool.args_schema,
@@ -374,16 +360,9 @@ class BoundedQuickJSMiddleware(CodeInterpreterMiddleware):
         """Advertise the async tool only for a server-authorized graph factory."""
         if not self._enabled:
             return await handler(_without_quickjs(request))
-        if self.subagents:
-            return await super().awrap_model_call(request, handler)
-        return await handler(
-            request.override(
-                system_message=_append_system_prompt(
-                    request.system_message,
-                    QUICKJS_SYSTEM_PROMPT,
-                )
-            )
-        )
+        # The native handler only appends a usage guide that contradicts this
+        # configuration; the tool description covers what applies here.
+        return await handler(request)
 
 
 __all__ = [
@@ -394,7 +373,8 @@ __all__ = [
     "QUICKJS_PERMISSIONS",
     "QUICKJS_RESULT_SCHEMA",
     "QUICKJS_STACK_LIMIT_BYTES",
-    "QUICKJS_SYSTEM_PROMPT",
+    "QUICKJS_SUBAGENT_TOOL_DESCRIPTION",
+    "QUICKJS_TOOL_DESCRIPTION",
     "QUICKJS_TIMEOUT_SECONDS",
     "QUICKJS_TOOL_NAME",
     "BoundedQuickJSMiddleware",
