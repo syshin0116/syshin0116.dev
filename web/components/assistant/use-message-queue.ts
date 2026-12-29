@@ -15,6 +15,7 @@ export function messageFits(text: string): boolean {
 
 type PendingMessage = { id: string; text: string }
 type Batch = { items: PendingMessage[]; paused: boolean }
+const RUN_SETTLE_MS = 150
 const EMPTY_BATCH: Batch = { items: [], paused: false }
 export type DispatchFailure = "queue-too-long" | "send-failed"
 
@@ -36,6 +37,7 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
   const [dispatchError, setDispatchError] = useState<{ threadId: string; kind: DispatchFailure }>()
   const dispatching = useRef(new Set<string>())
   const sent = useRef(new Map<string, { items: PendingMessage[] }>())
+  const runEndedAt = useRef(new Map<string, number>())
   const batch = batches[threadId] ?? EMPTY_BATCH
 
   useAuiEvent({ scope: "*", event: "thread.runStart" }, ({ threadId }) => {
@@ -43,6 +45,7 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
   })
   useAuiEvent({ scope: "*", event: "thread.runEnd" }, ({ threadId }) => {
     dispatching.current.delete(threadId)
+    runEndedAt.current.set(threadId, performance.now())
     updateBatch(threadId, (batch) => ({ ...batch }))
   })
 
@@ -66,7 +69,9 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
 
   useEffect(() => {
     if (!ready || running || blockedByError || interrupts.length || batch.paused || !batch.items.length) return
-    // Allow rapid Enter presses and terminal error/interrupt state to settle.
+    // Let the error or interrupt of a run that just ended arrive first. An idle
+    // thread sends at once, so the message does not appear to vanish.
+    const sinceRunEnd = performance.now() - (runEndedAt.current.get(threadId) ?? -Infinity)
     const timer = setTimeout(() => {
       if (dispatching.current.has(threadId)) return
       if (!messageFits(batch.items.map((item) => item.text).join("\n\n"))) {
@@ -92,7 +97,7 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
         sent.current.delete(threadId)
         updateBatch(threadId, (current) => ({ paused: true, items: [...batch.items.filter((item) => !current.items.some((queued) => queued.id === item.id)), ...current.items] }))
       })
-    }, 150)
+    }, Math.max(0, RUN_SETTLE_MS - sinceRunEnd))
     return () => clearTimeout(timer)
   }, [aui, batch, blockedByError, interrupts.length, model, onSend, ready, running, threadId, updateBatch])
 

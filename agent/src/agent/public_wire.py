@@ -25,8 +25,13 @@ from agent.inspection import (
     normalize_retrieval_inspection,
 )
 
-GUEST_MAX_SSE_TOTAL_BYTES = 512 * 1024
-GUEST_MAX_SSE_CHUNK_BYTES = GUEST_MAX_SSE_TOTAL_BYTES
+# Bytes the visitor receives on one connection.
+GUEST_MAX_SSE_TOTAL_BYTES = 2 * 1024 * 1024
+# One upstream chunk or frame, which is what this process buffers.
+GUEST_MAX_SSE_CHUNK_BYTES = 2 * 1024 * 1024
+# Upstream bytes before projection. Every state event repeats all tool results so far,
+# so a run with a few searches passes 512 KiB while the visitor receives a fraction.
+GUEST_MAX_SSE_UPSTREAM_BYTES = 16 * 1024 * 1024
 _MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024
 _MAX_PROJECTED_JSON_BYTES = 512 * 1024
 _MAX_HISTORY_STATES = 50
@@ -447,6 +452,38 @@ def _project_state_content(value: object) -> str | list[dict[str, Any]] | None:
     return projected or None
 
 
+def _project_state_tool_calls(value: object) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or len(value) > _MAX_CONTENT_BLOCKS:
+        return []
+    projected: list[dict[str, Any]] = []
+    for candidate in value:
+        if not isinstance(candidate, dict):
+            continue
+        try:
+            call_id = _safe_id(candidate.get("id"), field_name="state tool call id")
+            name = _safe_id(candidate.get("name"), field_name="state tool name")
+        except GuestWireProjectionError:
+            continue
+        projected.append({"id": call_id, "name": name, "args": {}, "type": "tool_call"})
+    return projected
+
+
+def _project_state_tool_result(candidate: dict[str, Any]) -> dict[str, Any] | None:
+    try:
+        call_id = _safe_id(
+            candidate.get("tool_call_id"), field_name="state tool result id"
+        )
+    except GuestWireProjectionError:
+        return None
+    return {
+        "content": "",
+        "id": f"tool-result-{call_id}",
+        "status": "error" if candidate.get("status") == "error" else "success",
+        "tool_call_id": call_id,
+        "type": "tool",
+    }
+
+
 def _project_state_messages(value: object) -> list[dict[str, Any]]:
     if not isinstance(value, list) or len(value) > _MAX_STATE_MESSAGES:
         raise GuestWireProjectionError("state messages are outside their bound")
@@ -465,11 +502,25 @@ def _project_state_messages(value: object) -> list[dict[str, Any]]:
             if isinstance(raw_type, str)
             else None
         )
+        if raw_type == "tool":
+            # Keep the order and outcome of tool steps, never what they returned.
+            # Without them the client appends live tool rows below the answer.
+            tool_result = _project_state_tool_result(candidate)
+            if tool_result is not None:
+                result.append(tool_result)
+            continue
         if message_type is None:
             continue
         content = _project_state_content(candidate.get("content"))
+        tool_calls = (
+            _project_state_tool_calls(candidate.get("tool_calls"))
+            if message_type == "ai"
+            else []
+        )
         if content is None:
-            continue
+            if not tool_calls:
+                continue
+            content = ""
         try:
             message_id = _project_message_id(
                 candidate.get("id"),
@@ -478,13 +529,14 @@ def _project_state_messages(value: object) -> list[dict[str, Any]]:
             )
         except GuestWireProjectionError:
             message_id = f"checkpoint-message-{index}"
-        result.append(
-            {
-                "content": content,
-                "id": message_id,
-                "type": message_type,
-            }
-        )
+        message: dict[str, Any] = {
+            "content": content,
+            "id": message_id,
+            "type": message_type,
+        }
+        if tool_calls:
+            message["tool_calls"] = tool_calls
+        result.append(message)
     return result
 
 
@@ -1439,7 +1491,7 @@ class GuestSSEResponseSend:
         self._raw_total += len(body)
         if (
             len(body) > GUEST_MAX_SSE_CHUNK_BYTES
-            or self._raw_total > GUEST_MAX_SSE_TOTAL_BYTES
+            or self._raw_total > GUEST_MAX_SSE_UPSTREAM_BYTES
         ):
             raise GuestStreamLimitError("guest SSE response exceeded its byte budget")
         self._buffer.extend(body)
@@ -1578,6 +1630,7 @@ def _frame_separator(buffer: bytearray) -> tuple[int, int] | None:
 __all__ = [
     "GUEST_MAX_SSE_CHUNK_BYTES",
     "GUEST_MAX_SSE_TOTAL_BYTES",
+    "GUEST_MAX_SSE_UPSTREAM_BYTES",
     "GuestEventProjector",
     "GuestJSONResponseSend",
     "GuestSSEResponseSend",

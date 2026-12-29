@@ -37,7 +37,11 @@ from agent.http import (
     NativeThreadGuard,
 )
 from agent.maintenance import GUEST_RETENTION_POLICY
-from agent.public_wire import GuestEventProjector
+from agent.public_wire import (
+    GUEST_MAX_SSE_CHUNK_BYTES,
+    GUEST_MAX_SSE_TOTAL_BYTES,
+    GuestEventProjector,
+)
 
 _NONCE = "123e4567-e89b-42d3-a456-426614174000"
 _INTERRUPT_ID = "0123456789abcdef0123456789abcdef"
@@ -2530,7 +2534,7 @@ async def test_guest_stream_response_has_chunk_and_total_byte_limits():
         await send(
             {
                 "type": "http.response.body",
-                "body": b"x" * (512 * 1024 + 1),
+                "body": b"x" * (GUEST_MAX_SSE_CHUNK_BYTES + 1),
                 "more_body": True,
             }
         )
@@ -2547,7 +2551,8 @@ async def test_guest_stream_response_has_chunk_and_total_byte_limits():
                 json={"channels": ["messages"]},
             )
 
-    heartbeat_chunk = b": heartbeat\n\n" * 24_000
+    heartbeat = b": heartbeat\n\n"
+    heartbeat_chunk = heartbeat * (GUEST_MAX_SSE_TOTAL_BYTES // len(heartbeat) - 1)
 
     async def oversized_total(scope, receive, send):
         await send(
@@ -2583,6 +2588,125 @@ async def test_guest_stream_response_has_chunk_and_total_byte_limits():
                 headers=_guest_headers(),
                 json={"channels": ["messages"]},
             )
+
+
+def test_guest_state_keeps_tool_step_order_without_arguments_or_results():
+    projected = GuestEventProjector().project(
+        {
+            "type": "event",
+            "event_id": "event-1",
+            "seq": 1,
+            "method": "values",
+            "params": {
+                "namespace": [],
+                "timestamp": 1,
+                "data": {
+                    "messages": [
+                        {"type": "human", "id": "question", "content": "질문"},
+                        {
+                            "type": "ai",
+                            "id": "step",
+                            "content": [{"type": "function_call", "name": "비밀"}],
+                            "tool_calls": [
+                                {
+                                    "id": "call-1",
+                                    "name": "read_post",
+                                    "args": {"path": "비밀"},
+                                }
+                            ],
+                        },
+                        {
+                            "type": "tool",
+                            "id": "result",
+                            "tool_call_id": "call-1",
+                            "status": "error",
+                            "content": "비밀",
+                            "artifact": {"score": "비밀"},
+                        },
+                        {"type": "ai", "id": "answer", "content": "답변"},
+                    ]
+                },
+            },
+        }
+    )
+
+    assert projected is not None
+    messages = projected["params"]["data"]["messages"]
+    assert [message["type"] for message in messages] == ["human", "ai", "tool", "ai"]
+    assert messages[1]["tool_calls"] == [
+        {"id": "call-1", "name": "read_post", "args": {}, "type": "tool_call"}
+    ]
+    assert messages[2] == {
+        "content": "",
+        "id": "tool-result-call-1",
+        "status": "error",
+        "tool_call_id": "call-1",
+        "type": "tool",
+    }
+    assert "비밀" not in json.dumps(projected, ensure_ascii=False)
+
+
+async def test_guest_stream_survives_a_run_whose_state_repeats_tool_results():
+    """Tool results are dropped from the guest wire, so they must not end the stream."""
+    tool_results = [
+        {
+            "type": "tool",
+            "id": f"tool-{index}",
+            "tool_call_id": f"call-{index}",
+            "content": "본문" * 1_500,
+        }
+        for index in range(8)
+    ]
+    answer = {"type": "ai", "id": "answer", "content": "끝까지 도착한 답변"}
+
+    def frame(seq: int, messages: list[dict[str, object]]) -> bytes:
+        envelope = {
+            "type": "event",
+            "event_id": f"event-{seq}",
+            "seq": seq,
+            "method": "values",
+            "params": {
+                "namespace": [],
+                "timestamp": 1,
+                "data": {"messages": messages},
+            },
+        }
+        data = json.dumps(envelope, ensure_ascii=False)
+        return f"event: values\ndata: {data}\nid: {seq}\n\n".encode()
+
+    frames = [frame(seq, tool_results) for seq in range(1, 17)]
+    frames.append(frame(17, [*tool_results, answer]))
+    assert sum(map(len, frames)) > 512 * 1024
+
+    async def downstream(scope, receive, send):
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", b"text/event-stream")],
+            }
+        )
+        for index, body in enumerate(frames, start=1):
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": body,
+                    "more_body": index < len(frames),
+                }
+            )
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=GuestRunGuard(downstream)),
+        base_url="http://test",
+    ) as client:
+        response = await client.post(
+            "/threads/guest-thread/stream/events",
+            headers=_guest_headers(),
+            json={"channels": ["values"]},
+        )
+
+    assert "끝까지 도착한 답변" in response.text
+    assert "본문" not in response.text
 
 
 async def test_declared_or_actual_oversized_request_is_rejected_before_aegra():
