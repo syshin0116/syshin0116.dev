@@ -359,7 +359,7 @@ owner review is sealed and finalized. No evaluation result is claimed as publish
 `blogeval trajectory` runs the production graph once per item of
 `querysets/agent-trajectory-v1.seed.json` and records the tool sequence, model calls,
 tokens, and the recall of expected posts among retrieved, read, and cited posts. The
-`guest` arm runs with the anonymous identity, the `owner` arm with skills and file tools;
+`guest` arm runs with the anonymous identity, the `owner` arm with memory, file tools, and subagents;
 both use the guest model. Every item is a paid model call.
 
 ```bash
@@ -372,9 +372,7 @@ uv run --frozen --package syshin0116-dev-eval blogeval trajectory \
 
 `OPENAI_API_KEY` must be set. Recent and filter items resolve against the served catalog
 at run time; a fixed expected post that is no longer published fails the run before any
-model call. The labels are unreviewed seeds, so results are not publication evidence. The
-plan and the first baseline are in
-[`docs/plans/atomic-retrieval-skills.md`](../docs/plans/atomic-retrieval-skills.md).
+model call. The labels are unreviewed seeds, so results are not publication evidence.
 
 ## QuickJS × dynamic-subagent capability experiment
 
