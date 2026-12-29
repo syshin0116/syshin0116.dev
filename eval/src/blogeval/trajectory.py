@@ -499,7 +499,7 @@ def production_graph_runner() -> GraphRunner:
     """Run the production graph exactly as a guest or the owner would reach it.
 
     The guest arm uses the anonymous identity and permission, so it gets the guest
-    model, budget, prompt, and tool allowlist. The owner arm gets skills and the
+    model, budget, prompt, and tool allowlist. The owner arm gets memory and the
     deepagents tools. Each item runs on a fresh in-memory thread and store.
     """
 
@@ -513,7 +513,7 @@ def production_graph_runner() -> GraphRunner:
     from langgraph.store.memory import InMemoryStore
 
     # The server refuses runs without explicit models. Both arms use the one model the
-    # guest contract allows, so the arms differ only in prompt, skills, and tools.
+    # guest contract allows, so the arms differ only in prompt and tools.
     os.environ.setdefault("GUEST_MODEL", OPENAI_GUEST_MODEL_SPEC)
     os.environ.setdefault("MODEL", OPENAI_GUEST_MODEL_SPEC)
 
