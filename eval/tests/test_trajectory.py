@@ -7,10 +7,15 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from langchain.agents import create_agent
+from langchain_core.language_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
+from langchain_core.tools import tool
 
 from blogeval.trajectory import (
     GraphRunError,
+    RunRecorder,
     TrajectoryError,
     extract_trajectory,
     load_trajectory_set,
@@ -218,7 +223,14 @@ def test_failed_run_keeps_the_tools_it_reached_and_has_no_answer():
                 ],
             ),
             ToolMessage("[AI/mid.md] body", tool_call_id="1"),
-            AIMessage("[AI/mid.md] interim"),
+            AIMessage(
+                "[AI/mid.md] interim",
+                usage_metadata={
+                    "input_tokens": 70,
+                    "output_tokens": 7,
+                    "total_tokens": 77,
+                },
+            ),
         ]
         raise GraphRunError(RuntimeError("budget exhausted"), partial)
 
@@ -237,3 +249,79 @@ def test_failed_run_keeps_the_tools_it_reached_and_has_no_answer():
     assert results[0].cited_recall == 0.0
     assert results[0].error == "RuntimeError: budget exhausted"
     assert summary.errors == 1
+    assert (summary.total_input_tokens, summary.total_output_tokens) == (70, 7)
+
+
+class ToolFakeModel(FakeMessagesListChatModel):
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def _reply(content="", *, call=None, tokens):
+    return AIMessage(
+        content,
+        tool_calls=[call] if call else [],
+        usage_metadata={
+            "input_tokens": tokens,
+            "output_tokens": 1,
+            "total_tokens": tokens + 1,
+        },
+    )
+
+
+def test_recorder_counts_the_tools_and_tokens_of_a_delegated_agent():
+    @tool
+    def read_post(path: str) -> str:
+        """Read a post."""
+        return f"[{path}] body"
+
+    child = create_agent(
+        ToolFakeModel(
+            responses=[
+                _reply(
+                    call={
+                        "name": "read_post",
+                        "args": {"path": "AI/mid.md"},
+                        "id": "c1",
+                    },
+                    tokens=100,
+                ),
+                _reply("report", tokens=200),
+            ]
+        ),
+        tools=[read_post],
+    )
+
+    @tool
+    async def task(description: str, config: RunnableConfig) -> str:
+        """Delegate."""
+        result = await child.ainvoke({"messages": [("user", description)]}, config)
+        return result["messages"][-1].text
+
+    root = create_agent(
+        ToolFakeModel(
+            responses=[
+                _reply(
+                    call={"name": "task", "args": {"description": "x"}, "id": "r1"},
+                    tokens=10,
+                ),
+                _reply("[AI/mid.md] answer", tokens=20),
+            ]
+        ),
+        tools=[task],
+    )
+    recorder = RunRecorder()
+    result = asyncio.run(
+        root.ainvoke({"messages": [("user", "q")]}, {"callbacks": [recorder]})
+    )
+    known = frozenset({"AI/mid.md"})
+    trajectory = extract_trajectory(
+        recorder.messages, url_to_doc_id={}, known_doc_ids=known
+    )
+
+    assert "read_post" not in str(result["messages"])
+    assert [call.name for call in trajectory.tool_calls] == ["task", "read_post"]
+    assert trajectory.model_calls == 4
+    assert trajectory.input_tokens == 330
+    assert trajectory.read_doc_ids == known
+    assert trajectory.final_text == "[AI/mid.md] answer"

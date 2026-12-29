@@ -18,7 +18,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.outputs import LLMResult
 
 SCHEMA = "blogeval.agent-trajectory.v1"
 RESULT_SCHEMA = "blogeval.agent-trajectory-result.v1"
@@ -41,6 +43,31 @@ class GraphRunError(Exception):
         super().__init__(str(cause))
         self.cause = cause
         self.messages = tuple(messages)
+
+
+class RunRecorder(BaseCallbackHandler):
+    """Collect model and tool messages of one run, including its subagents.
+
+    A subagent's messages never reach the root state, so reading that state alone
+    would hide the searches and tokens a delegated run spent.
+    """
+
+    run_inline = True
+
+    def __init__(self) -> None:
+        self.messages: list[BaseMessage] = []
+
+    def on_llm_end(self, response: LLMResult, **_: Any) -> None:
+        for generations in response.generations:
+            for generation in generations:
+                message = getattr(generation, "message", None)
+                if isinstance(message, BaseMessage):
+                    self.messages.append(message)
+
+    def on_tool_end(self, output: Any, **_: Any) -> None:
+        update = getattr(output, "update", None)
+        messages = update.get("messages") if isinstance(update, Mapping) else [output]
+        self.messages.extend(m for m in messages or () if isinstance(m, ToolMessage))
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +97,7 @@ class ToolCall:
 
 @dataclass(frozen=True, slots=True)
 class Trajectory:
-    """What one graph run did, read from its own message list."""
+    """What one graph run did, subagents included."""
 
     tool_calls: tuple[ToolCall, ...]
     model_calls: int
@@ -277,7 +304,7 @@ def extract_trajectory(
     url_to_doc_id: Mapping[str, str],
     known_doc_ids: frozenset[str],
 ) -> Trajectory:
-    """Read the root agent's path from the final message list of one run."""
+    """Read the path of one run from its messages in the order they finished."""
 
     tool_calls: list[ToolCall] = []
     model_calls = 0
@@ -393,8 +420,8 @@ def summarize(arm: str, results: Sequence[ItemResult]) -> RunSummary:
             [0.0 if r.constraint_failures else 1.0 for r in scored]
         ),
         mean_tool_calls=_mean([r.tool_calls for r in scored]),
-        total_input_tokens=sum(r.input_tokens for r in scored),
-        total_output_tokens=sum(r.output_tokens for r in scored),
+        total_input_tokens=sum(r.input_tokens for r in results),
+        total_output_tokens=sum(r.output_tokens for r in results),
         by_intent=by_intent,
     )
 
@@ -499,14 +526,16 @@ def production_graph_runner() -> GraphRunner:
     """Run the production graph exactly as a guest or the owner would reach it.
 
     The guest arm uses the anonymous identity and permission, so it gets the guest
-    model, budget, prompt, and tool allowlist. The owner arm gets memory and the
-    deepagents tools. Each item runs on a fresh in-memory thread and store.
+    model, budget, prompt, and tool allowlist. The owner arm has the site
+    owner's permissions, so it gets memory, file tools, and subagents. Each item runs on a fresh in-memory thread and store.
     """
 
     import os
     from types import SimpleNamespace
 
     from aegra_api.services.graph_factory import build_server_runtime
+    from agent.capabilities.quickjs import BoundedQuickJSMiddleware
+    from agent.capabilities.subagents import dynamic_subagents_allowed
     from agent.graph import OPENAI_GUEST_MODEL_SPEC, create_graph
     from agent.identity import ANONYMOUS_PERMISSION
     from langgraph.checkpoint.memory import InMemorySaver
@@ -531,23 +560,29 @@ def production_graph_runner() -> GraphRunner:
                 identity="trajectory-eval-owner",
                 display_name="trajectory-eval-owner",
                 is_authenticated=True,
-                permissions=[],
+                permissions=["admin", "model:select"],
             )
         runtime = build_server_runtime(
             access_context="threads.create_run", store=store, user=user, context={}
         )
-        config = {"configurable": {"thread_id": str(uuid.uuid4())}}
-        graph = create_graph(runtime=runtime, config=config).copy(
-            update={"checkpointer": InMemorySaver(), "store": store}
-        )
+        recorder = RunRecorder()
+        config = {
+            "configurable": {"thread_id": str(uuid.uuid4())},
+            "callbacks": [recorder],
+        }
+        delegates = arm == "guest" or dynamic_subagents_allowed(runtime)
+        quickjs = BoundedQuickJSMiddleware(enabled=delegates, subagents=delegates)
         try:
-            result = await graph.ainvoke(
+            graph = create_graph(
+                runtime=runtime, config=config, quickjs_middleware=quickjs
+            ).copy(update={"checkpointer": InMemorySaver(), "store": store})
+            await graph.ainvoke(
                 {"messages": [{"role": "user", "content": query}]}, config
             )
         except Exception as exc:
-            state = await graph.aget_state(config)
-            partial = state.values.get("messages", []) if state else []
-            raise GraphRunError(exc, partial) from exc
-        return list(result["messages"])
+            raise GraphRunError(exc, recorder.messages) from exc
+        finally:
+            await quickjs.aclose()
+        return recorder.messages
 
     return run
