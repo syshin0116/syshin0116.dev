@@ -159,7 +159,7 @@ Known pitfalls:
 _FILE_TOOL_DESCRIPTIONS = {
     "ls": "List a directory.",
     "read_file": "Read a file. The leading `@@ ... @@` line is not file content.",
-    "write_file": "Create a file or replace all of it.",
+    "write_file": "Create a file. Change an existing one with `edit_file`.",
     "edit_file": "Replace exact text in a file you have read.",
     "glob": "Find files by glob pattern. `*.md` matches at any depth.",
     "grep": "Search files for literal text, not a regular expression.",
