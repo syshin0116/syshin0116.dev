@@ -152,6 +152,11 @@
   body {
     @apply bg-background text-foreground;
   }
+  h1, h2, h3 {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
   button {
     @apply cursor-pointer;
   }

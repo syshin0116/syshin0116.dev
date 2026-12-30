@@ -15,7 +15,7 @@ function ProjectCard({ project }: { project: Project }) {
         className="block rounded-sm after:absolute after:inset-0 after:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-semibold leading-6">{project.title}</h3>
+          <h2 className="text-sm font-semibold leading-6">{project.title}</h2>
           <ChevronRight
             aria-hidden="true"
             className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"

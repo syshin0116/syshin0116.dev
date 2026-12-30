@@ -3,7 +3,6 @@ import Footer from "@/components/footer";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { ExternalLink } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import Link from "next/link";
 import { Metadata } from "next";
@@ -46,9 +45,9 @@ export default function AboutPage() {
       <main className="min-h-screen bg-background">
         <div className="container mx-auto px-4 md:px-6 py-14 max-w-3xl">
           <section className="mb-12">
-            <h1 className="text-4xl font-bold tracking-tight mb-2">AI Research Engineer</h1>
+            <h1 className="text-4xl font-bold tracking-tight mb-2">Syshin0116</h1>
             <p className="text-xl text-muted-foreground mb-6">
-              BrainCrew
+              AI Research Engineer · BrainCrew
             </p>
 
             <div className="flex gap-3 mt-6">
@@ -60,12 +59,6 @@ export default function AboutPage() {
                 >
                   <FaGithub aria-hidden="true" className="h-4 w-4 mr-2" />
                   GitHub
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/blog">
-                  <ExternalLink className="h-4 w-4 mr-2" />
-                  Blog
                 </Link>
               </Button>
             </div>

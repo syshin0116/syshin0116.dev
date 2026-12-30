@@ -20,6 +20,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import UserMenu from "@/components/auth/UserMenu";
 import { useBlogTree } from "@/components/blog/blog-tree-provider";
+import { CommandPaletteDynamic } from "@/components/blog/command-palette-dynamic";
 import { NavSidebar } from "@/components/blog/nav-sidebar";
 import {
   Sheet,
@@ -35,11 +36,23 @@ export default function Navbar() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Undefined until the first open, so pages do not load the search code up front.
+  const [searchOpen, setSearchOpen] = useState<boolean>();
   const blogTree = useBlogTree();
   const isBlog = pathname.startsWith("/blog");
 
   // Close menu on navigation
   useEffect(() => { setMenuOpen(false) }, [pathname]);
+
+  useEffect(() => {
+    const toggleSearch = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key !== "k") return;
+      event.preventDefault();
+      setSearchOpen(open => !open);
+    };
+    document.addEventListener("keydown", toggleSearch);
+    return () => document.removeEventListener("keydown", toggleSearch);
+  }, []);
 
   const handleHomeClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -52,7 +65,7 @@ export default function Navbar() {
 
   const openSearch = () => {
     setMenuOpen(false);
-    window.dispatchEvent(new Event("nuartz:search"));
+    setSearchOpen(true);
   };
 
   return (
@@ -96,16 +109,14 @@ export default function Navbar() {
 
           {/* Desktop: right side */}
           <div className="hidden lg:flex items-center gap-2">
-            {isBlog && (
-              <button
-                onClick={openSearch}
-                className="flex items-center gap-1 rounded-md border bg-muted px-3 py-1.5 text-sm text-foreground cursor-pointer hover:bg-muted/80 transition-colors select-none"
-              >
-                <Search className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                Search
-                <kbd className="ml-2 text-xs">⌘K</kbd>
-              </button>
-            )}
+            <button
+              onClick={openSearch}
+              className="flex items-center gap-1 rounded-md border bg-muted px-3 py-1.5 text-sm text-foreground cursor-pointer hover:bg-muted/80 transition-colors select-none"
+            >
+              <Search className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+              Search
+              <kbd className="ml-2 text-xs">⌘K</kbd>
+            </button>
             <Button asChild variant="ghost" size="icon">
               <Link
                 href="https://github.com/syshin0116"
@@ -132,19 +143,17 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile: search (blog) + GitHub */}
+          {/* Mobile: search + GitHub */}
           <div className="flex lg:hidden items-center gap-1">
-            {isBlog && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={openSearch}
-                aria-label="블로그 검색 열기"
-              >
-                <Search className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={openSearch}
+              aria-label="블로그 검색 열기"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </Button>
             <Button asChild variant="ghost" size="icon" className="h-8 w-8">
               <Link
                 href="https://github.com/syshin0116"
@@ -201,16 +210,13 @@ export default function Navbar() {
               <SheetTitle className="sr-only">사이트 메뉴</SheetTitle>
 
               {/* Blog search */}
-              {isBlog && (
-                <button
-                  onClick={openSearch}
-                  className="flex items-center gap-2 mx-4 mt-4 px-3 py-2 rounded-md border text-sm text-muted-foreground hover:bg-muted transition-colors"
-                >
-                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Search...</span>
-                  <kbd className="ml-auto text-[10px] border rounded px-1.5 py-0.5 bg-muted">⌘K</kbd>
-                </button>
-              )}
+              <button
+                onClick={openSearch}
+                className="flex items-center gap-2 mx-4 mt-4 px-3 py-2 rounded-md border text-sm text-muted-foreground hover:bg-muted transition-colors"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Search...</span>
+              </button>
 
               {/* Site nav links */}
               <nav aria-label="모바일 주요 내비게이션" className="flex flex-col gap-1 px-4 pt-4">
@@ -288,6 +294,7 @@ export default function Navbar() {
           </Sheet>
         </div>
       </header>
+      {searchOpen !== undefined && <CommandPaletteDynamic open={searchOpen} onOpenChange={setSearchOpen} />}
     </>
   );
 }

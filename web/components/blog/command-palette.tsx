@@ -33,9 +33,8 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return text.split(pattern).map((part, index) => index % 2 ? <mark key={index} style={{ color: "var(--foreground)" }}>{part}</mark> : part)
 }
 
-export function CommandPalette() {
+export function CommandPalette({ open, onOpenChange: setOpen }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<Result[]>([])
   const [limit, setLimit] = useState(20)
@@ -43,16 +42,6 @@ export function CommandPalette() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const keyboard = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === "k") { event.preventDefault(); setOpen(value => !value) }
-    }
-    const show = () => setOpen(true)
-    document.addEventListener("keydown", keyboard)
-    window.addEventListener("nuartz:search", show)
-    return () => { document.removeEventListener("keydown", keyboard); window.removeEventListener("nuartz:search", show) }
-  }, [])
 
   useEffect(() => {
     if (!open) return

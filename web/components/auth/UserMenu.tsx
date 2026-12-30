@@ -43,7 +43,7 @@ export default function UserMenu() {
         <button className="flex items-center gap-2 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-background focus:ring-ring">
           <Avatar className="h-8 w-8 cursor-pointer">
             <AvatarImage src={user.image ?? undefined} alt={displayName} />
-            <AvatarFallback className="bg-gradient-to-br from-purple-500 to-pink-500 text-white text-sm font-medium">
+            <AvatarFallback className="bg-primary text-primary-foreground text-sm font-medium">
               {getInitials(user.name, user.email)}
             </AvatarFallback>
           </Avatar>

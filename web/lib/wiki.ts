@@ -55,6 +55,11 @@ function sourcesOf(note: WikiNote): string[] {
   return Array.isArray(sources) ? sources.filter((source): source is string => typeof source === "string") : []
 }
 
+function updatedOf(note: WikiNote): string {
+  const updated = note.frontmatter.updated
+  return updated instanceof Date ? updated.toISOString().slice(0, 10) : typeof updated === "string" ? updated.slice(0, 10) : ""
+}
+
 const byTitle = (a: WikiCitation, b: WikiCitation) => a.title.localeCompare(b.title, "ko")
 
 /** Map each source post slug to the published wiki pages listing it in `sources:`. */
@@ -76,9 +81,15 @@ export function wikiCitationsBySource(notes: WikiNote[]): Map<string, WikiCitati
   return citations
 }
 
-/** Group published wiki pages by status, most mature first; pages without a known status go last. */
+/**
+ * Group published wiki pages by status, most mature first; pages without a known status go last.
+ * Within a group: recently updated first, then the page with more sources, then title.
+ */
 export function wikiHub(notes: WikiNote[]): WikiHubGroup[] {
   const groups = new Map<WikiStatus | null, WikiHubPage[]>()
+  const updated = new Map(notes.map(note => [note.slug, updatedOf(note)]))
+  const byRecency = (a: WikiHubPage, b: WikiHubPage) =>
+    updated.get(b.slug)!.localeCompare(updated.get(a.slug)!) || b.sourceCount - a.sourceCount || byTitle(a, b)
   for (const page of notes.filter(isWikiPage)) {
     const declared = page.frontmatter.status
     const status = WIKI_STATUSES.find(known => known === declared) ?? null
@@ -88,5 +99,5 @@ export function wikiHub(notes: WikiNote[]): WikiHubGroup[] {
   }
   return [...WIKI_STATUSES, null]
     .filter(status => groups.has(status))
-    .map(status => ({ status, pages: groups.get(status)!.sort(byTitle) }))
+    .map(status => ({ status, pages: groups.get(status)!.sort(byRecency) }))
 }

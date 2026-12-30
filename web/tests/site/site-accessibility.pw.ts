@@ -410,6 +410,17 @@ test("note filters survive reload and search opens a matching blog note", async 
   await expectNoHorizontalOverflow(page)
 })
 
+for (const route of ["/", "/projects", "/about"]) {
+  test(`search opens from the header on ${route}`, async ({ page }) => {
+    await page.goto(route)
+    await page.getByRole("button", { name: /^(Search ⌘K|블로그 검색 열기)$/ }).click()
+    const search = page.getByRole("dialog", { name: "Search notes" })
+    await search.getByRole("combobox").fill("Azure CPU")
+    await search.getByRole("option").filter({ hasText: REPRESENTATIVE_TITLE }).click()
+    await expect(page.getByRole("heading", { level: 1, name: REPRESENTATIVE_TITLE })).toBeVisible()
+  })
+}
+
 test("graph exploration preserves selection and keyboard navigation", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(REPRESENTATIVE_HREF)
@@ -522,7 +533,7 @@ test("project summaries stay visible and cards support keyboard navigation witho
   expect(await links.count()).toBeGreaterThan(1)
   const first = links.first()
   const destination = await first.getAttribute("href")
-  const title = await first.locator("h3").innerText()
+  const title = await first.locator("h2").innerText()
   await expect(first.locator("p").last()).toBeVisible()
   await attachScreenshot(page, testInfo, "projects-at-rest")
 
@@ -674,7 +685,7 @@ test("wiki hub groups pages by status and cited posts link back to their wiki pa
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Wiki" })).toHaveAttribute("href", "/blog/wiki")
   }
   const statusHeadings = page.getByRole("heading", { level: 2 })
-  await expect(statusHeadings.first()).toContainText(/Evergreen|Budding|Seedling/)
+  await expect(statusHeadings.first()).toContainText(/검토 완료|정리된 주제|정리 중/)
   const docker = page.getByRole("main").getByRole("link", { name: /Docker 컨테이너 기초/ })
   await expect(docker).toContainText("Docker는 OS 커널을 공유하는")
   await expectNoHorizontalOverflow(page)

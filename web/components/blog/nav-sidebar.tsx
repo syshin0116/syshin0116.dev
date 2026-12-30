@@ -123,7 +123,7 @@ function NavNode({
       href={blogPath(node.path)}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2 rounded-md py-1.5 pr-2 transition-colors hover:bg-muted",
+        "block rounded-md py-1.5 pr-2 leading-5 transition-colors hover:bg-muted",
         isActive
           ? "bg-muted font-semibold text-foreground"
           : "text-muted-foreground hover:text-foreground"
@@ -131,7 +131,7 @@ function NavNode({
       style={{ paddingLeft: `${32 + indent}px` }}
       title={node.name}
     >
-      <span className="min-w-0 flex-1 truncate">{node.name}</span>
+      <span className="line-clamp-2 break-keep [overflow-wrap:anywhere]">{node.name}</span>
     </Link>
   )
 }
