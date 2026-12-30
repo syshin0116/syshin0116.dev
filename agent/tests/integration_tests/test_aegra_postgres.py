@@ -1510,6 +1510,8 @@ Stop after one verdict.
                 observed_child_requests.append(request)
             return 1
 
+        # The chat serves no subagents; this section checks their isolation.
+        monkeypatch.setattr("agent.graph.SERVING_SUBAGENTS_ENABLED", True)
         monkeypatch.setattr(
             "agent.graph._bounded_model",
             lambda _spec: isolation_model,
