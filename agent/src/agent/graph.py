@@ -27,7 +27,6 @@ from deepagents.backends import (
 )
 from deepagents.backends.protocol import WriteResult
 from deepagents.backends.utils import create_file_data
-from langchain.agents.middleware import TodoListMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
@@ -150,19 +149,11 @@ _OWNER_OPENAI_INPUT_TOKEN_COUNTER = _owner_openai_input_token_counter(DEFAULT_MO
 _OWNER_OPENAI_INPUT_TOKEN_PREPARER = _owner_openai_input_token_preparer(DEFAULT_MODEL)
 _MODEL_SPEC = re.compile(r"^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 # The library defaults spend about 3,000 tokens on usage guides for these tools.
-WRITE_TODOS_DESCRIPTION = """\
-Track the steps of a long task. Each call replaces the whole list.
-
-Known pitfalls:
-- The list is not an answer. Finish with a message that answers the user.
-"""
 _FILE_TOOL_DESCRIPTIONS = {
     "ls": "List a directory.",
     "read_file": "Read a file. The leading `@@ ... @@` line is not file content.",
     "write_file": "Create a file. Change an existing one with `edit_file`.",
     "edit_file": "Replace exact text in a file you have read.",
-    "glob": "Find files by glob pattern. `*.md` matches at any depth.",
-    "grep": "Search files for literal text, not a regular expression.",
 }
 NO_GENERAL_PURPOSE_SUBAGENT = HarnessProfile(
     tool_description_overrides={
@@ -242,7 +233,11 @@ _GUEST_ROOT_TOOL_ORDER = (
     "list_posts",
     "read_post",
 )
-ROOT_TOOL_DENYLIST = frozenset({"delete"})
+# Memory needs only ls, read_file, write_file, and edit_file.
+ROOT_TOOL_DENYLIST = frozenset({"delete", "glob", "grep"})
+# The chat runs without delegation. Evaluations turn it on through
+# ``create_graph(dynamic_subagents_enabled=True)``.
+SERVING_SUBAGENTS_ENABLED = False
 GUEST_ROOT_TOOL_NAMES = frozenset(
     {
         "keyword_search",
@@ -735,7 +730,9 @@ def create_graph(
     ):
         raise TypeError("dynamic_subagents_enabled must be a boolean")
     server_subagents_enabled = (
-        True if dynamic_subagents_enabled is None else dynamic_subagents_enabled
+        SERVING_SUBAGENTS_ENABLED
+        if dynamic_subagents_enabled is None
+        else dynamic_subagents_enabled
     )
     allow_subagents = server_subagents_enabled and (
         is_guest or dynamic_subagents_allowed(runtime, server_enabled=True)
@@ -798,9 +795,6 @@ def create_graph(
     system_prompt = render_system_prompt(
         GUEST_SYSTEM_PROMPT if is_guest else SYSTEM_PROMPT
     )
-    todo_middleware = TodoListMiddleware(
-        system_prompt="", tool_description=WRITE_TODOS_DESCRIPTION
-    )
 
     backend = _build_backend(persistent_memory=not is_guest)
 
@@ -809,7 +803,6 @@ def create_graph(
         tools=TOOLS,
         system_prompt=system_prompt,
         middleware=[
-            todo_middleware,
             quickjs_middleware,
             RunBudgetMiddleware(
                 run_budget,
@@ -844,6 +837,20 @@ def create_graph(
                 InspectionEventTransformer,
             )
         }
+    )
+
+
+def serving_quickjs_middleware(
+    runtime: ServerRuntime[Any],
+) -> BoundedQuickJSMiddleware:
+    """Build the interpreter middleware that matches ``create_graph`` defaults."""
+    is_guest = _runtime_is_guest(runtime)
+    subagents = SERVING_SUBAGENTS_ENABLED and (
+        is_guest or dynamic_subagents_allowed(runtime, server_enabled=True)
+    )
+    return BoundedQuickJSMiddleware(
+        enabled=subagents or (not is_guest and quickjs_allowed(runtime)),
+        subagents=subagents,
     )
 
 
@@ -895,12 +902,7 @@ async def graph(
         if is_guest
         else RunBudget(OWNER_RUN_BUDGET_POLICY)
     )
-    quickjs_middleware = BoundedQuickJSMiddleware(
-        enabled=is_guest
-        or dynamic_subagents_allowed(runtime, server_enabled=True)
-        or quickjs_allowed(runtime),
-        subagents=is_guest or dynamic_subagents_allowed(runtime, server_enabled=True),
-    )
+    quickjs_middleware = serving_quickjs_middleware(runtime)
     settles_signed_in_spend = (
         not is_guest
         and runtime.access_context == "threads.create_run"

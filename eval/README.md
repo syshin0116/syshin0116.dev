@@ -359,7 +359,7 @@ owner review is sealed and finalized. No evaluation result is claimed as publish
 `blogeval trajectory` runs the production graph once per item of
 `querysets/agent-trajectory-v1.seed.json` and records the tool sequence, model calls,
 tokens, and the recall of expected posts among retrieved, read, and cited posts. The
-`guest` arm runs with the anonymous identity, the `owner` arm with memory, file tools, and subagents;
+`guest` arm runs with the anonymous identity, the `owner` arm with memory and file tools;
 both use the guest model. Every item is a paid model call.
 
 ```bash

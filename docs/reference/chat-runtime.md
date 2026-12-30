@@ -9,10 +9,13 @@ retrieval-method addition, not a prerequisite for this runtime migration.
 - Aegra owns threads, checkpoints, runs, cancellation, and Agent Protocol v2 delivery.
   Its current streaming implementation consumes LangGraph v3 events. Framework event
   version 3 and wire protocol version 2 are different version numbers.
-- Deep Agents declares read-only specialists. The official
-  `CodeInterpreterMiddleware(subagents=True)` exposes JavaScript `task(...)`; the model
-  chooses subquestions and search methods at runtime and can await independent tasks
-  with `Promise.all`. Simple lookups can call a search tool directly.
+- Visitors get the six search tools. Signed-in users also get `ls`, `read_file`,
+  `write_file`, and `edit_file` for `/memories/`.
+- Subagents are off in the chat (`SERVING_SUBAGENTS_ENABLED` in
+  [graph.py](../../agent/src/agent/graph.py)). Evaluations turn them on with
+  `create_graph(dynamic_subagents_enabled=True)`: Deep Agents then declares read-only
+  specialists, and `CodeInterpreterMiddleware(subagents=True)` exposes JavaScript
+  `task(...)` so the model can await independent tasks with `Promise.all`.
 - Compiled specialists preserve the repository's state isolation and shared run budget.
   Both direct `task` calls and interpreter-dispatched tasks reserve from that same
   budget. Explicit offline evaluation flags keep interpreter and subagent arms separate.
