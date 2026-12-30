@@ -538,16 +538,19 @@ def production_graph_runner() -> GraphRunner:
 
     The guest arm uses the anonymous identity and permission, so it gets the guest
     model, budget, prompt, and tool allowlist. The owner arm has the site
-    owner's permissions, so it gets memory, file tools, and subagents. Each item runs on a fresh in-memory thread and store.
+    owner's permissions, so it gets memory and file tools. Each item runs on a fresh
+    in-memory thread and store.
     """
 
     import os
     from types import SimpleNamespace
 
     from aegra_api.services.graph_factory import build_server_runtime
-    from agent.capabilities.quickjs import BoundedQuickJSMiddleware
-    from agent.capabilities.subagents import dynamic_subagents_allowed
-    from agent.graph import OPENAI_GUEST_MODEL_SPEC, create_graph
+    from agent.graph import (
+        OPENAI_GUEST_MODEL_SPEC,
+        create_graph,
+        serving_quickjs_middleware,
+    )
     from agent.identity import ANONYMOUS_PERMISSION
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.store.memory import InMemoryStore
@@ -585,8 +588,7 @@ def production_graph_runner() -> GraphRunner:
             },
             "callbacks": [recorder],
         }
-        delegates = arm == "guest" or dynamic_subagents_allowed(runtime)
-        quickjs = BoundedQuickJSMiddleware(enabled=delegates, subagents=delegates)
+        quickjs = serving_quickjs_middleware(runtime)
         try:
             graph = create_graph(
                 runtime=runtime, config=config, quickjs_middleware=quickjs

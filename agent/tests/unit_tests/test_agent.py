@@ -597,8 +597,8 @@ async def test_graph_factory_selects_the_guest_policy_before_compilation(monkeyp
     assert lifecycle == ["acquire", "monitor", "compile"]
     assert len(captured) == 1
     assert captured[0]["budget"].policy == GUEST_RUN_BUDGET_POLICY
-    assert captured[0]["quickjs_middleware"].enabled is True
-    assert captured[0]["quickjs_middleware"].subagents is True
+    assert captured[0]["quickjs_middleware"].enabled is False
+    assert captured[0]["quickjs_middleware"].subagents is False
 
 
 async def test_guest_monitor_start_failure_closes_fence_before_compilation(
@@ -973,7 +973,7 @@ def test_compiled_graph_keeps_capability_topology_stable_while_opted_out():
     registered_tools = _compiled_tool_names(compiled)
 
     assert {tool.name for tool in TOOLS} <= registered_tools
-    assert {"task", "write_todos"} <= registered_tools
+    assert "task" in registered_tools
     assert QUICKJS_TOOL_NAME in registered_tools
 
 
@@ -1013,7 +1013,7 @@ async def test_owner_default_luna_preserves_dynamic_subagents_and_quickjs_topolo
 
     assert result["messages"][-1].content == "owner topology preserved"
     bound_tools = model.bound_tool_names[0]
-    assert {"task", "write_todos", QUICKJS_TOOL_NAME} <= bound_tools
+    assert {"task", QUICKJS_TOOL_NAME} <= bound_tools
     task_tool = compiled.nodes["tools"].bound._tools_by_name["task"]
     assert "same run budget" in task_tool.description
     assert all(f"- {name}:" in task_tool.description for name in SUBAGENT_NAMES)
@@ -1242,10 +1242,7 @@ def test_guest_and_owner_graphs_route_distinct_server_owned_counters(monkeypatch
     assert (
         guest_middleware._expected_response_models == OPENAI_GUEST_RESPONSE_MODEL_NAMES
     )
-    assert guest_middleware._root_tool_allowlist == GUEST_ROOT_TOOL_NAMES | {
-        "task",
-        "eval",
-    }
+    assert guest_middleware._root_tool_allowlist == GUEST_ROOT_TOOL_NAMES
     assert owner_middleware._input_token_counter is _exact_anthropic_test_input_tokens
     assert owner_middleware._model_provider == "anthropic"
     assert owner_middleware._expected_response_models == frozenset()
@@ -1452,7 +1449,6 @@ async def test_runtime_without_owner_permission_hides_task_and_delegation_prompt
     assert result["messages"][-1].content == "no delegation"
     assert len(model.bound_tool_names) == 1
     assert "task" not in model.bound_tool_names[0]
-    assert "write_todos" in model.bound_tool_names[0]
     assert "delete" not in model.bound_tool_names[0]
     assert QUICKJS_TOOL_NAME not in model.bound_tool_names[0]
     assert len(root_prompts) == 1
@@ -1558,6 +1554,7 @@ Stop after one comparison.
         model=model,
         budget=budget,
         input_token_counter=capture_child_tools,
+        dynamic_subagents_enabled=True,
     )
 
     result = await compiled.ainvoke(
@@ -1779,8 +1776,16 @@ async def test_canonical_guest_runtime_rejects_a_forged_filesystem_tool_call(
             {"configurable": {"thread_id": "guest-forged-filesystem"}},
         )
 
-    assert model.bound_tool_names == [GUEST_ROOT_TOOL_NAMES | {"task", "eval"}]
+    assert model.bound_tool_names == [GUEST_ROOT_TOOL_NAMES]
     assert budget.snapshot().tool_calls == 0
+
+
+OWNER_SERVED_TOOL_NAMES = GUEST_ROOT_TOOL_NAMES | {
+    "ls",
+    "read_file",
+    "write_file",
+    "edit_file",
+}
 
 
 async def test_owner_runtime_rejects_a_forged_recursive_delete_tool_call():
@@ -1819,10 +1824,7 @@ async def test_owner_runtime_rejects_a_forged_recursive_delete_tool_call():
         )
 
     assert len(model.bound_tool_names) == 1
-    assert {"task", "write_todos", "write_file", "edit_file"} <= (
-        model.bound_tool_names[0]
-    )
-    assert "delete" not in model.bound_tool_names[0]
+    assert model.bound_tool_names[0] == OWNER_SERVED_TOOL_NAMES
     assert budget.snapshot().tool_calls == 0
 
 
@@ -1894,11 +1896,7 @@ async def test_owner_runtime_keeps_reviewed_write_overwrite_and_edit_semantics()
     )
 
     assert result["files"]["/draft.txt"]["content"] == "after reviewed edit\n"
-    assert all("delete" not in names for names in model.bound_tool_names)
-    assert all(
-        {"write_todos", "write_file", "edit_file"} <= names
-        for names in model.bound_tool_names
-    )
+    assert set(model.bound_tool_names) == {OWNER_SERVED_TOOL_NAMES}
     assert budget.snapshot().tool_calls == 2
 
 
@@ -2196,6 +2194,7 @@ async def test_exact_counter_sees_the_token_affecting_payload_delivered_to_model
         model=model,
         budget=RunBudget(),
         input_token_counter=capture_exact_payload,
+        dynamic_subagents_enabled=True,
     )
     await compiled.ainvoke(
         {"messages": [{"role": "user", "content": "compare payloads"}]},
@@ -2214,7 +2213,7 @@ async def test_exact_counter_sees_the_token_affecting_payload_delivered_to_model
         for tool in counted.tools
     )
     assert model.bound_tool_names == [counted_tool_names]
-    assert {"task", "write_todos", "write_file", "edit_file"} <= counted_tool_names
+    assert {"task", "write_file", "edit_file"} <= counted_tool_names
     assert "delete" not in counted_tool_names
     owner_system_text = "\n".join(
         block["text"]
@@ -2770,6 +2769,7 @@ Stop after one verdict.
         model=model,
         budget=budget,
         input_token_counter=capture_child_boundaries,
+        dynamic_subagents_enabled=True,
     )
     original_files = {
         "/parent-secret.txt": {
@@ -2902,6 +2902,7 @@ Stop after one verdict.
         config=run_config,
         model=model,
         budget=RunBudget(),
+        dynamic_subagents_enabled=True,
     )
 
     await compiled.ainvoke(

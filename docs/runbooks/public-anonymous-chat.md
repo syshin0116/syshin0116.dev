@@ -168,17 +168,12 @@ place the answer after its tools. One SSE connection may send the visitor 2 MiB 
 any payload bytes. The root model's direct retrieval tools must equal, in this literal order,
 `keyword_search`, `semantic_search`, `metadata_filter`, `graph_traverse`, `list_posts`,
 and `read_post`; startup and graph creation must reject duplicates, reordering, or a
-seventh direct retrieval tool. Canonical guests additionally receive the native `task`
-tool for the existing server-declared specialists. The guest root mounts no skill,
-filesystem, persistent memory, todo, or QuickJS capability; children are stateless,
-read-only, depth one, and cannot delegate. Task calls share up to eight model calls,
+seventh direct retrieval tool. The guest root mounts no skill, filesystem, persistent
+memory, todo, QuickJS, or `task` capability. Runs share up to eight model calls,
 64,000-token, 45-second, rate, concurrency, and daily spend ceilings, with 768 output
 tokens per call. The guest prompt targets a complete final answer within 600 output tokens.
 OpenAI responses that are not explicitly complete fail closed instead of exposing a
-cut-off answer. The separate
-one-task limit is removed, but at most two tasks may run concurrently. Public projection
-keeps child transcripts and task arguments and results private while exposing root task
-lifecycle. A forged filesystem, todo, QuickJS, nested task, or undeclared specialist call
+cut-off answer. A forged filesystem, todo, QuickJS, nested task, or undeclared specialist call
 must fail before execution.
 
 The serialization boundary is pinned to `langchain-openai==1.3.5` and

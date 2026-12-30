@@ -52,7 +52,7 @@ state cannot grant the capability. Reserved client keys such as `quickjs`,
 
 The 2×2 experiment may force dynamic subagents on or off only through the
 server-owned exact-boolean `create_graph(dynamic_subagents_enabled=...)`
-argument. `None` preserves the normal permission policy, `False` forces the
+argument. `None` uses the chat default, which is off, `False` forces the
 axis off, and `True` still requires `admin`/`eval` for a non-guest experiment
 runtime. Canonical guests follow their separate fixed specialist policy.
 Integers, strings, client config, and environment variables cannot select this axis.
