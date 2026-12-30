@@ -433,10 +433,10 @@ function ChatMessage() {
     >
       <div
         className={cn(
-          "min-w-0 text-[15px] leading-7 [overflow-wrap:break-word]",
-          role === "assistant" && "w-full",
+          "min-w-0 text-[15px] [overflow-wrap:break-word]",
+          role === "assistant" && "w-full leading-7",
           role === "user" &&
-            "w-fit max-w-[88%] rounded-2xl rounded-br-md bg-muted/70 px-4 py-3 text-foreground sm:max-w-[80%]"
+            "w-fit max-w-[88%] rounded-2xl rounded-br-md bg-muted/70 px-4 py-2.5 leading-6 text-foreground sm:max-w-[80%]"
         )}
       >
         {role === "user" ? (

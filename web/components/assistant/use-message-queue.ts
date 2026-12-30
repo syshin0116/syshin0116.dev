@@ -74,7 +74,7 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
     const sinceRunEnd = performance.now() - (runEndedAt.current.get(threadId) ?? -Infinity)
     const timer = setTimeout(() => {
       if (dispatching.current.has(threadId)) return
-      if (!messageFits(batch.items.map((item) => item.text).join("\n\n"))) {
+      if (!messageFits(batch.items.map((item) => item.text).join("\n"))) {
         setDispatchError({ threadId, kind: "queue-too-long" })
         updateBatch(threadId, (current) => ({ ...current, paused: true }))
         return
@@ -84,7 +84,7 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
       onSend()
       aui.thread().append({
         role: "user",
-        content: [{ type: "text", text: batch.items.map((item) => item.text).join("\n\n") }],
+        content: [{ type: "text", text: batch.items.map((item) => item.text).join("\n") }],
         runConfig: model ? { custom: { model } } : {},
       })
       updateBatch(threadId, (current) => ({
@@ -108,7 +108,7 @@ export function useMessageQueue({ ready, model, onSend, wasRejected }: { ready: 
     enqueue(text: string) {
       const normalized = text.trim()
       if (!normalized) return true
-      if (!messageFits([...(batchesRef.current[threadId]?.items ?? []).map((item) => item.text), normalized].join("\n\n"))) return false
+      if (!messageFits([...(batchesRef.current[threadId]?.items ?? []).map((item) => item.text), normalized].join("\n"))) return false
       setDispatchError(undefined)
       setAcknowledgedError(error)
       updateBatch(threadId, (current) => ({

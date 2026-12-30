@@ -633,7 +633,7 @@ test.describe.serial("native assistant-ui production journey", () => {
     await expect(page.getByText("브라우저 fixture 응답이 완료되었습니다.", { exact: true })).toHaveCount(2)
     const commands = (await fixtureState(page)).commands
     expect(commands).toHaveLength(2)
-    expect(commands[1]).toMatchObject({ method: "run.start", params: { input: { messages: [{ type: "human", content: "연속 검색 두 번째\n\n세 번째 질문" }] } } })
+    expect(commands[1]).toMatchObject({ method: "run.start", params: { input: { messages: [{ type: "human", content: "연속 검색 두 번째\n세 번째 질문" }] } } })
     await expect(composer).toHaveValue("아직 보내지 않은 초안")
     await expect(page.getByLabel("전송 대기열")).toBeHidden()
     await expect(page.locator('img[src*="logo"]')).toHaveCount(0)
