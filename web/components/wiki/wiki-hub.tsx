@@ -4,9 +4,9 @@ import Link from "next/link"
 import { Separator } from "@/components/ui/separator"
 
 const STATUS_COPY: Record<WikiStatus, { label: string; description: string }> = {
-  evergreen: { label: "Evergreen", description: "사람이 출처와 대조해 확인한 안정된 페이지" },
-  budding: { label: "Budding", description: "여러 출처를 엮어 자기 구조를 갖춘 페이지" },
-  seedling: { label: "Seedling", description: "한두 개 출처에서 주장을 뽑아 시작한 페이지" },
+  evergreen: { label: "검토 완료", description: "사람이 출처와 대조해 확인한 안정된 페이지" },
+  budding: { label: "정리된 주제", description: "여러 출처를 엮어 자기 구조를 갖춘 페이지" },
+  seedling: { label: "정리 중", description: "한두 개 출처에서 주장을 뽑아 시작한 페이지" },
 }
 const UNCLASSIFIED = { label: "미분류", description: "아직 상태를 정하지 않은 페이지" }
 

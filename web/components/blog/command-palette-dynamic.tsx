@@ -2,11 +2,7 @@
 
 import dynamic from "next/dynamic"
 
-const CommandPalette = dynamic(
+export const CommandPaletteDynamic = dynamic(
   () => import("@/components/blog/command-palette").then((m) => m.CommandPalette),
   { ssr: false }
 )
-
-export function CommandPaletteDynamic() {
-  return <CommandPalette />
-}

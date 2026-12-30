@@ -55,8 +55,21 @@ describe("wikiHub", () => {
     ]
     const groups = wikiHub(notes)
     expect(groups.map(group => group.status)).toEqual(["budding", "seedling", null])
-    expect(groups[1].pages.map(page => page.title)).toEqual(["a-seed", "b-seed"])
-    expect(groups[1].pages[1]).toEqual({ slug: "wiki/b-seed", title: "b-seed", summary: "b-seed 요약", sourceCount: 1 })
+    expect(groups[1].pages.map(page => page.title)).toEqual(["b-seed", "a-seed"])
+    expect(groups[1].pages[0]).toEqual({ slug: "wiki/b-seed", title: "b-seed", summary: "b-seed 요약", sourceCount: 1 })
     expect(groups[2].pages.map(page => page.title)).toEqual(["legacy", "typo"])
+  })
+
+  test("orders a group by last update, then source count, then title", () => {
+    const notes = [
+      wiki("a-old", { status: "budding", updated: "2026-11-15", sources: ["x", "y", "z"] }),
+      wiki("b-new-one-source", { status: "budding", updated: "2026-12-26", sources: ["x"] }),
+      wiki("d-new-two-sources", { status: "budding", updated: "2026-12-26", sources: ["x", "y"] }),
+      wiki("c-new-one-source", { status: "budding", updated: new Date("2026-12-26"), sources: ["x"] }),
+      wiki("e-undated", { status: "budding" }),
+    ]
+    expect(wikiHub(notes)[0].pages.map(page => page.title)).toEqual([
+      "d-new-two-sources", "b-new-one-source", "c-new-one-source", "a-old", "e-undated",
+    ])
   })
 })
