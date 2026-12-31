@@ -52,6 +52,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
   type FormEvent,
   type ReactNode,
   type SyntheticEvent,
@@ -347,10 +348,10 @@ function AnswerSources({ sources }: { sources: readonly InspectionSource[] }) {
   )
 }
 
-function MessageActions() {
+function MessageActions({ role }: { role: "assistant" | "user" }) {
   return (
     <ActionBarPrimitive.Root
-      hideWhenRunning
+      hideWhenRunning={role === "assistant"}
       className="mt-1 flex h-8 items-center"
     >
       <ActionBarPrimitive.Copy
@@ -361,12 +362,14 @@ function MessageActions() {
         <Copy className="size-3.5 group-data-[copied]/copy:hidden" />
         <Check className="hidden size-3.5 group-data-[copied]/copy:block" />
       </ActionBarPrimitive.Copy>
-      <ActionBarPrimitive.Reload
-        aria-label="답변 다시 생성"
-        className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground disabled:opacity-40"
-      >
-        <RotateCcw className="size-3.5" />
-      </ActionBarPrimitive.Reload>
+      {role === "assistant" ? (
+        <ActionBarPrimitive.Reload
+          aria-label="답변 다시 생성"
+          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors motion-reduce:transition-none hover:bg-muted hover:text-foreground disabled:opacity-40"
+        >
+          <RotateCcw className="size-3.5" />
+        </ActionBarPrimitive.Reload>
+      ) : null}
     </ActionBarPrimitive.Root>
   )
 }
@@ -412,6 +415,18 @@ function MessageFailure() {
   )
 }
 
+/**
+ * Copy a selection inside a sent message as the plain text that was sent.
+ * The browser default adds blank lines when the drag ends below the bubble,
+ * and paragraph markup that rich editors turn into more spacing.
+ */
+function copySentText(event: ClipboardEvent<HTMLDivElement>) {
+  const text = window.getSelection()?.toString().trim()
+  if (!text || !event.currentTarget.innerText.includes(text)) return
+  event.preventDefault()
+  event.clipboardData.setData("text/plain", text)
+}
+
 function ChatMessage() {
   const role = useAuiState((state) => state.message.role)
   const rawSources = useAuiState(
@@ -428,7 +443,7 @@ function ChatMessage() {
       className={cn(
         CHAT_CONTENT_CLASS,
         "group/message flex min-w-0 flex-col",
-        role === "user" ? "items-end pb-3 pt-7" : "items-start pb-7 pt-3"
+        role === "user" ? "items-end pb-1 pt-7" : "items-start pb-7 pt-3"
       )}
     >
       <div
@@ -440,7 +455,7 @@ function ChatMessage() {
         )}
       >
         {role === "user" ? (
-          <div className="whitespace-pre-wrap"><MessagePrimitive.Parts /></div>
+          <div className="whitespace-pre-wrap" onCopy={copySentText}><MessagePrimitive.Parts /></div>
         ) : (
           <MessagePrimitive.Parts components={MESSAGE_COMPONENTS} />
         )}
@@ -451,7 +466,7 @@ function ChatMessage() {
           <MessageFailure />
         </MessagePrimitive.Error>
       </div>
-      {role === "assistant" ? <MessageActions /> : null}
+      <MessageActions role={role} />
     </MessagePrimitive.Root>
   )
 }
