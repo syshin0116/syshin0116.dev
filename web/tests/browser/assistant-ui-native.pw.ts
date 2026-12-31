@@ -607,6 +607,42 @@ test.describe.serial("native assistant-ui production journey", () => {
     await attachEvidence(page, testInfo, "queue-original-thread")
   })
 
+  test("copies a sent message without extra line breaks", async ({ page, context }, testInfo) => {
+    const diagnostics = collectDiagnostics(page)
+    await context.grantPermissions(["clipboard-read", "clipboard-write"])
+    await resetFixture(page)
+    await page.goto("/")
+    const composer = page.getByRole("textbox", { name: "AI에게 보낼 메시지" })
+    await expect(page.getByText("연결됨", { exact: true })).toBeVisible()
+    const sent = "연속 검색 첫 줄\n둘째 줄\n셋째 줄"
+    await composer.fill(sent)
+    await composer.press("Enter")
+    await expect(page.getByText("브라우저 fixture 응답이 완료되었습니다.", { exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "응답 중지" })).toBeHidden()
+    await settleChatLayout(page)
+
+    // End the drag below the bubble, where the browser default adds blank lines.
+    const text = (await page.getByText("연속 검색 첫 줄").boundingBox())!
+    await page.mouse.move(text.x + 1, text.y + 8)
+    await page.mouse.down()
+    await page.mouse.move(text.x + text.width, text.y + text.height + 24, { steps: 5 })
+    await page.mouse.up()
+    await page.keyboard.press("ControlOrMeta+c")
+    const copied = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read()
+      return { types: item.types, text: await navigator.clipboard.readText() }
+    })
+    expect(copied).toEqual({ types: ["text/plain"], text: sent })
+
+    await page.evaluate(() => navigator.clipboard.writeText(""))
+    const copyButtons = page.getByRole("button", { name: "메시지 복사" })
+    await expect(copyButtons).toHaveCount(2)
+    await copyButtons.first().click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(sent)
+    await attachEvidence(page, testInfo, "sent-message-copy")
+    await expectNoBrowserErrors(page, diagnostics)
+  })
+
   test("batches queued messages into one run and keeps the unsent draft", async ({ page }, testInfo) => {
     const diagnostics = collectDiagnostics(page)
     await resetFixture(page)
