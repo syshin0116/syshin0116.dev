@@ -189,6 +189,8 @@ def runtime_affected(paths: Iterable[str]) -> bool:
     # test_shared_navbar_blog_imports_are_runtime_affecting.
     shared_presentation_files = {
         "web/components/blog/blog-tree-provider.tsx",
+        "web/components/blog/command-palette-dynamic.tsx",
+        "web/components/blog/command-palette.tsx",
         "web/components/blog/nav-sidebar.tsx",
     }
     presentation_files = {
