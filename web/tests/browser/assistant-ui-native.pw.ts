@@ -614,7 +614,7 @@ test.describe.serial("native assistant-ui production journey", () => {
     await page.goto("/")
     const composer = page.getByRole("textbox", { name: "AI에게 보낼 메시지" })
     await expect(page.getByText("연결됨", { exact: true })).toBeVisible()
-    const sent = "연속 검색 첫 줄\n둘째 줄\n셋째 줄"
+    const sent = "연속 검색 첫 줄\n    들여쓴 줄\n셋째 줄"
     await composer.fill(sent)
     await composer.press("Enter")
     await expect(page.getByText("브라우저 fixture 응답이 완료되었습니다.", { exact: true })).toBeVisible()
@@ -633,6 +633,15 @@ test.describe.serial("native assistant-ui production journey", () => {
       return { types: item.types, text: await navigator.clipboard.readText() }
     })
     expect(copied).toEqual({ types: ["text/plain"], text: sent })
+
+    // Indentation inside the selection belongs to the message.
+    await page.mouse.click(text.x - 40, text.y + text.height + 40)
+    await page.mouse.move(text.x + 1, text.y + 36)
+    await page.mouse.down()
+    await page.mouse.move(text.x + text.width, text.y + 36, { steps: 5 })
+    await page.mouse.up()
+    await page.keyboard.press("ControlOrMeta+c")
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("    들여쓴 줄")
 
     await page.evaluate(() => navigator.clipboard.writeText(""))
     const copyButtons = page.getByRole("button", { name: "메시지 복사" })
