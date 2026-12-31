@@ -421,7 +421,7 @@ function MessageFailure() {
  * and paragraph markup that rich editors turn into more spacing.
  */
 function copySentText(event: ClipboardEvent<HTMLDivElement>) {
-  const text = window.getSelection()?.toString().trim()
+  const text = window.getSelection()?.toString().replace(/^\n+|\n+$/g, "")
   if (!text || !event.currentTarget.innerText.includes(text)) return
   event.preventDefault()
   event.clipboardData.setData("text/plain", text)
@@ -455,7 +455,7 @@ function ChatMessage() {
         )}
       >
         {role === "user" ? (
-          <div className="whitespace-pre-wrap" onCopy={copySentText}><MessagePrimitive.Parts /></div>
+          <div className="whitespace-pre-wrap [&_p]:whitespace-pre-wrap!" onCopy={copySentText}><MessagePrimitive.Parts /></div>
         ) : (
           <MessagePrimitive.Parts components={MESSAGE_COMPONENTS} />
         )}
