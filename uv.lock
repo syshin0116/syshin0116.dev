@@ -2637,15 +2637,15 @@ wheels = [
 
 [[package]]
 name = "python-hcl2"
-version = "7.3.1"
+version = "8.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lark" },
     { name = "regex" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/50/8e/f82ed407a10c2dd4228ff0fceec8a16dd6a9191a2ed119233c04dccf2ca4/python_hcl2-7.3.1.tar.gz", hash = "sha256:f8f55583703daf7bbcb595a33c68de891064d565974ea39998b81d15a4c4657b", size = 35352, upload-time = "2025-07-24T12:33:49.883Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/99/f9d1504e763e90af3b1e9dc88e80de2163d018b943b57097508388a8090e/python_hcl2-8.3.0.tar.gz", hash = "sha256:486447baa7ac0a4c81b12f101e6770051fe787d06e139b54f0687de3d7fb422b", size = 128532, upload-time = "2026-12-16T15:48:00.423Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/99/56/8f6418645fee59dd7a85a6e155d13ebf07608edc98965b211b0ed86ef35a/python_hcl2-7.3.1-py3-none-any.whl", hash = "sha256:6bf6036d3dffac04e05e6aa58ff6e9a3710bba2171325584dfd7b3f8c99c6d4d", size = 22426, upload-time = "2025-07-24T12:33:49.015Z" },
+    { url = "https://files.pythonhosted.org/packages/23/e5/74e6bdfcb5d924d11cff6a6e946cf0ee8ca917594768b47dad77bd392767/python_hcl2-8.3.0-py3-none-any.whl", hash = "sha256:082324756bd758880d95fc57ffd53e1d03b68668301d4ed069e05cafc1097392", size = 106977, upload-time = "2026-12-16T15:47:59.397Z" },
 ]
 
 [[package]]
@@ -3448,7 +3448,7 @@ dev = [
     { name = "langgraph-cli", specifier = ">=0.5.2" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
-    { name = "python-hcl2", specifier = "==7.3.1" },
+    { name = "python-hcl2", specifier = "==8.3.0" },
     { name = "pyyaml", specifier = "==6.0.5" },
     { name = "ruff", specifier = ">=0.16.2" },
 ]
