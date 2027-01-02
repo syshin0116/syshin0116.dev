@@ -1,6 +1,7 @@
 .vercel
 .generated/
 public/graph.json
+public/search.json
 public/preview-index.json
 public/content/
 

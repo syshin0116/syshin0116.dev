@@ -37,7 +37,6 @@ const GENERATED_DIR = path.join(process.cwd(), ".generated")
  * Resolve a slug to a file inside one generated directory, or null when it points
  * anywhere else. Slug segments arrive from the URL, and a doubly-encoded `..`
  * survives the decode above, so the join alone would read outside the directory.
- * Mirrors the guard in app/blog/api/content/[...path]/route.ts.
  */
 export async function readGeneratedJson(kind: "pages" | "folders", slugStr: string) {
   const root = path.join(GENERATED_DIR, kind)

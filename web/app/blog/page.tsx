@@ -18,7 +18,7 @@ export default function BlogPage() {
 
   return (
     <Suspense fallback={<BlogList notes={paginatedNotes} currentPage={1} totalPages={totalPages} totalCount={published.length} />}>
-      <NotesBrowser notes={published} />
+      <NotesBrowser />
     </Suspense>
   )
 }

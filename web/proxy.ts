@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server"
 async function markdownForAgents(request: NextRequest) {
   const accept = request.headers.get("accept") || "";
   if (
-    request.nextUrl.pathname === "/" &&
     accept.includes("text/markdown") &&
     !accept.includes("text/html")
   ) {
@@ -23,8 +22,5 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
-}
+// Every matched request runs a function, so match only the page this negotiates for.
+export const config = { matcher: "/" }

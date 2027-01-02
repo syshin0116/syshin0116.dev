@@ -1,7 +1,0 @@
-import searchIndex from "@/.generated/search.json"
-
-export const dynamic = "force-static"
-
-export async function GET() {
-  return Response.json(searchIndex)
-}

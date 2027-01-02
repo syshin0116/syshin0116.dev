@@ -13,21 +13,6 @@ export function GET() {
           },
         ],
       },
-      {
-        anchor: `${SITE_URL}/blog/api/content/`,
-        "service-desc": [
-          {
-            href: `${SITE_URL}/blog/api/content/`,
-            type: "application/json",
-          },
-        ],
-        "service-doc": [
-          {
-            href: `${SITE_URL}/llms.txt`,
-            type: "text/plain",
-          },
-        ],
-      },
     ],
   };
 

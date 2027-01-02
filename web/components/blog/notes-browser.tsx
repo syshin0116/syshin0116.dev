@@ -1,9 +1,13 @@
 "use client"
 
 import { useSearchParams } from "next/navigation"
-import { BlogList, filterNotes, NOTES_PER_PAGE, type NoteEntry } from "@/lib/blog"
+import { BlogList, filterNotes, getPublishedNotes, NOTES_PER_PAGE } from "@/lib/blog"
 
-export function NotesBrowser({ notes }: { notes: NoteEntry[] }) {
+// Read here instead of taken as a prop, so the full list ships as a cached script and
+// stays out of the page payload.
+const notes = getPublishedNotes()
+
+export function NotesBrowser() {
   const params = useSearchParams()
   const tag = params.get("tag") ?? ""
   const sort = params.get("sort") === "title" ? "title" : "recent"

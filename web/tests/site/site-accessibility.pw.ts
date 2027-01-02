@@ -634,6 +634,23 @@ test("legacy article URLs resolve to the canonical permalink with navigation and
   expect((await preview.json()).title).toContain("Azure")
 })
 
+test("blog pages leave the full post list out of their payload", async ({ request }) => {
+  // Two posts in folders that are closed here; the tree once repeated every post on every page.
+  const html = await (await request.get("/blog/azure-cpu-credits-ci-failure")).text()
+  expect(html).not.toContain("agent-architecture-comparison")
+  expect(html).not.toContain("sesac-computer-vision-3")
+})
+
+test("post media is a static file and its former address redirects there", async ({ request }) => {
+  const media = "/content/AI/assets/agent-state-sync-boundaries.svg"
+  const former = await request.get(`/blog/api${media}`, { maxRedirects: 0 })
+  expect(former.status()).toBe(308)
+  expect(former.headers().location).toBe(media)
+  const response = await request.get(media)
+  expect(response.headers()["content-type"]).toContain("image/svg+xml")
+  expect(response.headers()["content-security-policy"]).toContain("sandbox")
+})
+
 test("a blog slug cannot read generated files outside the pages directory", async ({ request }) => {
   // Slug segments come from the URL and are decoded before the file join, so a
   // doubly-encoded traversal used to escape .generated/pages.

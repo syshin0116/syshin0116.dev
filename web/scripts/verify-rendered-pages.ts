@@ -1,10 +1,7 @@
-import { existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
-import { join, normalize, relative, resolve, sep } from "node:path"
+import { join, relative, resolve, sep } from "node:path"
 import { decodeHTMLAttribute } from "entities"
 import { permalinks } from "@/lib/blog-permalinks"
-import { CONTENT_DIR } from "@/lib/content"
-import { mediaTypeForPath } from "@/lib/media"
 import { pageDescription } from "@/lib/page-description"
 import { projectById } from "@/data/projects"
 
@@ -23,7 +20,6 @@ export type SiteIndex = {
   folderSlugs: Set<string>
   tags: Set<string>
   publicFiles: Set<string>
-  contentFileExists: (contentPath: string) => boolean
 }
 
 // Pages that are indexes rather than articles, so they have no paragraph to
@@ -59,12 +55,6 @@ export function unresolvedReason(url: string, site: SiteIndex): string | undefin
   }
   if (trimmed.startsWith("/blog/tags/")) {
     return site.tags.has(trimmed.slice("/blog/tags/".length)) ? undefined : "unknown tag"
-  }
-  if (trimmed.startsWith("/blog/api/content/")) {
-    const contentPath = normalize(trimmed.slice("/blog/api/content/".length))
-    if (contentPath === "." || contentPath.startsWith("..")) return "content path escapes the content root"
-    if (!mediaTypeForPath(contentPath)) return "content route does not serve this file type"
-    return site.contentFileExists(contentPath) ? undefined : "content file does not exist"
   }
   if (trimmed.startsWith("/blog/")) {
     const slug = permalinks.sourceSlug(trimmed.slice("/blog/".length))
@@ -103,7 +93,6 @@ async function main(): Promise<number> {
   const webRoot = resolve(import.meta.dir, "..")
   const generated = join(webRoot, ".generated")
   const publicDir = join(webRoot, "public")
-  const contentRoot = resolve(webRoot, CONTENT_DIR)
 
   const pages: RenderedPage[] = []
   for (const file of await jsonFiles(join(generated, "pages"))) {
@@ -122,7 +111,6 @@ async function main(): Promise<number> {
     publicFiles: new Set(
       publicEntries.filter(entry => entry.isFile()).map(entry => `/${relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join("/")}`),
     ),
-    contentFileExists: contentPath => existsSync(join(contentRoot, contentPath)),
   }
 
   const problems = pages.flatMap(page => [...brokenLinks(page, site), missingDescription(page)].filter((item): item is string => Boolean(item)))

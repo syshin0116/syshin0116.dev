@@ -2,18 +2,14 @@ import "katex/dist/katex.min.css"
 import { NavSidebar } from "@/components/blog/nav-sidebar"
 import { BlogTreeProvider } from "@/components/blog/blog-tree-provider"
 import { Navbar } from "@/components/navbar"
-import fileTree from "@/.generated/file-tree.json"
-import type { FileTreeNode } from "nuartz"
 
 export default function BlogLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const tree = fileTree as unknown as FileTreeNode[]
-
   return (
-    <BlogTreeProvider tree={tree}>
+    <BlogTreeProvider>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg focus:border">
         Skip to content
       </a>
@@ -25,7 +21,7 @@ export default function BlogLayout({
       >
         <aside className="hidden lg:block w-[var(--sidebar-width)] shrink-0 border-r sticky top-[57px] self-start h-[calc(100vh-57px)] overflow-y-auto scroll-mask">
           <div className="pl-6 pr-4 pt-4 pb-6">
-            <NavSidebar tree={tree} />
+            <NavSidebar />
           </div>
         </aside>
 
