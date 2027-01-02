@@ -208,11 +208,11 @@ def test_openai_identity_derives_exact_luna_contract_and_fresh_execution_ids() -
 
     assert first.model_id == OPENAI_CAPABILITY_MODEL_ID
     assert first.provider_contract == OPENAI_CAPABILITY_PROVIDER_CONTRACT
-    assert first.provider_contract.endswith("langchain-openai-1.8.11:openai-3.72.0")
+    assert first.provider_contract.endswith("langchain-openai-1.8.11:openai-3.76.1")
     assert capability_openai._EXPECTED_DISTRIBUTIONS == {
         "deepagents": "0.7.58",
         "langchain-openai": "1.8.11",
-        "openai": "3.72.0",
+        "openai": "3.76.1",
     }
     assert first.execution_id != second.execution_id
     assert UUID(first.execution_id).version == 4
