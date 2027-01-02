@@ -1776,7 +1776,7 @@ runs:
                     errors,
                 )
 
-    def test_dependabot_policy_cannot_move_with_yaml_without_baseline_review(
+    def test_dependabot_security_policy_cannot_move_without_baseline_review(
         self,
     ) -> None:
         mutations = (
@@ -1799,11 +1799,6 @@ runs:
                 "repository-security-status",
                 ("repository_security_updates_status",),
                 "disabled",
-            ),
-            (
-                "version-update-schedule",
-                ("updates", 0, "schedule", "day"),
-                "tuesday",
             ),
         )
         for label, path, value in mutations:
@@ -1862,7 +1857,7 @@ jobs:
             )
             for relative in (
                 ".github/CODEOWNERS",
-                ".github/dependabot.yml",
+                ".github/renovate.json",
                 ".github/pull_request_template.md",
             ):
                 path = root / relative
@@ -2747,266 +2742,53 @@ runs:
                 errors,
             )
 
-    def test_dependabot_groups_match_the_exact_policy(self) -> None:
-        policy = governance.load_policy()
-
-        self.assertEqual(
-            [],
-            governance.validate_dependabot_grouping(
-                REPO_ROOT / ".github/dependabot.yml",
-                policy,
-            ),
-        )
-
-    def test_dependabot_monthly_rollups_isolate_compatibility_surfaces(self) -> None:
-        document = governance.load_yaml_document(REPO_ROOT / ".github/dependabot.yml")
-        groups = governance._normalized_dependabot_groups(document)
-
-        focused_patterns = {
-            "bun:/web:web-assistant-ui": ["@assistant-ui/*"],
-            "bun:/web:web-agent-protocol": ["@langchain/protocol"],
-            "bun:/web:web-langgraph": [
-                "@langchain/core",
-                "@langchain/langgraph*",
-                "@langchain/react",
-            ],
-            "bun:/web:web-auth": ["@auth/*", "next-auth"],
-            "bun:/web:web-neon": ["@neondatabase/*"],
-            "bun:/web:web-next": ["eslint-config-next", "next"],
-            "bun:/web:web-typescript": ["typescript"],
-            "bun:/web:web-react": [
-                "@types/react",
-                "@types/react-dom",
-                "react",
-                "react-dom",
-            ],
-            "bun:/web:web-lucide": ["lucide-react"],
-            "uv:/:python-aegra-protocol": ["aegra-*"],
-            "uv:/:python-langgraph": ["langgraph", "langgraph-*"],
-            "uv:/:python-deepagents": ["deepagents"],
-            "uv:/:python-quickjs": ["langchain-quickjs"],
-            "uv:/:python-openai": ["langchain-openai", "openai"],
-            "uv:/:python-langchain": [
-                "langchain",
-                "langchain-anthropic",
-                "langchain-core",
-                "langsmith",
-            ],
-            "uv:/:python-numpy": ["numpy"],
-        }
-        for key, patterns in focused_patterns.items():
-            group = groups[key]
-            self.assertEqual(sorted(patterns), group["patterns"])
-            self.assertEqual([], group["exclude_patterns"])
-            self.assertEqual(["major", "minor", "patch"], group["update_types"])
-
-        self.assertEqual(
-            sorted(
-                [
-                    "@assistant-ui/*",
-                    "@auth/*",
-                    "@langchain/*",
-                    "@neondatabase/*",
-                    "@types/react",
-                    "@types/react-dom",
-                    "eslint-config-next",
-                    "lucide-react",
-                    "next",
-                    "next-auth",
-                    "react",
-                    "react-dom",
-                    "typescript",
-                ]
-            ),
-            groups["bun:/web:web-monthly"]["exclude_patterns"],
-        )
-        self.assertEqual(
-            sorted(
-                [
-                    "aegra-*",
-                    "deepagents",
-                    "langchain",
-                    "langchain-*",
-                    "langgraph",
-                    "langgraph-*",
-                    "langsmith",
-                    "numpy",
-                    "openai",
-                ]
-            ),
-            groups["uv:/:python-monthly"]["exclude_patterns"],
-        )
-        for key in (
-            "bun:/web:web-monthly",
-            "uv:/:python-monthly",
-            "github-actions:/:actions-monthly",
-        ):
-            self.assertEqual(["*"], groups[key]["patterns"])
-            self.assertEqual(["major", "minor", "patch"], groups[key]["update_types"])
-
-        updates = governance._normalized_dependabot(document)["updates"]
-        self.assertEqual(10, updates["bun:/web"]["open_pull_requests_limit"])
-        self.assertEqual(8, updates["uv:/"]["open_pull_requests_limit"])
-        self.assertEqual(1, updates["github-actions:/"]["open_pull_requests_limit"])
-        bun_group_count = sum(key.startswith("bun:/web:") for key in groups)
-        self.assertEqual(
-            bun_group_count,
-            updates["bun:/web"]["open_pull_requests_limit"],
-        )
-
-    def test_dependabot_group_pattern_mutation_is_rejected(self) -> None:
-        policy = governance.load_policy()
-        original = (REPO_ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
+    def test_renovate_rule_change_requires_a_baseline_review(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            mutated = Path(directory) / "dependabot.yml"
-            mutated.write_text(
-                original.replace('          - "*"\n', "", 1),
-                encoding="utf-8",
+            root = copy_local_governance_fixture(directory)
+            config = root / governance.RENOVATE_CONFIG
+            rules = json.loads(config.read_text(encoding="utf-8"))
+            agent = next(
+                rule
+                for rule in rules["packageRules"]
+                if rule.get("groupName") == "agent packages"
             )
+            agent["automerge"] = True
+            config.write_text(json.dumps(rules), encoding="utf-8")
 
-            errors = governance.validate_dependabot_grouping(mutated, policy)
+            errors = governance.validate_local(root, governance.load_policy())
 
         self.assertTrue(
-            any("patterns" in error and "web-monthly" in error for error in errors)
+            any("differs from the reviewed rules" in error for error in errors),
+            errors,
         )
 
-    def test_dependabot_full_contract_field_mutations_are_rejected(self) -> None:
-        original = (REPO_ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
-        mutations = (
-            ("version-change", "version: 2\n", "version: 1\n"),
-            ("version-removal", "version: 2\n", ""),
-            (
-                "schedule-interval",
-                '      interval: "monthly"\n',
-                '      interval: "daily"\n',
-            ),
-            ("schedule-time", '      time: "04:00"\n', '      time: "05:00"\n'),
-            (
-                "schedule-timezone",
-                '      timezone: "Asia/Seoul"\n',
-                '      timezone: "UTC"\n',
-            ),
-            (
-                "open-limit-removal",
-                "    open-pull-requests-limit: 10\n",
-                "",
-            ),
-            (
-                "open-limit-change",
-                "    open-pull-requests-limit: 10\n",
-                "    open-pull-requests-limit: 9\n",
-            ),
-            ("cooldown-removal", "      semver-major-days: 14\n", ""),
-            (
-                "cooldown-change",
-                "      semver-patch-days: 3\n",
-                "      semver-patch-days: 4\n",
-            ),
-            (
-                "cooldown-extra",
-                "      semver-patch-days: 3\n",
-                "      semver-patch-days: 3\n      unsupported-days: 5\n",
-            ),
-            (
-                "group-value-change",
-                '        applies-to: "version-updates"\n',
-                '        applies-to: "security-updates"\n',
-            ),
+    def test_missing_renovate_config_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_local_governance_fixture(directory)
+            (root / governance.RENOVATE_CONFIG).unlink()
+
+            errors = governance.validate_local(root, governance.load_policy())
+
+        self.assertTrue(
+            any("Renovate config must be a regular file" in error for error in errors),
+            errors,
         )
-        policy = governance.load_policy()
-        for label, old, new in mutations:
-            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
-                mutated_text = original.replace(old, new, 1)
-                self.assertNotEqual(original, mutated_text)
-                mutated = Path(directory) / "dependabot.yml"
-                mutated.write_text(mutated_text, encoding="utf-8")
 
-                errors = governance.validate_dependabot_configuration(
-                    mutated,
-                    policy,
-                )
+    def test_dependabot_version_updates_cannot_return_beside_renovate(self) -> None:
+        for relative in governance.DEPENDABOT_CONFIGS:
+            with (
+                self.subTest(relative=relative),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = copy_local_governance_fixture(directory)
+                (root / relative).write_text("version: 2\n", encoding="utf-8")
 
-                self.assertTrue(errors, label)
+                errors = governance.validate_local(root, governance.load_policy())
 
-    def test_dependabot_update_removal_duplicate_and_extra_are_rejected(self) -> None:
-        original = (REPO_ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
-        bun_start = original.index('  - package-ecosystem: "bun"')
-        npm_start = original.index('  - package-ecosystem: "npm"')
-        actions_start = original.index('  - package-ecosystem: "github-actions"')
-        bun_update = original[bun_start:npm_start].rstrip()
-        mutations = {
-            "removal": original[:actions_start].rstrip() + "\n",
-            "duplicate": original.rstrip() + "\n\n" + bun_update + "\n",
-            "extra": (
-                original.rstrip()
-                + "\n\n"
-                + bun_update.replace(
-                    'package-ecosystem: "bun"',
-                    'package-ecosystem: "docker"',
-                    1,
-                )
-                .replace('directory: "/web"', 'directory: "/extra"', 1)
-                .replace("web-monthly:", "extra-monthly:", 1)
-                + "\n"
-            ),
-            "identity-change": original.replace(
-                '    directory: "/web"\n',
-                '    directory: "/renamed-web"\n',
-                1,
-            ),
-        }
-        policy = governance.load_policy()
-        for label, text in mutations.items():
-            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
-                mutated = Path(directory) / "dependabot.yml"
-                mutated.write_text(text, encoding="utf-8")
-
-                errors = governance.validate_dependabot_configuration(
-                    mutated,
-                    policy,
-                )
-
-                self.assertTrue(errors, label)
                 self.assertTrue(
-                    any(
-                        "update identities differ exactly" in error
-                        or "duplicate Dependabot update" in error
-                        for error in errors
-                    ),
+                    any(f"{relative} must not exist" in error for error in errors),
                     errors,
                 )
-
-    def test_dependabot_group_removal_duplicate_and_extra_are_rejected(self) -> None:
-        original = (REPO_ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
-        groups_start = original.index("    groups:\n      web-assistant-ui:")
-        npm_start = original.index('\n  - package-ecosystem: "npm"')
-        group_block = original[groups_start + len("    groups:\n") : npm_start].rstrip()
-        mutations = {
-            "removal": (
-                original[:groups_start] + "    groups: {}\n" + original[npm_start + 1 :]
-            ),
-            "duplicate": (
-                original[:npm_start] + "\n" + group_block + original[npm_start:]
-            ),
-            "extra": (
-                original[:npm_start]
-                + "\n"
-                + group_block.replace("web-assistant-ui:", "web-extra:", 1)
-                + original[npm_start:]
-            ),
-        }
-        policy = governance.load_policy()
-        for label, text in mutations.items():
-            with self.subTest(label=label), tempfile.TemporaryDirectory() as directory:
-                mutated = Path(directory) / "dependabot.yml"
-                mutated.write_text(text, encoding="utf-8")
-
-                errors = governance.validate_dependabot_configuration(
-                    mutated,
-                    policy,
-                )
-
-                self.assertTrue(errors, label)
 
     def test_duplicate_required_check_name_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

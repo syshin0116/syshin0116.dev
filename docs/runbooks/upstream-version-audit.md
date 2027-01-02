@@ -60,8 +60,8 @@ oversized, pagination, and schema errors fail closed.
 The GPT-5.6 Luna guest Responses payload, including its explicit
 `reasoning.context=current_turn` override, is serialized by exact
 `langchain-openai` and `openai` versions, which the capability evaluation checks at startup
-(`_EXPECTED_DISTRIBUTIONS`). Both dependencies remain required manifest/lock audit targets and isolated from routine grouped
-Dependabot updates. `langchain-openai` is audited against the latest stable release with no
+(`_EXPECTED_DISTRIBUTIONS`). Both dependencies remain required manifest/lock audit targets and grouped by Renovate
+with the other agent packages, which never merge automatically. `langchain-openai` is audited against the latest stable release with no
 compatibility ceiling. The earlier exclusive `1.4.0` ceiling was written when this
 repository pinned `langchain-core==1.4.9`; core is now 1.6.2 and the pin itself had
 moved above the ceiling, so the audit failed closed on every run instead of
@@ -97,7 +97,7 @@ a non-PyPI source, or allowing either record to drift fails closed before the ne
 request, which is allowlisted only to `https://pypi.org/pypi/langchain-quickjs/json`.
 
 Its `quickjs-rs` runtime is not a direct dependency. `langchain-quickjs` caps the allowed
-range, so a separate exact pin made every Dependabot update of either package unresolvable.
+range, so a separate exact pin would block updates of either package.
 `uv.lock` fixes the version, and `test_exact_native_stack_is_imported_and_used_at_runtime`
 fails when it moves without review.
 

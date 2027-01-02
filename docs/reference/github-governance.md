@@ -4,10 +4,10 @@ description: >
   The checked-in and external settings that keep parallel contributor and agent
   work behind the same pull-request, CI, action-pinning, and deployment gates.
 when_to_read: >
-  Before changing GitHub rulesets, Actions policy, Dependabot behavior, required
+  Before changing GitHub rulesets, Actions policy, Renovate behavior, required
   check names, CODEOWNERS, deployment environment branch policies, or the scheduled
   dependency and upstream-version audit.
-tags: [github, governance, ci, dependabot, runbook]
+tags: [github, governance, ci, renovate, runbook]
 status: stable
 updated: "2026-10-28"
 owners: ["@syshin0116"]
@@ -258,7 +258,7 @@ owned identity, target, conditions, rule types, and parameter objects are not.
 
 The verifier also contains a deliberately hardcoded reviewed baseline for the
 repository/API/main identities, required-check emitters, Actions object,
-environment payloads, Dependabot configuration, and ruleset parameters. This
+environment payloads, Renovate rules, Dependabot security settings, and ruleset parameters. This
 prevents changing the manifest and implementation under test together from
 silently redefining the contract. An intentional evolution, such as adding a
 Cloud Run `Staging` environment, updates the manifest, hardcoded baseline,
@@ -267,8 +267,8 @@ mutation tests, and this runbook in the same PR.
 ## Full-SHA Actions policy
 
 First run the local verifier. Then enable **Settings → Actions → General →
-Require actions to be pinned to a full-length commit SHA**. Dependabot's
-`github-actions` updater will continue moving the immutable SHA and its readable
+Require actions to be pinned to a full-length commit SHA**. Renovate's
+`github-actions` manager moves the immutable SHA and its readable
 version comment together.
 
 Repository Actions must also remain enabled and the allowed-actions policy must
@@ -388,49 +388,55 @@ Anonymous visitor access remains authorized only through reviewed Agent Producti
 releases under ADR-0006. The retained `Agent Preview` environment is not a current
 deployment validation surface and is never the public guest path.
 
-## Dependabot and scheduled audit
+## Renovate and scheduled audit
 
-Dependabot version 2 has exactly four update identities: Bun at `/web`, an npm
-security-only bridge at `/web`, uv at `/`, and GitHub Actions at `/`. The
-native Bun and uv ecosystems are required so version updates change
-`web/bun.lock` and the root `uv.lock` with their manifests instead of opening
-predictably red manifest-only PRs. GitHub does not yet support Dependabot
-security updates for Bun, so the npm bridge sets
-`open-pull-requests-limit: 0`: npm version PRs are disabled while npm security
-PRs remain enabled. Such a security PR does not own `bun.lock`; regenerate and
-verify that lock in a dedicated worktree before merge.
+[Renovate](../../.github/renovate.json) opens version updates for the Bun lock at `/web`,
+the root `uv.lock` workspace, and the actions used by the workflows. It runs in the first
+hours of each month in `Asia/Seoul` and waits seven days after a release, or 14 for a major
+version. The Dependency Dashboard issue lists every pending update; major versions, and
+every update of the retrieval packages, open a PR only after their box is checked there.
 
-The identities run monthly in `Asia/Seoul`, staggered at 04:00, 04:10, 04:20,
-and 04:40. Bun, uv, and Actions allow 10, eight, and one version PRs
-respectively; the npm bridge allows zero version PRs. Bun and uv use the
-reviewed 7-day default, 14-day major, 7-day minor, and 3-day patch cooldowns;
-Actions uses the reviewed 7-day default cooldown. Routine updates of every
-SemVer level are grouped for Bun, uv, and Actions; the npm bridge opens no
-version PRs. These groups apply only to version updates, so security updates
-remain outside the routine rollups.
-Aegra (`aegra-*`), Deep Agents, LangChain (`langchain` and `langchain-*`),
-the OpenAI Python SDK (`openai`), LangGraph (`langgraph` and `langgraph-*`), LangSmith, assistant-ui,
-`@langchain/*`, Next.js, NextAuth, `@auth/*`, `@neondatabase/*`, TypeScript,
-`lucide-react`, React/React DOM and their type packages, and NumPy remain
-isolated bump PRs. The Bun limit equals its 10 possible group PRs, so all nine
-focused compatibility updates can coexist without starving the routine monthly
-rollup. `@langchain/react` shares the LangGraph group because each release pins
-one exact `@langchain/langgraph-sdk` version. `langchain`, `langchain-core`, `langsmith`, `langgraph`,
-`langgraph-sdk`, and `openai` use lower bounds in `agent/pyproject.toml` because Dependabot
-changes one package at a time: with exact pins, a Deep Agents release that needs a newer one
-of them cannot resolve. `uv.lock` still fixes the installed versions. React and icon updates require focused build/browser evidence, Neon
-updates require the Auth.js adapter type contract, and TypeScript updates
-must be validated against the pinned ESLint/Bun/Next toolchain. NumPy is part of the
-persisted BM25 artifact provenance contract; the other exclusions can change an
-agent, protocol, framework, or authentication compatibility surface. The local
-verifier compares version, update identity set, schedule, open-PR limit, full
-cooldown object, and every group exactly; missing, duplicate, changed, or extra
-updates/groups fail.
+| PR | Contents | Merge |
+|---|---|---|
+| `web packages` | Web packages not listed below | Automatic for minor and patch |
+| `web 0.x packages` | Web packages still below 1.0 | Manual |
+| `web chat stack` | `@assistant-ui/*`, `@langchain/*` | Manual |
+| `web auth` | Auth.js and Neon | Manual |
+| `agent packages` | Runtime packages of `agent/` and `eval/` | Manual |
+| `python development tools` | Dependency groups | Automatic for minor and patch |
+| `retrieval packages` | Tokenizer, BM25, NumPy, and embedding libraries | Manual, with a new measurement |
+| `github actions` | Actions pinned by commit | Manual |
 
-The version-update schedule in `dependabot.yml` does not itself enable GitHub's
-repository security features. The external contract separately requires
-vulnerability alerts and unpaused Dependabot security updates. The security
-update state is checked through both the dedicated
+`@assistant-ui/react-langchain`, `@langchain/react`, and `@langchain/langgraph-sdk` get no
+PRs. Adapter 0.1 requires `@langchain/react` 2, which starts runs at `/runs/stream`; the
+agent rejects that path because guest limits and the signed-in budget apply to `/commands`.
+Update the three together when the agent admits runs there.
+
+Agent packages stay manual because merging them deploys the chatbot and CI does not
+measure answer quality; run `blogeval trajectory` first. Retrieval packages change tokenization, embeddings, or the persisted BM25
+provenance. Workflow updates also need the new reviewed hashes in
+`scripts/verify_repository_governance.py`.
+
+Renovate merges only when every check passes, not just `ci/check`, so a failing Vercel
+deployment also holds automatic merges.
+
+Renovate does not touch the uv, Bun, and Node versions, runner images, the supported Python
+version, `torch`, or the security pins under `overrides` and `resolutions` in
+`web/package.json`. Most are pinned in several places that must change together; `torch`
+comes from a CPU-only index whose version labels Renovate misreads as updates.
+
+`langchain`, `langchain-core`, `langsmith`, `langgraph`, `langgraph-sdk`, and `openai` use
+lower bounds in `agent/pyproject.toml` because Deep Agents and the LangChain adapters need
+newer versions of them than an exact pin would allow. `uv.lock` still fixes the installed
+versions.
+
+The local verifier compares `.github/renovate.json` with its reviewed hash and rejects a
+`dependabot.yml`, which would open a second set of version PRs.
+
+GitHub's repository security features are separate from Renovate. The external contract
+requires vulnerability alerts and unpaused Dependabot security updates. Dependabot cannot
+update `bun.lock`, so for web vulnerabilities use the Renovate PR, which skips the release
+wait and updates the lock. The security update state is checked through both the dedicated
 `automated-security-fixes` endpoint and the admin-only repository security
 summary so one stale or incomplete surface cannot appear green by itself. A
 missing summary fails closed rather than assuming the caller lacks permission.
@@ -549,9 +555,7 @@ verifier does not mean they have been applied.
 - [GitHub Actions full-SHA enforcement](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)
 - [GitHub deployment environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
 - [GitHub deployment branch policy API](https://docs.github.com/en/rest/deployments/branch-policies)
-- [Dependabot options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
-- [Dependabot supported ecosystems and lockfiles](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories)
-- [Dependabot security-only ecosystem configuration](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates#overriding-the-default-behavior-with-a-configuration-file)
+- [Renovate configuration options](https://docs.renovatebot.com/configuration-options/)
 - [GitHub vulnerability-alert status API](https://docs.github.com/en/rest/repos/repos#check-if-vulnerability-alerts-are-enabled-for-a-repository)
 - [GitHub Dependabot security-update status API](https://docs.github.com/en/rest/repos/repos#check-if-automated-security-fixes-are-enabled-for-a-repository)
 - [GitHub repository security-and-analysis response](https://docs.github.com/en/rest/repos/repos#get-a-repository)
