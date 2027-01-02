@@ -294,7 +294,7 @@ async def _execute_quickjs(
 def _quickjs_worker_thread(middleware: BoundedQuickJSMiddleware):
     slots = list(middleware._registry._slots.values())
     assert len(slots) == 1
-    worker_thread = slots[0].worker._thread
+    worker_thread = slots[0]._worker._thread
     assert worker_thread is not None
     assert worker_thread.is_alive()
     return worker_thread

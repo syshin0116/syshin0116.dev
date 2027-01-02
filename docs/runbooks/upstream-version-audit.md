@@ -43,7 +43,6 @@ The required targets are:
 | `langchain-openai` | `agent/pyproject.toml`, `uv.lock` | `https://pypi.org/pypi/langchain-openai/json` |
 | OpenAI Python SDK | `agent/pyproject.toml`, `uv.lock` | `https://pypi.org/pypi/openai/json` |
 | `langchain-quickjs` | `agent/pyproject.toml`, `uv.lock` | `https://pypi.org/pypi/langchain-quickjs/json` |
-| direct `quickjs-rs` | `agent/pyproject.toml`, `uv.lock` | `https://pypi.org/pypi/quickjs-rs/json` |
 
 The allowlist is compiled from typed target records. There is no CLI URL, package, or
 repository override. Requests use HTTPS, a 15-second timeout, a 4 MiB response ceiling,
@@ -86,18 +85,16 @@ as `^1.9.28` fails before any result can be called current.
 
 ### QuickJS direct-pin contract
 
-The native QuickJS capability makes both `langchain-quickjs` and its `quickjs-rs` runtime
-required audit targets. `quickjs-rs` remains an exact direct project dependency even
-though `langchain-quickjs` also depends on it: the reviewed native runtime version must
-not move only because an upstream transitive range changed. Each package must appear
-exactly once with the same stable `==` version in `agent/pyproject.toml`, its official
-PyPI resolution in `uv.lock`, and the root project's `requires-dist` metadata.
+`langchain-quickjs` is a required audit target. It must appear exactly once with the same
+stable `==` version in `agent/pyproject.toml`, its official PyPI resolution in `uv.lock`,
+and the root project's `requires-dist` metadata. Removing it, using a range, resolving from
+a non-PyPI source, or allowing either record to drift fails closed before the network
+request, which is allowlisted only to `https://pypi.org/pypi/langchain-quickjs/json`.
 
-Removing both packages, leaving only one, using a range, resolving from a non-PyPI
-source, or allowing either manifest/lock record to drift fails closed before that target
-makes a network request. Release checks are allowlisted only to
-`https://pypi.org/pypi/langchain-quickjs/json` and
-`https://pypi.org/pypi/quickjs-rs/json`.
+Its `quickjs-rs` runtime is not a direct dependency. `langchain-quickjs` caps the allowed
+range, so a separate exact pin made every Dependabot update of either package unresolvable.
+`uv.lock` fixes the version, and `test_exact_native_stack_is_imported_and_used_at_runtime`
+fails when it moves without review.
 
 At implementation time, the official stable versions were Aegra API/CLI `0.9.24`, Agent
 Protocol `langchain-protocol==0.0.18`, Deep Agents `0.6.12`, LangGraph `1.2.9`, Python
@@ -157,8 +154,8 @@ target is never converted to a skip or a cached success.
    matrix, fixtures, runtime integration, and live protocol evidence together.
 5. For Deep Agents or LangGraph, run the agent, PostgreSQL, retrieval, RunBudget, and
    capability suites appropriate to the changed surface.
-6. For either QuickJS package, update both direct manifest/lock pins deliberately and
-   rerun the native runtime, sandbox hardening, lifecycle, RunBudget, and graph-topology
+6. For `langchain-quickjs`, review the `quickjs-rs` version it resolves to, update the
+   runtime contract test, and rerun the native runtime, sandbox hardening, lifecycle, RunBudget, and graph-topology
    suites.
 7. For assistant-ui or the JavaScript SDK, update `web/package.json` and `web/bun.lock`
    together and rerun unit, browser, responsive, IME, and Aegra transport evidence.

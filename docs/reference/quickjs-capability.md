@@ -8,7 +8,7 @@ when_to_read: >
   ordering, capability tiers, or QuickJS execution-detail UI.
 tags: [agent, quickjs, langchain, deep-agents, security, evaluation]
 status: stable
-updated: "2026-08-15"
+updated: "2027-01-02"
 owners: ["@syshin0116"]
 refs:
   - ../adr/0006-public-anonymous-chat-access.md
@@ -25,15 +25,19 @@ out of the retrieval leaderboard.
 
 ## Version and framework boundary
 
-- `langchain-quickjs==0.3.5` is pinned directly and verified through the frozen lock and
+- `langchain-quickjs==0.4.3` is pinned directly and verified through the frozen lock and
   runtime package contract.
-- `quickjs-rs==0.2.6` is also a direct exact dependency, not merely a
-  transitive resolution. Runtime contract tests verify both installed package
+- `quickjs-rs` is not a direct dependency. `langchain-quickjs` bounds its range
+  and `uv.lock` fixes the exact version, currently 0.3.0. Runtime contract tests verify both installed package
   metadata versions and the concrete native `Runtime`/`ThreadWorker` classes.
 - `BoundedQuickJSMiddleware` subclasses the native
   `CodeInterpreterMiddleware`. It retains the exact middleware/registry
   instance, calls only the native tool's async coroutine, and exposes an
   idempotent async close that explicitly stops every runtime and worker.
+- Since 0.4, `langchain-quickjs` shares one process-wide slot registry and keeps
+  workers warm across runs. The subclass replaces it with a private registry per
+  middleware instance, so closing one run cannot stop or reuse another run's worker.
+  The native `fs` bridge stays off (`fs=None`).
 - Deep Agents remains the planner and subagent layer. LangChain middleware
   supplies QuickJS, and LangGraph/Aegra owns graph execution and persistence.
 - The replacement `StructuredTool` has no synchronous function. A synchronous
@@ -99,7 +103,7 @@ stacks, and host exception details are never returned.
 | Resource | Per run/call |
 |---|---:|
 | Guest heap | 16 MiB per native runtime |
-| Guest stack | 1 MiB (`quickjs-rs==0.2.6` runtime default) |
+| Guest stack | 1 MiB (`quickjs-rs` runtime default) |
 | Native execution deadline | 1.0 s per execution |
 | Outer async timeout | 1.5 s |
 | Source | 16 KiB UTF-8 |

@@ -259,7 +259,7 @@ VERCEL_PRODUCTION_OBSERVER_FILES_SHA256 = {
 DEPENDENCY_WEB_AUDIT_COMMAND = "bun run audit:security"
 UPSTREAM_VERSION_AUDIT_SCRIPT = "scripts/upstream_version_audit.py"
 UPSTREAM_VERSION_AUDIT_SCRIPT_SHA256 = (
-    "87d25d4ba6d9e4657926364d51c91c0d1c03b7cfdfe2a9cc84dbd640e367d7ca"
+    "5eaf59506f2181bccaa4a45a9abae7e4fee340d9d1a617440bb64782fc6d3d2e"
 )
 EXPECTED_DEPENDENCY_AUDIT_JOB_AST_SHA256 = {
     "eval": "d02e9b20bccf063a629a039a42f464321b3f3795ede3bb9b44bdc4076bcf7ec5",
@@ -452,7 +452,7 @@ EXPECTED_DEPENDABOT = {
                 {
                     "name": "python-quickjs",
                     "applies_to": "version-updates",
-                    "patterns": ["langchain-quickjs", "quickjs-rs"],
+                    "patterns": ["langchain-quickjs"],
                     "exclude_patterns": [],
                     "update_types": ["major", "minor", "patch"],
                 },
@@ -496,7 +496,6 @@ EXPECTED_DEPENDABOT = {
                         "langsmith",
                         "numpy",
                         "openai",
-                        "quickjs-rs",
                     ],
                     "update_types": ["major", "minor", "patch"],
                 },

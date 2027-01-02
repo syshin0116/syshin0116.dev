@@ -231,14 +231,6 @@ REQUIRED_TARGETS = (
         source=_pypi_source("langchain-quickjs"),
         pin_sources=(PYTHON_MANIFEST, PYTHON_LOCK),
     ),
-    Target(
-        id="quickjs-rs",
-        display_name="QuickJS Rust binding",
-        package="quickjs-rs",
-        pin_kind="python",
-        source=_pypi_source("quickjs-rs"),
-        pin_sources=(PYTHON_MANIFEST, PYTHON_LOCK),
-    ),
 )
 
 ASSISTANT_UI_GROUP = OptionalTargetGroup(
