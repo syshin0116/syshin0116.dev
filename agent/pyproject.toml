@@ -7,7 +7,7 @@ name = "syshin0116-dev-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "aegra-api==0.14.0",
+    "aegra-api==0.14.1",
     "aegra-cli==0.14.0",
     "deepagents==0.7.53",
     "langchain==1.7.0",

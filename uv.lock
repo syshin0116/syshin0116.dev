@@ -22,7 +22,7 @@ members = [
 
 [[package]]
 name = "aegra-api"
-version = "0.14.0"
+version = "0.14.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -51,9 +51,9 @@ dependencies = [
     { name = "structlog" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e3/b2/d5f1694f3b87f35afac680f347c0a7e68c9647eec16b7d6c76e38cd1ca36/aegra_api-0.14.0.tar.gz", hash = "sha256:7cabaf8f228f5043a45d096f02db776c9f2f9867af88936c8f3f780766fd5dc4", size = 657053, upload-time = "2026-12-15T09:53:44.473Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/26/160e3086ce3b7490ffd521c7cc860b40215408d8d611859169d32eeb8e9a/aegra_api-0.14.1.tar.gz", hash = "sha256:bb866de8442427b1d2a2b19510fd796ce2e17f9b238706870b5ee63de49c68a2", size = 670774, upload-time = "2026-12-27T11:43:24.51Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/26/d2/bac2ffd7948c8ad3eda915364f08f3762875d7fc600ffcbc9d3a6fc25f70/aegra_api-0.14.0-py3-none-any.whl", hash = "sha256:71d05edada43eeefefe18b51a1624d1c2d94f14a3216b1fb689441cbadc414ae", size = 293613, upload-time = "2026-12-15T09:53:43.165Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/93/87a952f6993eacc07aba21ba36293009655ae481d3f9378ac0ac17e56d74/aegra_api-0.14.1-py3-none-any.whl", hash = "sha256:c675193a3b47d1323f842eaa30e2cea92f17a70825087c2add3a83ed38400d87", size = 296331, upload-time = "2026-12-27T11:43:23.047Z" },
 ]
 
 [[package]]
@@ -3224,7 +3224,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "tokenizers" },
-    { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version < '3.15' and sys_platform == 'darwin') or (platform_python_implementation != 'PyPy' and sys_platform == 'darwin')" },
+    { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version < '3.15' or platform_python_implementation != 'PyPy') and sys_platform == 'darwin'" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version >= '3.15' and platform_python_implementation == 'PyPy') or sys_platform != 'darwin'" },
     { name = "tqdm" },
     { name = "transformers" },
@@ -3421,7 +3421,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aegra-api", specifier = "==0.14.0" },
+    { name = "aegra-api", specifier = "==0.14.1" },
     { name = "aegra-cli", specifier = "==0.14.0" },
     { name = "deepagents", specifier = "==0.7.53" },
     { name = "fastapi", specifier = ">=0.162.0" },
@@ -3465,7 +3465,7 @@ dependencies = [
 [package.optional-dependencies]
 dense = [
     { name = "sentence-transformers" },
-    { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version < '3.15' and sys_platform == 'darwin') or (platform_python_implementation != 'PyPy' and sys_platform == 'darwin')" },
+    { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version < '3.15' or platform_python_implementation != 'PyPy') and sys_platform == 'darwin'" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(python_full_version >= '3.15' and platform_python_implementation == 'PyPy') or sys_platform != 'darwin'" },
     { name = "transformers" },
 ]
