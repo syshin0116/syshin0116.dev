@@ -10,7 +10,7 @@ dependencies = [
     "aegra-api==0.14.0",
     "aegra-cli==0.14.0",
     "deepagents==0.7.53",
-    "langchain==1.7.0",
+    "langchain==1.7.1",
     "langchain-core==1.9.5",
     "langchain-quickjs==0.3.11",
     "langsmith==0.17.0",
