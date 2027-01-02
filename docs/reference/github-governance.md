@@ -409,14 +409,16 @@ SemVer level are grouped for Bun, uv, and Actions; the npm bridge opens no
 version PRs. These groups apply only to version updates, so security updates
 remain outside the routine rollups.
 Aegra (`aegra-*`), Deep Agents, LangChain (`langchain` and `langchain-*`),
-the OpenAI Python SDK (`openai`), the direct QuickJS Rust binding
-(`quickjs-rs`), LangGraph (`langgraph` and `langgraph-*`), LangSmith, assistant-ui,
+the OpenAI Python SDK (`openai`), LangGraph (`langgraph` and `langgraph-*`), LangSmith, assistant-ui,
 `@langchain/*`, Next.js, NextAuth, `@auth/*`, `@neondatabase/*`, TypeScript,
 `lucide-react`, React/React DOM and their type packages, and NumPy remain
 isolated bump PRs. The Bun limit equals its 10 possible group PRs, so all nine
 focused compatibility updates can coexist without starving the routine monthly
 rollup. `@langchain/react` shares the LangGraph group because each release pins
-one exact `@langchain/langgraph-sdk` version. React and icon updates require focused build/browser evidence, Neon
+one exact `@langchain/langgraph-sdk` version. `langchain`, `langchain-core`, and `langsmith` use lower bounds in
+`agent/pyproject.toml` because Dependabot changes one package at a time: with exact pins, a
+Deep Agents release that needs a newer one of them cannot resolve. `uv.lock` still fixes the
+installed versions. React and icon updates require focused build/browser evidence, Neon
 updates require the Auth.js adapter type contract, and TypeScript updates
 must be validated against the pinned ESLint/Bun/Next toolchain. NumPy is part of the
 persisted BM25 artifact provenance contract; the other exclusions can change an

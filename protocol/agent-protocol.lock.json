@@ -73,14 +73,14 @@
   },
   "aegra": {
     "repository": "https://github.com/ibbybuilds/aegra",
-    "tag": "v0.14.0",
-    "commit": "01c7b5d6b7f4651c7446d969606cf2b675fcdb7f",
-    "commitDate": "2026-12-15T08:30:53Z",
-    "streamingImplementationCommit": "01c7b5d6b7f4651c7446d969606cf2b675fcdb7f",
+    "tag": "v0.14.1",
+    "commit": "b8cbdeccd7eacb3725707cfb24ecc99f74c36043",
+    "commitDate": "2026-12-27T11:32:16Z",
+    "streamingImplementationCommit": "b8cbdeccd7eacb3725707cfb24ecc99f74c36043",
     "artifacts": {
       "openapi": {
         "upstreamPath": "docs/openapi.json",
-        "sha256": "16a0ff8508064b9af1d85b7bdbf5111105a0de7dc84cf99663698974f5e168c3"
+        "sha256": "9da8d820fbcd1be8e3cd68a23b38dccf32381b55e3849f9c70c5f3bcaebb19e7"
       },
       "route": {
         "upstreamPath": "libs/aegra-api/src/aegra_api/api/event_streaming.py",
@@ -88,7 +88,7 @@
       },
       "wireBuilders": {
         "upstreamPath": "libs/aegra-api/src/aegra_api/services/event_streaming/protocol.py",
-        "sha256": "0a700c3a568480f977db034fa8cb5ff7930cbcdc804452beb10b1b558c8f5a23"
+        "sha256": "0e614f27806fc24fd211dcf614e53f51d7cb1ee1a327ef8f3ac7fb20ac90ca76"
       },
       "commands": {
         "upstreamPath": "libs/aegra-api/src/aegra_api/services/event_streaming/commands.py",
@@ -138,13 +138,13 @@
         "capability": "input.respond update and goto",
         "status": "forwarded-unverified",
         "required": "Agent Protocol 0.0.20 InputRespondOne/InputRespondMany update and goto fields",
-        "actual": "Aegra 0.14.0 folds update and goto into the resume Command, but no live fixture exercises them here.",
+        "actual": "Aegra 0.14.1 folds update and goto into the resume Command, but no live fixture exercises them here.",
         "consequence": "Do not advertise atomic resume+update or directed resume until an Aegra version passes a live fixture for both fields."
       },
       {
         "capability": "input.inject, state.*, agent.getTree, subscription.*",
         "status": "unsupported",
-        "consequence": "Aegra 0.14.0 command dispatch implements only run.start and input.respond."
+        "consequence": "Aegra 0.14.1 command dispatch implements only run.start and input.respond."
       },
       {
         "capability": "Replay after sequence",

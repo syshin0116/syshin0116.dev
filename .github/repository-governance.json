@@ -419,8 +419,7 @@
             "name": "python-quickjs",
             "applies_to": "version-updates",
             "patterns": [
-              "langchain-quickjs",
-              "quickjs-rs"
+              "langchain-quickjs"
             ],
             "exclude_patterns": [],
             "update_types": [
@@ -487,8 +486,7 @@
               "langgraph-*",
               "langsmith",
               "numpy",
-              "openai",
-              "quickjs-rs"
+              "openai"
             ],
             "update_types": [
               "major",

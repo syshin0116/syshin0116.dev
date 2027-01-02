@@ -80,8 +80,8 @@ OPENAI_CAPABILITY_POLICY = RunBudgetPolicy(
     max_elapsed_seconds=90,
 )
 _EXPECTED_DISTRIBUTIONS = {
-    "deepagents": "0.7.53",
-    "langchain-openai": "1.8.10",
+    "deepagents": "0.7.58",
+    "langchain-openai": "1.8.11",
     "openai": "3.72.0",
 }
 _MAX_FINAL_JSON_BYTES = 64 * 1024

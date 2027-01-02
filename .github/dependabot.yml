@@ -174,7 +174,6 @@ updates:
         applies-to: "version-updates"
         patterns:
           - "langchain-quickjs"
-          - "quickjs-rs"
         update-types:
           - "major"
           - "minor"
@@ -221,7 +220,6 @@ updates:
           - "langsmith"
           - "numpy"
           - "openai"
-          - "quickjs-rs"
         update-types:
           - "major"
           - "minor"

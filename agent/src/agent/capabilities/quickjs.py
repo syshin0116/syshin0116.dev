@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -15,15 +16,18 @@ from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from langchain_quickjs import CodeInterpreterMiddleware
+from langchain_quickjs._repl import _Registry
 from langgraph_sdk.runtime import ServerRuntime
 
 from agent.capabilities.budget import CapabilityDeniedError
 
+logger = logging.getLogger(__name__)
+
 QUICKJS_TOOL_NAME = "eval"
 QUICKJS_PERMISSIONS = frozenset({"admin", "eval"})
 QUICKJS_MEMORY_LIMIT_BYTES = 16 * 1024 * 1024
-# quickjs-rs 0.2.6 applies this default to every Runtime constructed by
-# langchain-quickjs 0.3.4. The upstream middleware does not expose the setting.
+# quickjs-rs applies this default to every Runtime constructed by
+# langchain-quickjs. The upstream middleware does not expose the setting.
 QUICKJS_STACK_LIMIT_BYTES = 1 * 1024 * 1024
 QUICKJS_TIMEOUT_SECONDS = 1.0
 QUICKJS_OUTER_TIMEOUT_SECONDS = 1.5
@@ -260,7 +264,11 @@ class BoundedQuickJSMiddleware(CodeInterpreterMiddleware):
             ptc=None,
             mode="call",
             max_snapshot_bytes=QUICKJS_MAX_SNAPSHOT_BYTES,
+            fs=None,
         )
+        # The upstream registry is process-wide and keeps workers warm across runs.
+        # A private one lets aclose() stop exactly the workers this run started.
+        self._registry = _Registry()
 
         if len(self.tools) != 1:
             raise RuntimeError(
@@ -336,10 +344,19 @@ class BoundedQuickJSMiddleware(CodeInterpreterMiddleware):
     async def aclose(self) -> None:
         """Idempotently close every native runtime and worker without blocking."""
         if self._close_task is None:
-            self._close_task = asyncio.create_task(
-                asyncio.to_thread(self._registry.close)
-            )
+            self._close_task = asyncio.create_task(asyncio.to_thread(self._close_slots))
         await asyncio.shield(self._close_task)
+
+    def _close_slots(self) -> None:
+        registry = self._registry
+        with registry._lock:
+            slots = list(registry._slots.values())
+            registry._slots.clear()
+        for slot in slots:
+            try:
+                slot.close()
+            except Exception:
+                logger.warning("QuickJS slot did not close cleanly", exc_info=True)
 
     def wrap_model_call(
         self,

@@ -164,16 +164,16 @@ async def test_native_tool_is_async_only_and_does_not_retain_call_state(middlewa
 
 
 async def test_exact_native_stack_is_imported_and_used_at_runtime(middleware):
-    assert version("langchain-quickjs") == "0.3.11"
-    assert version("quickjs-rs") == "0.2.6"
+    assert version("langchain-quickjs") == "0.4.3"
+    assert version("quickjs-rs") == "0.3.0"
     assert isinstance(middleware, CodeInterpreterMiddleware)
 
     result = _payload(await _eval(middleware, "21 * 2"))
     assert result["output"] == "42"
     slots = list(middleware._registry._slots.values())
     assert len(slots) == 1
-    assert isinstance(slots[0].runtime, QuickJSRuntime)
-    assert type(slots[0].worker).__module__ == "quickjs_rs.threading"
+    assert isinstance(slots[0]._runtime, QuickJSRuntime)
+    assert type(slots[0]._worker).__module__ == "quickjs_rs.threading"
 
 
 async def test_aclose_is_idempotent_and_stops_every_native_worker():
@@ -182,7 +182,7 @@ async def test_aclose_is_idempotent_and_stops_every_native_worker():
     assert result["output"] == "42"
     slots = list(instance._registry._slots.values())
     assert len(slots) == 1
-    worker_thread = slots[0].worker._thread
+    worker_thread = slots[0]._worker._thread
     assert worker_thread is not None
     assert worker_thread.is_alive()
 
@@ -191,6 +191,31 @@ async def test_aclose_is_idempotent_and_stops_every_native_worker():
 
     assert instance._registry._slots == {}
     assert not worker_thread.is_alive()
+
+
+async def test_closing_one_run_keeps_the_workers_of_another_run_alive():
+    closing = BoundedQuickJSMiddleware(enabled=True)
+    running = BoundedQuickJSMiddleware(enabled=True)
+    try:
+        # Same slot id and limits: the upstream process-wide registry would share it.
+        await _eval(closing, "21 * 2")
+        await _eval(running, "21 * 2")
+        worker_thread = next(iter(running._registry._slots.values()))._worker._thread
+
+        await closing.aclose()
+
+        assert worker_thread is not None
+        assert worker_thread.is_alive()
+        assert _payload(await _eval(running, "6 * 7"))["output"] == "42"
+    finally:
+        await closing.aclose()
+        await running.aclose()
+
+
+async def test_guest_code_has_no_fs_bridge(middleware):
+    result = _payload(await _eval(middleware, "typeof fs"))
+
+    assert result["output"] == "undefined"
 
 
 async def test_pure_data_builtins_work_without_any_host_bridge(middleware):

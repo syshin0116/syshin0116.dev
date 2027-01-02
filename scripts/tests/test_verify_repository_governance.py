@@ -2784,7 +2784,7 @@ runs:
             "uv:/:python-aegra-protocol": ["aegra-*"],
             "uv:/:python-langgraph": ["langgraph", "langgraph-*"],
             "uv:/:python-deepagents": ["deepagents"],
-            "uv:/:python-quickjs": ["langchain-quickjs", "quickjs-rs"],
+            "uv:/:python-quickjs": ["langchain-quickjs"],
             "uv:/:python-openai": ["langchain-openai", "openai"],
             "uv:/:python-langchain": [
                 "langchain",
@@ -2832,7 +2832,6 @@ runs:
                     "langsmith",
                     "numpy",
                     "openai",
-                    "quickjs-rs",
                 ]
             ),
             groups["uv:/:python-monthly"]["exclude_patterns"],

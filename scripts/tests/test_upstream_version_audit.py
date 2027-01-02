@@ -25,7 +25,6 @@ CORE_PYTHON_VERSIONS = {
 }
 QUICKJS_VERSIONS = {
     "langchain-quickjs": "0.3.5",
-    "quickjs-rs": "0.2.5",
 }
 OPENAI_VERSIONS = {
     "langchain-openai": "1.3.5",
@@ -285,10 +284,7 @@ class OfficialShapeTests(unittest.TestCase):
     def test_quickjs_pypi_fixtures_ignore_prerelease_and_yanked_releases(
         self,
     ) -> None:
-        cases = (
-            ("langchain-quickjs", "langchain-quickjs-pypi.json", "0.3.4"),
-            ("quickjs-rs", "quickjs-rs-pypi.json", "0.2.5"),
-        )
+        cases = (("langchain-quickjs", "langchain-quickjs-pypi.json", "0.3.4"),)
         for package, fixture_name, expected in cases:
             source = audit._pypi_source(package)
             with self.subTest(package=package):
@@ -304,10 +300,7 @@ class OfficialShapeTests(unittest.TestCase):
                 self.assertEqual(expected, release.version.text)
 
     def test_quickjs_pypi_fixtures_fail_closed_on_schema_drift(self) -> None:
-        cases = (
-            ("langchain-quickjs", "langchain-quickjs-pypi.json", "0.3.4"),
-            ("quickjs-rs", "quickjs-rs-pypi.json", "0.2.5"),
-        )
+        cases = (("langchain-quickjs", "langchain-quickjs-pypi.json", "0.3.4"),)
         for package, fixture_name, stable_version in cases:
             payload = copy.deepcopy(fixture(fixture_name))
             if not isinstance(payload, dict):
@@ -639,7 +632,7 @@ class RepositoryAuditTests(unittest.TestCase):
         }
         self.assertEqual("current", document["status"])
         self.assertEqual(before, after, "the audit must never update repository pins")
-        self.assertEqual(10, document["activeTargetCount"])
+        self.assertEqual(9, document["activeTargetCount"])
         self.assertEqual(3, document["inactiveTargetCount"])
         groups = document["groups"]
         self.assertIsInstance(groups, list)
@@ -683,7 +676,7 @@ class RepositoryAuditTests(unittest.TestCase):
         document = audit.audit_repository(self.root, fetch=fetcher)
 
         self.assertEqual("current", document["status"])
-        self.assertEqual(13, document["activeTargetCount"])
+        self.assertEqual(12, document["activeTargetCount"])
         for target_id, expected in (
             ("assistant-ui-react", "0.14.28"),
             ("assistant-ui-react-langchain", "0.14.13"),
@@ -747,19 +740,12 @@ class RepositoryAuditTests(unittest.TestCase):
                 self.assertIsNone(result["installed"])
         manifest.write_text(original, encoding="utf-8")
 
-    def test_quickjs_required_targets_fail_when_both_or_one_pin_is_missing(
+    def test_quickjs_required_target_fails_when_its_pin_is_missing(
         self,
     ) -> None:
         cases = (
-            ("both-missing", {}),
-            (
-                "langchain-quickjs-only",
-                {"langchain-quickjs": QUICKJS_VERSIONS["langchain-quickjs"]},
-            ),
-            (
-                "quickjs-rs-only",
-                {"quickjs-rs": QUICKJS_VERSIONS["quickjs-rs"]},
-            ),
+            ("missing", {}),
+            ("present", QUICKJS_VERSIONS),
         )
         for label, partial in cases:
             with self.subTest(label=label):
@@ -789,7 +775,6 @@ class RepositoryAuditTests(unittest.TestCase):
     ) -> None:
         previous_versions = {
             "langchain-quickjs": "0.3.3",
-            "quickjs-rs": "0.2.4",
         }
         for package, version in QUICKJS_VERSIONS.items():
             with self.subTest(package=package, evidence="manifest"):
@@ -981,10 +966,7 @@ class RepositoryAuditTests(unittest.TestCase):
         self.assertIsNone(result["stableVersionCeiling"])
 
     def test_newer_quickjs_releases_are_visible_and_fail_the_audit(self) -> None:
-        cases = (
-            ("langchain-quickjs", "0.3.6"),
-            ("quickjs-rs", "0.2.6"),
-        )
+        cases = (("langchain-quickjs", "0.3.6"),)
         for package, newer_version in cases:
             with self.subTest(package=package):
                 document = audit.audit_repository(
