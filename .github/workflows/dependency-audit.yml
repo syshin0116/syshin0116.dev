@@ -2,7 +2,7 @@ name: Dependency audit
 
 on:
   schedule:
-    # Monday 03:17 Asia/Seoul. Keep this offset from Dependabot's 04:00 run.
+    # Monday 03:17 Asia/Seoul.
     - cron: "17 18 * * 0"
   workflow_dispatch:
 

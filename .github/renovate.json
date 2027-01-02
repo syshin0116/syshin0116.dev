@@ -1,0 +1,142 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "schedule:monthly",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "timezone": "Asia/Seoul",
+  "enabledManagers": ["bun", "pep621", "github-actions"],
+  "rangeStrategy": "bump",
+  "minimumReleaseAge": "7 days",
+  "prHourlyLimit": 0,
+  "platformAutomerge": false,
+  "packageRules": [
+    {
+      "description": "Major updates wait for approval in the Dependency Dashboard",
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "14 days",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Web packages without a focused contract",
+      "matchManagers": ["bun"],
+      "groupName": "web packages"
+    },
+    {
+      "description": "Merge web updates once every check passes",
+      "matchManagers": ["bun"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "0.x minors may break, and one manual update would hold its whole group",
+      "matchManagers": ["bun"],
+      "matchCurrentVersion": "/^[~^]?0\\./",
+      "groupName": "web 0.x packages",
+      "automerge": false
+    },
+    {
+      "description": "Chat packages depend on each other's versions",
+      "matchManagers": ["bun"],
+      "matchPackageNames": ["@assistant-ui/**", "@langchain/**"],
+      "groupName": "web chat stack",
+      "automerge": false
+    },
+    {
+      "description": "@langchain/react 2 starts runs at /runs/stream, which the agent blocks; keep the last set that uses /commands",
+      "matchManagers": ["bun"],
+      "matchPackageNames": [
+        "@assistant-ui/react-langchain",
+        "@langchain/langgraph-sdk",
+        "@langchain/react"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Sign-in and its database adapter",
+      "matchManagers": ["bun"],
+      "matchPackageNames": ["@auth/**", "next-auth", "@neondatabase/**"],
+      "groupName": "web auth",
+      "automerge": false
+    },
+    {
+      "description": "Security pins move by hand with the audit policy",
+      "matchManagers": ["bun"],
+      "matchDepTypes": ["overrides", "resolutions"],
+      "enabled": false
+    },
+    {
+      "description": "The audit policy requires these overrides to match the declared versions",
+      "matchManagers": ["bun"],
+      "matchDepTypes": ["overrides"],
+      "matchPackageNames": ["@types/react", "@types/react-dom"],
+      "enabled": true
+    },
+    {
+      "description": "Bun and Node versions are also pinned in the workflows",
+      "matchManagers": ["bun"],
+      "matchDepTypes": ["engines", "packageManager"],
+      "enabled": false
+    },
+    {
+      "description": "Merging agent packages deploys the chatbot, and CI does not measure answer quality",
+      "matchManagers": ["pep621"],
+      "groupName": "agent packages"
+    },
+    {
+      "description": "Development tools",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["dependency-groups"],
+      "groupName": "python development tools"
+    },
+    {
+      "description": "Merge development tool updates once every check passes",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["dependency-groups"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "These change tokenization, embeddings, or index provenance and need a new measurement",
+      "matchManagers": ["pep621"],
+      "matchPackageNames": [
+        "kiwipiepy",
+        "kiwipiepy-model",
+        "numpy",
+        "rank-bm25",
+        "sentence-transformers",
+        "torch",
+        "transformers"
+      ],
+      "groupName": "retrieval packages",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The CPU index reports the pinned torch release as a new +cpu version",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["tool.uv.sources"],
+      "enabled": false
+    },
+    {
+      "description": "Supported Python version is a manual decision",
+      "matchManagers": ["pep621"],
+      "matchDepTypes": ["requires-python"],
+      "enabled": false
+    },
+    {
+      "description": "Workflow changes also update the reviewed hashes in the governance verifier",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Runner images and tool versions are pinned together with checksums and Docker images",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["github-runner", "uses-with"],
+      "enabled": false
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "minimumReleaseAge": null
+  }
+}

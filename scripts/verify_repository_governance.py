@@ -287,244 +287,14 @@ EXPECTED_DEPENDABOT = {
     "vulnerability_alerts_enabled": True,
     "automated_security_fixes": EXPECTED_AUTOMATED_SECURITY_FIXES,
     "repository_security_updates_status": EXPECTED_DEPENDABOT_SECURITY_UPDATES_STATUS,
-    "version": 2,
-    "updates": [
-        {
-            "package_ecosystem": "bun",
-            "directory": "/web",
-            "schedule": {
-                "interval": "monthly",
-                "time": "04:00",
-                "timezone": "Asia/Seoul",
-            },
-            "open_pull_requests_limit": 10,
-            "cooldown": {
-                "default_days": 7,
-                "semver_major_days": 14,
-                "semver_minor_days": 7,
-                "semver_patch_days": 3,
-            },
-            "groups": [
-                {
-                    "name": "web-assistant-ui",
-                    "applies_to": "version-updates",
-                    "patterns": ["@assistant-ui/*"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-agent-protocol",
-                    "applies_to": "version-updates",
-                    "patterns": ["@langchain/protocol"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-langgraph",
-                    "applies_to": "version-updates",
-                    "patterns": [
-                        "@langchain/core",
-                        "@langchain/langgraph*",
-                        "@langchain/react",
-                    ],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-auth",
-                    "applies_to": "version-updates",
-                    "patterns": ["@auth/*", "next-auth"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-neon",
-                    "applies_to": "version-updates",
-                    "patterns": ["@neondatabase/*"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-next",
-                    "applies_to": "version-updates",
-                    "patterns": ["eslint-config-next", "next"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-typescript",
-                    "applies_to": "version-updates",
-                    "patterns": ["typescript"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-react",
-                    "applies_to": "version-updates",
-                    "patterns": [
-                        "@types/react",
-                        "@types/react-dom",
-                        "react",
-                        "react-dom",
-                    ],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-lucide",
-                    "applies_to": "version-updates",
-                    "patterns": ["lucide-react"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "web-monthly",
-                    "applies_to": "version-updates",
-                    "patterns": ["*"],
-                    "exclude_patterns": [
-                        "@assistant-ui/*",
-                        "@auth/*",
-                        "@langchain/*",
-                        "@neondatabase/*",
-                        "@types/react",
-                        "@types/react-dom",
-                        "eslint-config-next",
-                        "lucide-react",
-                        "next",
-                        "next-auth",
-                        "react",
-                        "react-dom",
-                        "typescript",
-                    ],
-                    "update_types": ["major", "minor", "patch"],
-                },
-            ],
-        },
-        {
-            "package_ecosystem": "npm",
-            "directory": "/web",
-            "schedule": {
-                "interval": "monthly",
-                "time": "04:10",
-                "timezone": "Asia/Seoul",
-            },
-            "open_pull_requests_limit": 0,
-            "cooldown": {},
-            "groups": [],
-        },
-        {
-            "package_ecosystem": "uv",
-            "directory": "/",
-            "schedule": {
-                "interval": "monthly",
-                "time": "04:20",
-                "timezone": "Asia/Seoul",
-            },
-            "open_pull_requests_limit": 8,
-            "cooldown": {
-                "default_days": 7,
-                "semver_major_days": 14,
-                "semver_minor_days": 7,
-                "semver_patch_days": 3,
-            },
-            "groups": [
-                {
-                    "name": "python-aegra-protocol",
-                    "applies_to": "version-updates",
-                    "patterns": ["aegra-*"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-langgraph",
-                    "applies_to": "version-updates",
-                    "patterns": ["langgraph", "langgraph-*"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-deepagents",
-                    "applies_to": "version-updates",
-                    "patterns": ["deepagents"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-quickjs",
-                    "applies_to": "version-updates",
-                    "patterns": ["langchain-quickjs"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-openai",
-                    "applies_to": "version-updates",
-                    "patterns": ["langchain-openai", "openai"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-langchain",
-                    "applies_to": "version-updates",
-                    "patterns": [
-                        "langchain",
-                        "langchain-anthropic",
-                        "langchain-core",
-                        "langsmith",
-                    ],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-numpy",
-                    "applies_to": "version-updates",
-                    "patterns": ["numpy"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                },
-                {
-                    "name": "python-monthly",
-                    "applies_to": "version-updates",
-                    "patterns": ["*"],
-                    "exclude_patterns": [
-                        "aegra-*",
-                        "deepagents",
-                        "langchain",
-                        "langchain-*",
-                        "langgraph",
-                        "langgraph-*",
-                        "langsmith",
-                        "numpy",
-                        "openai",
-                    ],
-                    "update_types": ["major", "minor", "patch"],
-                },
-            ],
-        },
-        {
-            "package_ecosystem": "github-actions",
-            "directory": "/",
-            "schedule": {
-                "interval": "monthly",
-                "time": "04:40",
-                "timezone": "Asia/Seoul",
-            },
-            "open_pull_requests_limit": 1,
-            "cooldown": {
-                "default_days": 7,
-            },
-            "groups": [
-                {
-                    "name": "actions-monthly",
-                    "applies_to": "version-updates",
-                    "patterns": ["*"],
-                    "exclude_patterns": [],
-                    "update_types": ["major", "minor", "patch"],
-                }
-            ],
-        },
-    ],
 }
+# Renovate opens version updates; its rules decide what merges without review.
+RENOVATE_CONFIG = ".github/renovate.json"
+RENOVATE_CONFIG_SHA256 = (
+    "d07030a9f3402eae991835223bd02f03338e46f929b5bba7c0ac8994faf50b0f"
+)
+# Any of these would start Dependabot version updates beside Renovate.
+DEPENDABOT_CONFIGS = (".github/dependabot.yml", ".github/dependabot.yaml")
 PUBLICATION_DOCKERFILE = "eval/Dockerfile.publication"
 PUBLICATION_DOCKERIGNORE = f"{PUBLICATION_DOCKERFILE}.dockerignore"
 EXPECTED_PUBLICATION_DOCKER_COPY_SOURCES = (
@@ -2297,18 +2067,6 @@ def validate_repository_yaml_references(
     return documents, errors
 
 
-def _string_list(value: Any, *, context: str) -> list[str]:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise GovernanceError(f"{context} must be a string list")
-    return value
-
-
-def _integer_scalar(value: Any, *, context: str) -> int:
-    if not isinstance(value, str) or re.fullmatch(r"(?:0|[1-9][0-9]*)", value) is None:
-        raise GovernanceError(f"{context} must be a non-negative integer")
-    return int(value)
-
-
 def _require_exact_keys(
     value: Any,
     expected: set[str],
@@ -2327,238 +2085,35 @@ def _require_exact_keys(
     return value
 
 
-def _normalized_dependabot(document: YamlDocument) -> JsonObject:
-    """Normalize the complete Dependabot contract while preserving exact sets."""
-    payload = _node_to_data(document.root)
-    _require_exact_keys(
-        payload,
-        {"version", "updates"},
-        context=str(document.path),
-    )
-    version = _integer_scalar(
-        payload.get("version"),
-        context=f"{document.path}: version",
-    )
-    updates = payload.get("updates")
-    if not isinstance(updates, list):
-        raise GovernanceError(f"{document.path}: updates must be a list")
-
-    normalized_updates: dict[str, JsonObject] = {}
-    for update_index, update in enumerate(updates):
-        update_context = f"{document.path}: updates[{update_index}]"
-        required_update_keys = {
-            "package-ecosystem",
-            "directory",
-            "schedule",
-            "open-pull-requests-limit",
-        }
-        allowed_update_keys = {*required_update_keys, "cooldown", "groups"}
-        if not isinstance(update, dict):
-            raise GovernanceError(f"{update_context} must be a mapping")
-        actual_update_keys = set(update)
-        missing_update_keys = required_update_keys - actual_update_keys
-        extra_update_keys = actual_update_keys - allowed_update_keys
-        if missing_update_keys or extra_update_keys:
-            raise GovernanceError(
-                f"{update_context} keys differ; "
-                f"missing={sorted(missing_update_keys)!r}, "
-                f"extra={sorted(extra_update_keys)!r}"
-            )
-        ecosystem = update.get("package-ecosystem")
-        directory = update.get("directory")
-        if not isinstance(ecosystem, str) or not isinstance(directory, str):
-            raise GovernanceError(
-                f"{document.path}: update ecosystem and directory must be strings"
-            )
-        identity = f"{ecosystem}:{directory}"
-        if identity in normalized_updates:
-            raise GovernanceError(
-                f"{document.path}: duplicate Dependabot update {identity!r}"
-            )
-
-        raw_schedule = update.get("schedule")
-        if not isinstance(raw_schedule, dict):
-            raise GovernanceError(f"{update_context} schedule must be a mapping")
-        schedule_interval = raw_schedule.get("interval")
-        schedule_keys = {"interval", "time", "timezone"}
-        if schedule_interval == "weekly":
-            schedule_keys.add("day")
-        schedule = _require_exact_keys(
-            raw_schedule,
-            schedule_keys,
-            context=f"{update_context} schedule",
-        )
-        if not all(isinstance(value, str) for value in schedule.values()):
-            raise GovernanceError(
-                f"{update_context} schedule values must all be strings"
-            )
-
-        cooldown = update.get("cooldown", {})
-        if not isinstance(cooldown, dict):
-            raise GovernanceError(f"{update_context} cooldown must be a mapping")
-        allowed_cooldown_keys = {
-            "default-days",
-            "semver-major-days",
-            "semver-minor-days",
-            "semver-patch-days",
-        }
-        unknown_cooldown_keys = set(cooldown) - allowed_cooldown_keys
-        if unknown_cooldown_keys:
-            raise GovernanceError(
-                f"{update_context} cooldown has unsupported keys "
-                f"{sorted(unknown_cooldown_keys)!r}"
-            )
-        normalized_cooldown = {
-            key.replace("-", "_"): _integer_scalar(
-                value,
-                context=f"{update_context} cooldown.{key}",
-            )
-            for key, value in cooldown.items()
-        }
-
-        groups = update.get("groups", {})
-        if not isinstance(groups, dict):
-            raise GovernanceError(
-                f"{document.path}: groups for {ecosystem}:{directory} must be a mapping"
-            )
-        normalized_groups: dict[str, JsonObject] = {}
-        for group_name, group in groups.items():
-            if not isinstance(group_name, str) or not isinstance(group, dict):
-                raise GovernanceError(
-                    f"{document.path}: Dependabot group must be a named mapping"
-                )
-            group_key = f"{identity}:{group_name}"
-            if group_name in normalized_groups:
-                raise GovernanceError(
-                    f"{document.path}: duplicate Dependabot group {group_key!r}"
-                )
-            required_group_keys = {"applies-to", "patterns", "update-types"}
-            allowed_group_keys = {*required_group_keys, "exclude-patterns"}
-            actual_group_keys = set(group)
-            missing_group_keys = required_group_keys - actual_group_keys
-            extra_group_keys = actual_group_keys - allowed_group_keys
-            if missing_group_keys or extra_group_keys:
-                raise GovernanceError(
-                    f"{document.path}: {group_key} keys differ; "
-                    f"missing={sorted(missing_group_keys)!r}, "
-                    f"extra={sorted(extra_group_keys)!r}"
-                )
-            applies_to = group.get("applies-to")
-            if not isinstance(applies_to, str):
-                raise GovernanceError(
-                    f"{document.path}: {group_key} applies-to must be a string"
-                )
-            normalized_groups[group_name] = {
-                "applies_to": applies_to,
-                "patterns": sorted(
-                    _string_list(
-                        group.get("patterns"),
-                        context=f"{document.path}: {group_key} patterns",
-                    )
-                ),
-                "exclude_patterns": sorted(
-                    _string_list(
-                        group.get("exclude-patterns", []),
-                        context=f"{document.path}: {group_key} exclude-patterns",
-                    )
-                ),
-                "update_types": sorted(
-                    _string_list(
-                        group.get("update-types"),
-                        context=f"{document.path}: {group_key} update-types",
-                    )
-                ),
-            }
-        normalized_updates[identity] = {
-            "package_ecosystem": ecosystem,
-            "directory": directory,
-            "schedule": schedule,
-            "open_pull_requests_limit": _integer_scalar(
-                update.get("open-pull-requests-limit"),
-                context=f"{update_context} open-pull-requests-limit",
-            ),
-            "cooldown": normalized_cooldown,
-            "groups": normalized_groups,
-        }
-    return {"version": version, "updates": normalized_updates}
-
-
-def _canonical_dependabot_policy(policy: JsonObject) -> JsonObject:
-    updates = policy["updates"]
-    normalized_updates: dict[str, JsonObject] = {}
-    for update in updates:
-        identity = f"{update['package_ecosystem']}:{update['directory']}"
-        normalized_updates[identity] = {
-            "package_ecosystem": update["package_ecosystem"],
-            "directory": update["directory"],
-            "schedule": update["schedule"],
-            "open_pull_requests_limit": update["open_pull_requests_limit"],
-            "cooldown": update["cooldown"],
-            "groups": {
-                group["name"]: {
-                    "applies_to": group["applies_to"],
-                    "patterns": sorted(group["patterns"]),
-                    "exclude_patterns": sorted(group["exclude_patterns"]),
-                    "update_types": sorted(group["update_types"]),
-                }
-                for group in update["groups"]
-            },
-        }
-    return {"version": policy["version"], "updates": normalized_updates}
-
-
-def _normalized_dependabot_groups(document: YamlDocument) -> dict[str, JsonObject]:
-    groups: dict[str, JsonObject] = {}
-    for identity, update in _normalized_dependabot(document)["updates"].items():
-        for name, group in update["groups"].items():
-            groups[f"{identity}:{name}"] = group
-    return groups
-
-
-def validate_dependabot_configuration(path: Path, policy: JsonObject) -> list[str]:
-    """Compare the complete Dependabot file with the reviewed baseline."""
+def validate_dependency_update_configuration(
+    root: Path, policy: JsonObject
+) -> list[str]:
+    """Check the reviewed Renovate rules and the Dependabot security contract."""
+    errors: list[str] = []
     policy_dependabot = policy.get("dependabot")
     if not _json_exact(policy_dependabot, EXPECTED_DEPENDABOT):
-        return [
+        errors.append(
             "local: policy.dependabot differs from the complete reviewed "
             f"baseline; actual={policy_dependabot!r}, "
             f"expected={EXPECTED_DEPENDABOT!r}"
-        ]
-    try:
-        actual = _normalized_dependabot(load_yaml_document(path))
-    except GovernanceError as exc:
-        return [f"local: invalid Dependabot YAML: {exc}"]
-    expected = _canonical_dependabot_policy(EXPECTED_DEPENDABOT)
-    if _json_exact(actual, expected):
-        return []
-
-    errors: list[str] = []
-    if actual.get("version") != expected["version"]:
-        errors.append(
-            f"local: Dependabot version is {actual.get('version')!r}; "
-            f"expected {expected['version']!r}"
         )
-    actual_updates = actual.get("updates", {})
-    expected_updates = expected["updates"]
-    missing = sorted(expected_updates.keys() - actual_updates.keys())
-    extra = sorted(actual_updates.keys() - expected_updates.keys())
-    if missing or extra:
-        errors.append(
-            "local: Dependabot update identities differ exactly; "
-            f"missing={missing!r}, extra={extra!r}"
-        )
-    for key in sorted(expected_updates.keys() & actual_updates.keys()):
-        if not _json_exact(actual_updates[key], expected_updates[key]):
+    for relative in DEPENDABOT_CONFIGS:
+        if (root / relative).exists():
             errors.append(
-                f"local: Dependabot update {key!r} is {actual_updates[key]!r}; "
-                f"expected {expected_updates[key]!r}"
+                f"local: {relative} must not exist; Renovate owns version updates"
             )
+    config = root / RENOVATE_CONFIG
+    if not config.is_file() or config.is_symlink():
+        errors.append(f"local: Renovate config must be a regular file: {config}")
+        return errors
+    actual_sha256 = hashlib.sha256(config.read_bytes()).hexdigest()
+    if actual_sha256 != RENOVATE_CONFIG_SHA256:
+        errors.append(
+            f"local: {RENOVATE_CONFIG} differs from the reviewed rules; "
+            f"expected_sha256={RENOVATE_CONFIG_SHA256}, "
+            f"actual_sha256={actual_sha256}"
+        )
     return errors
-
-
-def validate_dependabot_grouping(path: Path, policy: JsonObject) -> list[str]:
-    """Backward-compatible name for the complete Dependabot validator."""
-    return validate_dependabot_configuration(path, policy)
 
 
 def _required_check_contracts(main: JsonObject) -> list[RequiredCheckContract]:
@@ -2894,7 +2449,6 @@ def validate_local(root: Path, policy: JsonObject) -> list[str]:
 
     required_files = (
         ".github/CODEOWNERS",
-        ".github/dependabot.yml",
         ".github/pull_request_template.md",
     )
     for relative in required_files:
@@ -2976,9 +2530,7 @@ def validate_local(root: Path, policy: JsonObject) -> list[str]:
         except GovernanceError as exc:
             errors.append(f"local: invalid dependency audit workflow: {exc}")
 
-    dependabot = root / ".github/dependabot.yml"
-    if dependabot.is_file():
-        errors.extend(validate_dependabot_configuration(dependabot, policy))
+    errors.extend(validate_dependency_update_configuration(root, policy))
 
     actions_policy = policy.get("actions")
     if not _json_exact(actions_policy, EXPECTED_ACTIONS):
