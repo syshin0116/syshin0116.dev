@@ -31,8 +31,8 @@ const nextConfig: NextConfig = {
     return [
       // Former route handlers, now static files. Feeds and other sites still link to the media.
       { source: "/blog/api/content/:path*", destination: "/content/:path*", permanent: true },
-      { source: "/blog/api/search", destination: "/search.json", permanent: true },
-      { source: "/blog/api/graph", destination: "/graph.json", permanent: true },
+      { source: "/blog/api/search", destination: "/search.json", permanent: false },
+      { source: "/blog/api/graph", destination: "/graph.json", permanent: false },
     ];
   },
   images: {
