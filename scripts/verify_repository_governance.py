@@ -224,10 +224,10 @@ EVAL_CI_JOB = "eval"
 EVAL_PUBLICATION_WORKFLOW = ".github/workflows/eval-publication.yml"
 AGENT_DELIVERY_WORKFLOW_AST_SHA256 = {
     ".github/workflows/agent-image-build.yml": (
-        "76df6b538a5c55049798459c5cc16757d5735c483bf9ddd2d3e8246a8ca44f03"
+        "ec0856e6620f65e8d78e874e18d328b96e129ad03d8324bb20f30c3f436146fd"
     ),
     ".github/workflows/agent-release.yml": (
-        "30da88e4a75c9aa62fc97bea4cee6bc73942f8107518bb9efeea08ba9e22d0e4"
+        "a6867fe136c49488f3520b3bcd65295f6f4cb1b6128e6cfff208054219926029"
     ),
     ".github/workflows/deploy-agent.yml": (
         "191bcae1f9db80a5951fda7ce446a22c957c12b509a42bd02b5cbed3a6073feb"
