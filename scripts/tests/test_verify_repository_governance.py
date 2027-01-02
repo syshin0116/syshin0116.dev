@@ -1221,9 +1221,9 @@ class LocalGovernanceTests(unittest.TestCase):
             "# v10.4.2\n"
             "        if: needs.changes.outputs.agent == 'true'\n"
             "        with:\n"
-            '          version: "0.13.5"\n'
+            '          version: "0.14.0"\n'
             "          checksum: "
-            "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f\n"
+            "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9\n"
             "          enable-cache: true\n"
             "          cache-dependency-glob: uv.lock\n"
         )
@@ -2393,12 +2393,12 @@ runs:
         mutations = (
             (
                 "checksum",
-                "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f",
+                "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
                 "0" * 64,
             ),
             (
                 "uv-version",
-                'version: "0.13.5"',
+                'version: "0.14.0"',
                 'version: "0.11.28"',
             ),
             (
@@ -2435,12 +2435,12 @@ runs:
         mutations = (
             (
                 "checksum",
-                "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f",
+                "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
                 "0" * 64,
             ),
             (
                 "uv-version",
-                'version: "0.13.5"',
+                'version: "0.14.0"',
                 'version: "0.11.28"',
             ),
             (
@@ -2651,21 +2651,21 @@ runs:
             (
                 "root-required-version",
                 "pyproject.toml",
-                'required-version = "==0.13.5"',
-                'required-version = ">=0.13.5"',
+                'required-version = "==0.14.0"',
+                'required-version = ">=0.14.0"',
                 "tool.uv.required-version must equal",
             ),
             (
                 "docker-version",
                 "Dockerfile",
-                'ARG UV_VERSION="0.13.5"',
+                'ARG UV_VERSION="0.14.0"',
                 'ARG UV_VERSION="0.11.28"',
                 "UV_VERSION ARG must remain exact",
             ),
             (
                 "ci-unpinned-version",
                 ".github/workflows/ci.yml",
-                '          version: "0.13.5"\n',
+                '          version: "0.14.0"\n',
                 "",
                 "version must equal",
             ),

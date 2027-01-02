@@ -200,9 +200,9 @@ EXPECTED_DEPENDABOT_SECURITY_UPDATES_STATUS = "enabled"
 # `ubuntu-latest` moves to a new image on GitHub's schedule; a runner change
 # once broke every bun install through better-sqlite3 prebuilds.
 WORKFLOW_RUNNER = "ubuntu-24.04"
-UV_VERSION = "0.13.5"
+UV_VERSION = "0.14.0"
 UV_REQUIRED_VERSION = f"=={UV_VERSION}"
-UV_CHECKSUM = "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f"
+UV_CHECKSUM = "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
 SETUP_UV_ACTION = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
 EXPECTED_SETUP_UV_WORKFLOW_COUNTS = {
     ".github/workflows/ci.yml": 4,
@@ -210,7 +210,7 @@ EXPECTED_SETUP_UV_WORKFLOW_COUNTS = {
 }
 AGENT_DOCKER_UV_IMAGE = (
     "ghcr.io/astral-sh/uv:${UV_VERSION}@"
-    "sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff"
+    "sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f"
 )
 AGENT_CI_WORKFLOW = ".github/workflows/ci.yml"
 CI_CHANGES_JOB = "changes"
@@ -262,7 +262,7 @@ UPSTREAM_VERSION_AUDIT_SCRIPT_SHA256 = (
     "87d25d4ba6d9e4657926364d51c91c0d1c03b7cfdfe2a9cc84dbd640e367d7ca"
 )
 EXPECTED_DEPENDENCY_AUDIT_JOB_AST_SHA256 = {
-    "eval": "6c7424cce4c37c2b7e65ea16909c3aa1edc7f5171a3e291a924ff5d223df20e5",
+    "eval": "d02e9b20bccf063a629a039a42f464321b3f3795ede3bb9b44bdc4076bcf7ec5",
     "upstream": "3dec69054c53b6f6c14a8a6c46f800d5efcd51f30e16b83a046476111a8b50ec",
     "check": "11b04948e8d8482311d093664fe3a68eb519f8f6e5d2b59892e2b753fc7a31d4",
 }
