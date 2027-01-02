@@ -13,6 +13,28 @@ const nextConfig: NextConfig = {
     "@hpcc-js/wasm",
     "@node-rs/xxhash",
   ],
+  async headers() {
+    return [
+      {
+        // An SVG opened directly is a document on this origin, so its scripts must not run.
+        source: "/content/:path(.*\\.svg)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+          },
+        ],
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      // Former route handlers, now static files. Feeds and other sites still link to the media.
+      { source: "/blog/api/content/:path*", destination: "/content/:path*", permanent: true },
+      { source: "/blog/api/search", destination: "/search.json", permanent: true },
+      { source: "/blog/api/graph", destination: "/graph.json", permanent: true },
+    ];
+  },
   images: {
     remotePatterns: [
       {

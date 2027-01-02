@@ -57,17 +57,17 @@ describe("rewriteRenderedLinks", () => {
 
   test("relative links to published media go to the content API", async () => {
     const html = await render("![diagram](assets/diagram.png)", "AI/post")
-    expect(html).toContain('src="/blog/api/content/AI/assets/diagram.png"')
+    expect(html).toContain('src="/content/AI/assets/diagram.png"')
   })
 
   test("media links keep their query and fragment", async () => {
     const html = await render("[diagram](assets/diagram.png#zoom)", "AI/post")
-    expect(html).toContain('href="/blog/api/content/AI/assets/diagram.png#zoom"')
+    expect(html).toContain('href="/content/AI/assets/diagram.png#zoom"')
   })
 
   test("attachments written from the content root resolve too", async () => {
     const html = await render("![[AI/assets/diagram.png]]", "AI/post")
-    expect(html).toContain('src="/blog/api/content/AI/assets/diagram.png"')
+    expect(html).toContain('src="/content/AI/assets/diagram.png"')
   })
 
   test("site routes and external URLs are left alone", async () => {

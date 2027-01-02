@@ -33,7 +33,7 @@ function contentPathOf(pathname: string, from: string): string | undefined {
 }
 
 function mediaUrl(contentPath: string): string {
-  return `/blog/api/content/${contentPath.split("/").map(encodeURIComponent).join("/")}`
+  return `/content/${contentPath.split("/").map(encodeURIComponent).join("/")}`
 }
 
 /**

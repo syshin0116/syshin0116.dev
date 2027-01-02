@@ -7,7 +7,7 @@ import { blogPath, permalinks } from "../lib/blog-permalinks"
  * Outputs to .generated/:
  *   file-tree.json      - sidebar tree
  *   graph.json           - knowledge graph (also copied to public/)
- *   search.json          - search index
+ *   search.json          - search index (in public/)
  *   all-slugs.json       - all slugs + folder paths + alias paths
  *   tags.json            - tag → list of files
  *   sitemap-data.json    - minimal data for sitemap
@@ -257,10 +257,10 @@ async function main() {
   const fileTree = buildFileTree(files, { sortBy: "date" })
   writes.push(writeJSON(path.join(OUT_DIR, "file-tree.json"), fileTree))
 
-  // search.json
+  // search.json (static, because the palette downloads all of it)
   const searchIndex = buildSearchIndex(files)
   for (const entry of searchIndex) entry.tags = resultsBySlug.get(entry.slug)?.tags ?? entry.tags
-  writes.push(writeJSON(path.join(OUT_DIR, "search.json"), searchIndex))
+  writes.push(writeJSON(path.join(PUBLIC_DIR, "search.json"), searchIndex))
 
   // graph.json
   const noteNodes: GraphNode[] = rendered.map(({ file, result }) => ({

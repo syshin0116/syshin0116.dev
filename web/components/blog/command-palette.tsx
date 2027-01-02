@@ -16,7 +16,7 @@ interface Pagefind {
 let pagefind: Promise<Pagefind | null> | undefined
 let searchIndex: Promise<SearchEntry[]> | undefined
 function loadIndex() {
-  return searchIndex ??= fetch("/blog/api/search").then(response => {
+  return searchIndex ??= fetch("/search.json").then(response => {
     if (!response.ok) throw new Error("Search unavailable")
     return response.json() as Promise<SearchEntry[]>
   }).catch(error => { searchIndex = undefined; throw error })

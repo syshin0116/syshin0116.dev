@@ -5,8 +5,7 @@ const site: SiteIndex = {
   pageSlugs: new Set(["AI/2025-01-01-RAG"]),
   folderSlugs: new Set(["AI"]),
   tags: new Set(["RAG", "검색 노출"]),
-  publicFiles: new Set(["/images/blog/graph.svg"]),
-  contentFileExists: contentPath => contentPath === "AI/assets/figure.png",
+  publicFiles: new Set(["/images/blog/graph.svg", "/content/AI/assets/figure.png"]),
 }
 
 function linksIn(html: string): string[] {
@@ -21,7 +20,7 @@ describe("brokenLinks", () => {
           '<a href="/blog/AI/2025-01-01-RAG#setup">post</a>',
           '<a href="/blog/AI">folder</a>',
           `<a href="/blog/tags/${encodeURIComponent("검색 노출")}">tag</a>`,
-          '<img src="/blog/api/content/AI/assets/figure.png">',
+          '<img src="/content/AI/assets/figure.png">',
           '<img src="/images/blog/graph.svg">',
           '<a href="/projects">projects</a>',
           '<a href="https://example.com/a#b">external</a>',
@@ -38,7 +37,7 @@ describe("brokenLinks", () => {
         '<a href="/tags/RAG">hashtag without the blog prefix</a>',
         '<a href="/blog/AI/2025-01-01-Missing">deleted post</a>',
         '<a href="../Dev/Other.md">relative markdown link</a>',
-        '<img src="/blog/api/content/AI/assets/missing.png">',
+        '<img src="/content/AI/assets/missing.png">',
         '<a href="/blog/tags/unknown">unknown tag</a>',
         '<a href="">empty</a>',
       ].join(""),

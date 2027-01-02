@@ -8,13 +8,11 @@ import { usePathname } from "next/navigation"
 import { ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getBlogSlug } from "@/lib/blog-path"
+import { useBlogTree } from "@/components/blog/blog-tree-provider"
 import type { FileTreeNode } from "nuartz"
 
-interface NavSidebarProps {
-  tree: FileTreeNode[]
-}
-
-export function NavSidebar({ tree }: NavSidebarProps) {
+export function NavSidebar() {
+  const tree = useBlogTree()
   const pathname = usePathname()
   const currentSlug = getBlogSlug(pathname)
 
@@ -88,6 +86,7 @@ function NavNode({
           </button>
           <Link
             href={blogPath(node.path)}
+            prefetch={false}
             className={cn(
               "flex-1 min-w-0 py-1.5 text-xs font-semibold uppercase tracking-wider truncate",
               isAncestor
@@ -100,7 +99,8 @@ function NavNode({
         </div>
 
         <Collapse id={childrenId} open={open}>
-          {node.children && (
+          {/* Closed folders stay out of the HTML: the tree lists every post on every page. */}
+          {open && node.children && (
             <div className="space-y-0.5">
               {node.children.map((child) => (
                 <NavNode
@@ -121,6 +121,7 @@ function NavNode({
     <Link
       ref={activeRef}
       href={blogPath(node.path)}
+      prefetch={false}
       aria-current={isActive ? "page" : undefined}
       className={cn(
         "block rounded-md py-1.5 pr-2 leading-5 transition-colors hover:bg-muted",
