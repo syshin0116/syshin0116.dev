@@ -740,6 +740,40 @@ class RepositoryAuditTests(unittest.TestCase):
                 self.assertIsNone(result["installed"])
         manifest.write_text(original, encoding="utf-8")
 
+    def test_shared_python_dependencies_may_use_a_lower_bound(self) -> None:
+        manifest = self.root / audit.PYTHON_MANIFEST
+        lock = self.root / audit.PYTHON_LOCK
+        original_manifest = manifest.read_text(encoding="utf-8")
+        original_lock = lock.read_text(encoding="utf-8")
+        cases = (
+            ("installed-above-bound", "1.2.9", "1.2.9", "current"),
+            ("installed-below-bound", "1.2.11", "1.2.11", "error"),
+            ("lock-metadata-drift", "1.2.9", "1.2.8", "error"),
+        )
+        for label, manifest_bound, lock_bound, expected in cases:
+            with self.subTest(label=label):
+                manifest.write_text(
+                    original_manifest.replace(
+                        '"langgraph==1.2.10"', f'"langgraph>={manifest_bound}"'
+                    ),
+                    encoding="utf-8",
+                )
+                lock.write_text(
+                    original_lock.replace(
+                        'name = "langgraph", specifier = "==1.2.10"',
+                        f'name = "langgraph", specifier = ">={lock_bound}"',
+                    ),
+                    encoding="utf-8",
+                )
+
+                document = audit.audit_repository(self.root, fetch=OfflineFetcher())
+
+                result = target(document, "langgraph")
+                self.assertEqual(expected, result["status"])
+                self.assertEqual(
+                    "1.2.10" if expected == "current" else None, result["installed"]
+                )
+
     def test_quickjs_required_target_fails_when_its_pin_is_missing(
         self,
     ) -> None:
@@ -815,7 +849,7 @@ class RepositoryAuditTests(unittest.TestCase):
 
                 result = target(document, package)
                 self.assertEqual("error", result["status"])
-                self.assertIn("project metadata must pin", result["message"])
+                self.assertIn("project metadata must repeat", result["message"])
                 self.assertNotIn(package, fetcher.calls)
 
             with self.subTest(package=package, evidence="resolved-version"):
@@ -843,8 +877,8 @@ class RepositoryAuditTests(unittest.TestCase):
 
                 result = target(document, package)
                 self.assertEqual("error", result["status"])
-                self.assertIn("manifest pin", result["message"])
-                self.assertIn("lock pin", result["message"])
+                self.assertIn("project metadata", result["message"])
+                self.assertIn("must repeat", result["message"])
                 self.assertNotIn(package, fetcher.calls)
 
             with self.subTest(package=package, evidence="official-pypi-source"):
@@ -890,7 +924,7 @@ class RepositoryAuditTests(unittest.TestCase):
 
         result = target(document, "langgraph")
         self.assertEqual("error", result["status"])
-        self.assertIn("project metadata", result["message"])
+        self.assertIn("lock pin", result["message"])
 
     def test_protocol_lock_rejects_boolean_lock_version(self) -> None:
         lock_path = self.root / audit.PROTOCOL_LOCK

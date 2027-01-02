@@ -34,9 +34,9 @@ FULL_SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 PYTHON_REQUIREMENT_NAME_PATTERN = re.compile(
     r"^\s*(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)"
 )
-PYTHON_EXACT_REQUIREMENT_PATTERN = re.compile(
+PYTHON_REQUIREMENT_PATTERN = re.compile(
     r"^\s*(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)"
-    r"==(?P<version>[A-Za-z0-9.+-]+)\s*$"
+    r"(?P<operator>==|>=)(?P<version>[A-Za-z0-9.+-]+)\s*$"
 )
 PEP440_RELEASE_PATTERN = re.compile(
     r"^[vV]?"
@@ -92,6 +92,9 @@ class Target:
     pin_sources: tuple[str, ...]
     validate_aegra_protocol_pin: bool = False
     stable_version_ceiling: str | None = None
+    # Other pinned packages require this one, so the manifest sets a floor and the
+    # lock alone fixes the installed version.
+    allow_lower_bound: bool = False
 
 
 @dataclass(frozen=True)
@@ -198,6 +201,7 @@ REQUIRED_TARGETS = (
         pin_kind="python",
         source=_pypi_source("langgraph"),
         pin_sources=(PYTHON_MANIFEST, PYTHON_LOCK),
+        allow_lower_bound=True,
     ),
     Target(
         id="langgraph-sdk-python",
@@ -206,6 +210,7 @@ REQUIRED_TARGETS = (
         pin_kind="python",
         source=_pypi_source("langgraph-sdk"),
         pin_sources=(PYTHON_MANIFEST, PYTHON_LOCK),
+        allow_lower_bound=True,
     ),
     Target(
         id="langchain-openai",
@@ -222,6 +227,7 @@ REQUIRED_TARGETS = (
         pin_kind="python",
         source=_pypi_source("openai"),
         pin_sources=(PYTHON_MANIFEST, PYTHON_LOCK),
+        allow_lower_bound=True,
     ),
     Target(
         id="langchain-quickjs",
@@ -504,7 +510,13 @@ def _highest_stable(
     return next(candidate for candidate in candidates if candidate.text == winner)
 
 
-def _extract_python_manifest_pin(repo_root: Path, package: str) -> StableVersion:
+def _extract_python_manifest_pin(
+    repo_root: Path,
+    package: str,
+    *,
+    allow_lower_bound: bool,
+) -> tuple[str, StableVersion]:
+    """Return the requirement operator and version for one direct dependency."""
     manifest = _load_repo_toml(repo_root, PYTHON_MANIFEST)
     project = _require_object(
         manifest.get("project"), f"{PYTHON_MANIFEST} project", PinError
@@ -530,20 +542,32 @@ def _extract_python_manifest_pin(repo_root: Path, package: str) -> StableVersion
             f"{PYTHON_MANIFEST}: expected exactly one dependency for {package!r}, "
             f"found {len(matches)}"
         )
-    exact = PYTHON_EXACT_REQUIREMENT_PATTERN.fullmatch(matches[0])
-    if exact is None:
+    requirement = PYTHON_REQUIREMENT_PATTERN.fullmatch(matches[0])
+    if requirement is None or (
+        requirement.group("operator") == ">=" and not allow_lower_bound
+    ):
+        allowed = (
+            "'==<version>' or '>=<version>'"
+            if allow_lower_bound
+            else "exact '==<version>'"
+        )
         raise PinError(
-            f"{PYTHON_MANIFEST}: {package!r} must use one exact '==<version>' pin, "
+            f"{PYTHON_MANIFEST}: {package!r} must use one {allowed} pin, "
             f"got {matches[0]!r}"
         )
-    return _require_stable_pin(
-        exact.group("version"),
+    return requirement.group("operator"), _require_stable_pin(
+        requirement.group("version"),
         "pypi",
         context=f"{PYTHON_MANIFEST} {package}",
     )
 
 
-def _extract_uv_lock_pin(repo_root: Path, package: str) -> StableVersion:
+def _extract_uv_lock_pin(
+    repo_root: Path,
+    package: str,
+    *,
+    expected_specifier: str,
+) -> StableVersion:
     lock = _load_repo_toml(repo_root, PYTHON_LOCK)
     packages = _require_list(lock.get("package"), f"{PYTHON_LOCK} package", PinError)
     canonical = _canonical_python_name(package)
@@ -621,10 +645,10 @@ def _extract_uv_lock_pin(repo_root: Path, package: str) -> StableVersion:
             f"found {len(requirement_matches)}"
         )
     specifier = requirement_matches[0].get("specifier")
-    if specifier != f"=={resolved.text}":
+    if specifier != expected_specifier:
         raise PinError(
-            f"{PYTHON_LOCK}: {package!r} project metadata must pin "
-            f"'=={resolved.text}', got {specifier!r}"
+            f"{PYTHON_LOCK}: {package!r} project metadata must repeat "
+            f"{expected_specifier!r}, got {specifier!r}"
         )
     return resolved
 
@@ -889,16 +913,30 @@ def _extract_npm_pin(repo_root: Path, package: str) -> StableVersion:
 
 def _extract_target_pin(repo_root: Path, target: Target) -> StableVersion:
     if target.pin_kind == "python":
-        manifest_pin = _extract_python_manifest_pin(repo_root, target.package)
-        lock_pin = _extract_uv_lock_pin(repo_root, target.package)
-        if manifest_pin.text != lock_pin.text:
+        operator, manifest_pin = _extract_python_manifest_pin(
+            repo_root,
+            target.package,
+            allow_lower_bound=target.allow_lower_bound,
+        )
+        lock_pin = _extract_uv_lock_pin(
+            repo_root,
+            target.package,
+            expected_specifier=f"{operator}{manifest_pin.text}",
+        )
+        if operator == ">=":
+            if lock_pin.key < manifest_pin.key:
+                raise PinError(
+                    f"{target.display_name}: lock pin {lock_pin.text!r} is below the "
+                    f"manifest lower bound {manifest_pin.text!r}"
+                )
+        elif manifest_pin.text != lock_pin.text:
             raise PinError(
                 f"{target.display_name}: manifest pin {manifest_pin.text!r} and "
                 f"lock pin {lock_pin.text!r} differ"
             )
         if target.validate_aegra_protocol_pin:
-            _validate_aegra_protocol_pin(repo_root, manifest_pin)
-        return manifest_pin
+            _validate_aegra_protocol_pin(repo_root, lock_pin)
+        return lock_pin
     if target.pin_kind == "protocol":
         return _extract_protocol_pin(repo_root)
     return _extract_npm_pin(repo_root, target.package)

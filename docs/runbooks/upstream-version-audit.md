@@ -44,6 +44,11 @@ The required targets are:
 | OpenAI Python SDK | `agent/pyproject.toml`, `uv.lock` | `https://pypi.org/pypi/openai/json` |
 | `langchain-quickjs` | `agent/pyproject.toml`, `uv.lock` | `https://pypi.org/pypi/langchain-quickjs/json` |
 
+`langgraph`, Python `langgraph-sdk`, and the OpenAI SDK are required by other pinned
+packages, so their manifest entry may be a `>=` lower bound. The audit then reads the
+installed version from `uv.lock` and fails if it is below that bound or if the lock repeats
+a different specifier. Every other Python target needs an exact `==` pin.
+
 The allowlist is compiled from typed target records. There is no CLI URL, package, or
 repository override. Requests use HTTPS, a 15-second timeout, a 4 MiB response ceiling,
 strict JSON parsing, and an exact canonical final URL. A redirect to another host,
@@ -54,8 +59,8 @@ oversized, pagination, and schema errors fail closed.
 
 The GPT-5.6 Luna guest Responses payload, including its explicit
 `reasoning.context=current_turn` override, is serialized by exact
-`langchain-openai==1.3.5` and `openai==2.53.0` pins. Both dependencies remain
-required manifest/lock audit targets and isolated from routine grouped
+`langchain-openai` and `openai` versions, which the capability evaluation checks at startup
+(`_EXPECTED_DISTRIBUTIONS`). Both dependencies remain required manifest/lock audit targets and isolated from routine grouped
 Dependabot updates. `langchain-openai` is audited against the latest stable release with no
 compatibility ceiling. The earlier exclusive `1.4.0` ceiling was written when this
 repository pinned `langchain-core==1.4.9`; core is now 1.6.2 and the pin itself had
