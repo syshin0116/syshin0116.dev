@@ -702,7 +702,7 @@ class LocalGovernanceTests(unittest.TestCase):
         )
         auth = (
             "      - uses: google-github-actions/auth@"
-            "7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0\n"
+            "9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0\n"
         )
         build = "      - name: Build and push one immutable runtime image\n"
 
