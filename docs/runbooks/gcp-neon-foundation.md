@@ -500,7 +500,7 @@ ignored, untracked real directory; the preflight checks that boundary without tr
 contents and does not inspect state, plan, or secret contents.
 
 The static command runs through the root frozen agent workspace, whose development group
-pins `python-hcl2==7.3.1`, and uses that parser rather than regular expressions or
+pins `python-hcl2==8.3.0`, and uses that parser rather than regular expressions or
 source-string grep:
 
 ```sh
