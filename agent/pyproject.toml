@@ -19,7 +19,7 @@ dependencies = [
     "PyJWT==2.15.1",
     "httpx==0.29.0",
     "langchain-anthropic>=1.9.1",
-    "langchain-openai==1.8.10",
+    "langchain-openai==1.8.11",
     "openai==3.72.0",
     "fastapi>=0.162.0",
     "rank-bm25==0.2.2",
