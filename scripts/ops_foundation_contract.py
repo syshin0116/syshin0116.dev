@@ -86,7 +86,7 @@ EXPECTED_TERRAFORM_TEST_SUMMARY = {
 EXPECTED_TERRAFORM_LOADABLE_FILES = EXPECTED_TERRAFORM_FILES | frozenset(
     EXPECTED_TERRAFORM_TEST_FILES
 )
-HCL2_VERSION = "7.3.1"
+HCL2_VERSION = "8.3.0"
 TERRAFORM_VERSION = "1.15.8"
 EXPECTED_TOP_LEVEL_KEYS = {
     "infra/gcp/backend.tf": frozenset({"terraform"}),
@@ -377,7 +377,7 @@ EXPECTED_VARIABLES = {
         "validation": [
             {
                 "condition": (
-                    "${contains([foundation, jobs, services, launch], "
+                    '${contains(["foundation", "jobs", "services", "launch"], '
                     "var.agent_delivery_stage)}"
                 ),
                 "error_message": (
@@ -413,9 +413,8 @@ EXPECTED_VARIABLES = {
         "validation": [
             {
                 "condition": (
-                    "${var.agent_bootstrap_image == None || "
-                    'can(regex("^asia-southeast1-docker\\\\.pkg\\\\.dev/'
-                    'festive-ally-503605-v7/agent/agent@sha256:[0-9a-f]{64}$", '
+                    "${var.agent_bootstrap_image == null || "
+                    'can(regex("^asia-southeast1-docker\\\\.pkg\\\\.dev/festive-ally-503605-v7/agent/agent@sha256:[0-9a-f]{64}$", '
                     "var.agent_bootstrap_image))}"
                 ),
                 "error_message": (
@@ -453,8 +452,8 @@ EXPECTED_VARIABLES = {
         "validation": [
             {
                 "condition": (
-                    "${var.agent_secret_versions == null ? True : "
-                    "alltrue([for version in values(var.agent_secret_versions) : "
+                    "${var.agent_secret_versions == null ? true : alltrue([for "
+                    "version in values(var.agent_secret_versions) : "
                     'can(regex("^[1-9][0-9]*$", version))])}'
                 ),
                 "error_message": (
@@ -464,11 +463,11 @@ EXPECTED_VARIABLES = {
             },
             {
                 "condition": (
-                    "${var.agent_secret_versions == null ? True : "
-                    "toset(keys(var.agent_secret_versions)) == toset(["
-                    "agent-auth-secret, agent-database-url, "
-                    "agent-migration-database-url, langsmith-api-key, "
-                    "openai-api-key])}"
+                    "${var.agent_secret_versions == null ? true : "
+                    "toset(keys(var.agent_secret_versions)) == "
+                    'toset(["agent-auth-secret", "agent-database-url", '
+                    '"agent-migration-database-url", "langsmith-api-key", '
+                    '"openai-api-key"])}'
                 ),
                 "error_message": (
                     "agent_secret_versions must contain exactly auth, runtime DB, "
@@ -539,7 +538,7 @@ EXPECTED_RESOURCE_CONFIGS = {
         "depends_on": ["${google_project_service.required}"],
         "lifecycle": [
             {
-                "ignore_changes": ["${docker_config}"],
+                "ignore_changes": ["docker_config"],
                 "prevent_destroy": True,
             }
         ],
@@ -929,25 +928,25 @@ EXPECTED_LOCALS_BY_FILE = {
             "delivery_role_mapping": EXPECTED_SOURCE_DELIVERY_ROLE_MAPPING,
             "delivery_wif_attribute_condition": EXPECTED_SOURCE_CONDITIONS["delivery"],
             "required_services": (
-                "${toset([artifactregistry.googleapis.com, "
-                "cloudscheduler.googleapis.com, "
-                "cloudresourcemanager.googleapis.com, iam.googleapis.com, "
-                "iamcredentials.googleapis.com, run.googleapis.com, "
-                "secretmanager.googleapis.com, storage.googleapis.com, "
-                "sts.googleapis.com])}"
+                '${toset(["artifactregistry.googleapis.com", '
+                '"cloudscheduler.googleapis.com", '
+                '"cloudresourcemanager.googleapis.com", "iam.googleapis.com", '
+                '"iamcredentials.googleapis.com", "run.googleapis.com", '
+                '"secretmanager.googleapis.com", "storage.googleapis.com", '
+                '"sts.googleapis.com"])}'
             ),
             "production_secret_names": (
-                "${toset([agent-auth-secret, agent-database-url, anthropic-api-key, "
-                "langsmith-api-key, openai-api-key])}"
+                '${toset(["agent-auth-secret", "agent-database-url", '
+                '"anthropic-api-key", "langsmith-api-key", "openai-api-key"])}'
             ),
             "production_runtime_secret_names": (
-                "${toset([agent-auth-secret, agent-database-url, "
-                "langsmith-api-key, openai-api-key])}"
+                '${toset(["agent-auth-secret", "agent-database-url", '
+                '"langsmith-api-key", "openai-api-key"])}'
             ),
             "preview_secret_names": (
-                "${toset([agent-preview-anthropic-api-key, "
-                "agent-preview-auth-secret, agent-preview-database-url, "
-                "agent-preview-langsmith-api-key])}"
+                '${toset(["agent-preview-anthropic-api-key", '
+                '"agent-preview-auth-secret", "agent-preview-database-url", '
+                '"agent-preview-langsmith-api-key"])}'
             ),
             "migration_secret_names": {
                 "preview": "agent-preview-migration-database-url",
@@ -959,9 +958,9 @@ EXPECTED_LOCALS_BY_FILE = {
                 "toset(values(local.migration_secret_names)))}"
             ),
             "required_production_delivery_secret_names": (
-                "${toset([agent-auth-secret, agent-database-url, "
-                "agent-migration-database-url, langsmith-api-key, "
-                "openai-api-key])}"
+                '${toset(["agent-auth-secret", "agent-database-url", '
+                '"agent-migration-database-url", "langsmith-api-key", '
+                '"openai-api-key"])}'
             ),
             "deployers": {
                 "preview": {
@@ -996,15 +995,15 @@ EXPECTED_LOCALS_BY_FILE = {
                 "production": "${google_service_account.runtime.email}",
             },
             "deployer_service_accounts": (
-                "${{for name , account in google_service_account.deployer : "
+                "${{for name, account in google_service_account.deployer : "
                 "name => account.email}}"
             ),
             "migrator_service_account_ids": (
-                "${{for name , account in google_service_account.migrator : "
+                "${{for name, account in google_service_account.migrator : "
                 "name => account.name}}"
             ),
             "migrator_service_accounts": (
-                "${{for name , account in google_service_account.migrator : "
+                "${{for name, account in google_service_account.migrator : "
                 "name => account.email}}"
             ),
             "github_delivery_role_principals": {
@@ -1092,7 +1091,7 @@ EXPECTED_CHECK_BLOCKS = [
             "assert": [
                 {
                     "condition": (
-                        '${var.agent_delivery_stage == "foundation" ? True : '
+                        '${var.agent_delivery_stage == "foundation" ? true : '
                         "(var.agent_secret_versions != null && "
                         "toset(keys(var.agent_secret_versions)) == "
                         "local.required_production_delivery_secret_names)}"
@@ -1459,6 +1458,7 @@ def _load_hcl_documents(
 ) -> dict[str, dict[str, Any]]:
     try:
         hcl2 = importlib.import_module("hcl2")
+        hcl2_utils = importlib.import_module("hcl2.utils")
         installed_version = importlib.metadata.version("python-hcl2")
     except (ImportError, importlib.metadata.PackageNotFoundError) as exc:
         raise ContractError(
@@ -1470,6 +1470,11 @@ def _load_hcl_documents(
             f"expected={HCL2_VERSION}, got={installed_version}"
         )
 
+    serialization_options = hcl2_utils.SerializationOptions(
+        with_comments=False,
+        explicit_blocks=False,
+        strip_string_quotes=True,
+    )
     documents: dict[str, dict[str, Any]] = {}
     for relative_path in sorted(tracked_tf):
         path = repo_root / relative_path
@@ -1477,7 +1482,10 @@ def _load_hcl_documents(
             _fail(f"tracked Terraform file must not be a symlink: {relative_path}")
         try:
             source = path.read_text(encoding="utf-8")
-            parsed = hcl2.loads(source)
+            parsed = hcl2.loads(
+                source,
+                serialization_options=serialization_options,
+            )
         except OSError as exc:
             raise ContractError(
                 f"cannot read tracked Terraform file {relative_path}: {exc}"
